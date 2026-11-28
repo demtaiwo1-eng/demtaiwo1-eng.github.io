@@ -131,7 +131,9 @@ form.addEventListener('submit', async event => {
     $('#job-title').textContent = 'Waiting for the free processor';
     $('#job-state').textContent = 'QUEUED';
     setProgress(5);
-    setMessage('Your audio is safely stored. The free GitHub Actions CPU runner will process it when available.');
+    setMessage(data.workerDispatched
+      ? 'Your upload is safely stored. The free CPU separation worker has been started automatically.'
+      : 'Your upload is safely stored. It is queued for the automatic free CPU worker schedule.');
     button.disabled = true;
     button.textContent = 'Processing in queue…';
     poll(activeJob);
