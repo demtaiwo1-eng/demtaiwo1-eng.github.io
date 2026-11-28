@@ -142,7 +142,8 @@
   async function render(){
     if(!tracks.length)throw new Error('Add at least one track before rendering.');
     const decoded=await Promise.all(tracks.map(async t=>{const r=await fetch(t.url);const b=await r.arrayBuffer();return audioContext().decodeAudioData(b);}));
-    const rate=Math.max(44100,...decoded.map(b=>b.sampleRate)),duration=Math.max(...decoded.map((b,i)=>b.duration+tracks[i].offset)),frames=Math.ceil(duration*rate);
+    const rate=Math.max(44100,...decoded.map(b=>b.sampleRate)),duration=Math.max(...decoded.map((b,i)=>b.duration+tracks[i].offset)),frames=Math.ceil(duration*rate),sourceSamples=decoded.reduce((n,b)=>n+b.length*b.numberOfChannels,0);
+    if(sourceSamples>120000000)throw new Error('This session is too large for safe browser rendering. Render fewer tracks or shorter sections.');
     if(frames>rate*60*20)throw new Error('Browser offline rendering is limited to 20 minutes per mix. Split longer sessions into sections.');
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Offline)throw new Error('Offline rendering is not supported by this browser.');
     const off=new Offline(2,frames,rate),bus=off.createGain();bus.gain.value=Number($('#studio-master-level').value);
@@ -159,6 +160,7 @@
     try{
       const response=await fetch(t.url);if(!response.ok)throw new Error('Could not read the source audio.');
       const decoded=await audioContext().decodeAudioData(await response.arrayBuffer());
+      if(decoded.length*decoded.numberOfChannels>120000000)throw new Error('This recording is too large for safe browser rendering. Split it into shorter sections.');
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const off=new Offline(2,Math.ceil((decoded.duration+t.offset)*decoded.sampleRate),decoded.sampleRate);
       const bus=off.createGain();bus.gain.value=Number($('#studio-master-level').value);
