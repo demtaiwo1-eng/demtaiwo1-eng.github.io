@@ -22,7 +22,8 @@
 .status-pill.is-offline i{background:#f2bd70}
 .result-download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 @media(max-width:650px){.format-row{align-items:stretch;flex-direction:column}.format-row select{width:100%}}
-\n.upload-progress-panel{margin-top:18px;padding:17px;border:1px solid var(--line);border-radius:14px;background:#0b1525aa}.upload-stage-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--text)}.upload-stage-head span{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}.server-stage{margin-top:17px}.upload-progress-panel .progress{margin-top:8px}.upload-progress-panel p{margin:12px 0 0;color:var(--muted);font-size:12px;min-height:1.5em}
+
+.upload-progress-panel{margin-top:18px;padding:17px;border:1px solid var(--line);border-radius:14px;background:#0b1525aa}.upload-stage-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--text)}.upload-stage-head span{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}.server-stage{margin-top:17px}.upload-progress-panel .progress{margin-top:8px}.upload-progress-panel p{margin:12px 0 0;color:var(--muted);font-size:12px;min-height:1.5em}
 .free-runner{margin:0 0 22px;padding:22px;border:1px solid #526b83;border-radius:16px;background:linear-gradient(135deg,#153a3c,#172840);display:flex;align-items:center;justify-content:space-between;gap:18px}.free-runner h2{margin:6px 0 7px;font-size:21px}.free-runner p{margin:0;color:var(--muted);font-size:13px;max-width:580px}.free-runner-link{flex:none;padding:12px 15px;border-radius:10px;background:var(--accent);color:#0b211a;text-decoration:none;font-size:12px;font-weight:850}.free-runner-link span{margin-left:8px}@media(max-width:650px){.free-runner{align-items:stretch;flex-direction:column}.free-runner-link{text-align:center}}
 
 /* Individual stem playback controls */
@@ -35,3 +36,44 @@
 .stem-clock{grid-column:1/-1;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .stem-error{grid-column:1/-1;margin:0;color:#ffb7a9;font-size:11px}
 @media(max-width:420px){.stem-player{grid-template-columns:1fr}.stem-seek{grid-column:1;grid-row:auto}.stem-play{width:100%}}
+
+
+/* Producer-grade multitrack monitor */
+.studio-mixer{margin:26px 0 20px;padding:22px;border:1px solid #536b87;border-radius:18px;background:linear-gradient(145deg,#14243a,#0d1728);box-shadow:0 16px 48px #0004}
+.mixer-intro,.mixer-session-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.mixer-intro h3{font-size:23px;margin:5px 0}
+.mixer-intro p,.mixer-footnote{color:var(--muted);font-size:12px;margin:5px 0 0;max-width:650px}
+.mixer-badge{white-space:nowrap;border:1px solid #3c806d;border-radius:99px;padding:7px 10px;color:#a7f0d4;font-size:9px;font-weight:850;letter-spacing:.12em}
+.mixer-sessions{display:grid;gap:16px;margin-top:20px}
+.mixer-session{padding:17px;border:1px solid #344962;border-radius:14px;background:#0b1525}
+.mixer-session-heading h4{margin:0;font-size:17px;overflow-wrap:anywhere}
+.mixer-session-heading span{color:var(--muted);font-size:10px;white-space:nowrap}
+.mixer-transport{display:grid;grid-template-columns:auto auto minmax(90px,1fr) auto auto;align-items:center;gap:9px;margin:15px 0 10px}
+.mixer-transport-button,.mixer-mini-button,.mixer-toggle{min-height:40px;border:1px solid #526b83;border-radius:9px;background:#1c3048;color:var(--text);font:inherit;font-size:11px;font-weight:800;cursor:pointer;padding:8px 11px}
+.mixer-transport-button.is-primary{background:var(--accent);border-color:var(--accent);color:#10231e}
+.mixer-master-seek{width:100%;accent-color:var(--accent);cursor:pointer}
+.mixer-clock{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mixer-loop{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;white-space:nowrap}
+.mixer-loop input{accent-color:var(--accent)}
+.mixer-session-message{margin:8px 0 13px;color:#9db2c9;font-size:11px;min-height:1.4em}
+.mixer-session-message.has-warning{color:#f3c68c}
+.mixer-channel-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mixer-channel{min-width:0;padding:13px;border:1px solid #30445b;border-radius:11px;background:#132238}
+.mixer-channel-top,.mixer-channel-actions,.mixer-channel-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mixer-channel-top strong{font-size:12px;letter-spacing:.1em}
+.mixer-channel-top span{font-size:9px;color:var(--muted)}
+.mixer-channel-actions{justify-content:flex-start;margin:11px 0}
+.mixer-mini-button{min-width:42px;background:var(--accent);color:#10231e;border-color:var(--accent);font-size:14px}
+.mixer-toggle{min-width:39px;min-height:36px;padding:6px}
+.mixer-toggle.is-active{background:#e7c27a;border-color:#e7c27a;color:#241b0c}
+.mixer-control{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:8px;margin-top:9px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.1em}
+.mixer-control input{width:100%;accent-color:var(--accent);cursor:pointer}
+.mixer-channel-footer{justify-content:flex-end;margin-top:10px;padding-top:8px;border-top:1px solid #30445b}
+.mixer-channel-footer a{color:#a9e9d3;font-size:10px;font-weight:750;text-decoration:none}
+.mixer-channel-footer a:hover{text-decoration:underline}
+.mixer-footnote{margin-top:14px;line-height:1.55}
+.export-card{display:flex;flex-direction:column;gap:7px}
+.export-card p{min-height:0}
+.export-card .result-download{margin-top:auto}
+@media(max-width:760px){.mixer-channel-list{grid-template-columns:repeat(2,minmax(0,1fr))}.mixer-transport{grid-template-columns:auto auto minmax(80px,1fr) auto}.mixer-loop{grid-column:1/-1}}
+@media(max-width:520px){.studio-mixer{padding:15px}.mixer-channel-list{grid-template-columns:1fr}.mixer-intro{align-items:flex-start;flex-direction:column}.mixer-transport{grid-template-columns:1fr 1fr}.mixer-master-seek{grid-column:1/-1;grid-row:2}.mixer-clock{grid-column:1}.mixer-loop{grid-column:2;grid-row:3;justify-content:flex-end}.mixer-session{padding:12px}}
