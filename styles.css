@@ -180,3 +180,24 @@
   .studio-param,.studio-eq label,.studio-dynamics label{grid-template-columns:68px minmax(45px,1fr) 48px}
   .studio-track-actions button{font-size:11px;padding:8px 6px}
 }
+
+.studio-classification-note{grid-column:1/-1;margin:0;color:#c5d3e4;font-size:12px;line-height:1.55}
+@media(max-width:650px){
+  body{font-size:16px;line-height:1.55}
+  main{width:min(92vw,900px)}
+  .eyebrow{font-size:11px;letter-spacing:.14em}
+  .intro{font-size:16px;line-height:1.65;color:#d0dbea}
+  .workspace{padding:18px}
+  .workspace h2,.results-panel h2,.stem-section h2{font-size:24px;line-height:1.25}
+  .server-help,.job p,.selected-file{font-size:13px;line-height:1.55;color:#c7d4e4}
+  .dropzone strong{font-size:16px}
+  .dropzone span:not(.upload-icon),.dropzone small{font-size:13px;color:#d0dbea}
+  .primary,.download,.secondary{min-height:46px;font-size:14px}
+  .status-pill{font-size:11px}
+  .result-card h3{font-size:16px}
+  .result-card p{font-size:13px;color:#c5d3e4}
+  .result-actions .secondary{font-size:13px}
+  .stem-grid strong{font-size:16px}
+  .stem-grid span,.note{font-size:13px;line-height:1.55;color:#c8d5e5}
+  footer{font-size:11px;line-height:1.5}
+}
