@@ -2,7 +2,7 @@
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
   const tracks = [];
-  let ctx = null, master = null, analyser = null, raf = 0, sessionName = 'Untitled session';
+  let ctx = null, master = null, masterLimiter = null, masterReverb = null, analyser = null, raf = 0, sessionName = 'Untitled session';
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   const dbGain = db => Math.pow(10, Number(db)/20);
@@ -101,14 +101,17 @@
   function makeImpulse(audioCtx){const len=Math.floor(audioCtx.sampleRate*1.8), b=audioCtx.createBuffer(2,len,audioCtx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}return b;}
   function graph(){
     const c=audioContext();if(c.state==='suspended')c.resume();
-    if(master){try{master.disconnect();}catch(_){}}
-    master=c.createGain();master.gain.value=Number($('#studio-master-level').value);
-    analyser=c.createAnalyser();analyser.fftSize=2048;
-    const limiter=c.createDynamicsCompressor();const on=$('#studio-limiter').checked;
-    limiter.threshold.value=on?-1:0;limiter.knee.value=on?0:20;limiter.ratio.value=on?20:1;limiter.attack.value=.003;limiter.release.value=.15;
-    const reverb=c.createConvolver();reverb.buffer=makeImpulse(c);const verbReturn=c.createGain();verbReturn.gain.value=.18;reverb.connect(verbReturn);verbReturn.connect(master);
-    master.connect(limiter);limiter.connect(analyser);analyser.connect(c.destination);
-    tracks.forEach(t=>{if(!t.nodes)chainFor(t,c,master,reverb);});updateGraph();
+    if(!master){
+      master=c.createGain();master.gain.value=Number($('#studio-master-level').value);
+      analyser=c.createAnalyser();analyser.fftSize=2048;
+      masterLimiter=c.createDynamicsCompressor();
+      masterReverb=c.createConvolver();masterReverb.buffer=makeImpulse(c);
+      const verbReturn=c.createGain();verbReturn.gain.value=.18;masterReverb.connect(verbReturn);verbReturn.connect(master);
+      master.connect(masterLimiter);masterLimiter.connect(analyser);analyser.connect(c.destination);
+      updateLimiter();
+    }
+    tracks.forEach(t=>{if(!t.nodes)chainFor(t,c,master,masterReverb);});
+    updateGraph();
     return c;
   }
   function updateGraph(){
@@ -116,7 +119,7 @@
     tracks.forEach(t=>{if(!t.nodes)return;const audible=!t.mute&&(!solo||t.solo);t.nodes.gain.gain.setTargetAtTime(audible?t.level:0,ctx.currentTime,.015);t.nodes.pan.pan.setTargetAtTime(t.pan,ctx.currentTime,.015);t.nodes.hp.frequency.setTargetAtTime(t.hpf,ctx.currentTime,.015);t.nodes.low.gain.setTargetAtTime(t.low,ctx.currentTime,.015);t.nodes.mid.gain.setTargetAtTime(t.mid,ctx.currentTime,.015);t.nodes.high.gain.setTargetAtTime(t.high,ctx.currentTime,.015);t.nodes.comp.threshold.setTargetAtTime(t.threshold,ctx.currentTime,.015);t.nodes.comp.ratio.setTargetAtTime(t.ratio,ctx.currentTime,.015);t.nodes.comp.attack.setTargetAtTime(t.attack/1000,ctx.currentTime,.015);t.nodes.comp.release.setTargetAtTime(t.release/1000,ctx.currentTime,.015);});
     if(master)master.gain.setTargetAtTime(Number($('#studio-master-level').value),ctx.currentTime,.015);
   }
-  function rebuildGraph(){tracks.forEach(t=>{if(t.nodes){try{t.nodes.source.disconnect();}catch(_){}t.nodes=null;}});if(ctx&&tracks.length)graph();}
+  function updateLimiter(){if(!masterLimiter)return;const on=$('#studio-limiter').checked;masterLimiter.threshold.setTargetAtTime(on?-1:0,ctx.currentTime,.015);masterLimiter.knee.setTargetAtTime(on?0:20,ctx.currentTime,.015);masterLimiter.ratio.setTargetAtTime(on?20:1,ctx.currentTime,.015);}
   function updateMaster(){if(master)master.gain.setTargetAtTime(Number($('#studio-master-level').value),ctx.currentTime,.015);}
   async function previewTrack(t){try{graph();tracks.forEach(x=>{if(x!==t)x.audio.pause();});await t.audio.play();setStatus('Auditioning '+t.name+'. Adjust its channel processing while listening.');}catch(e){setStatus('Playback could not start: '+e.message,true);}}
   async function playAll(){try{graph();const active=tracks.filter(t=>!t.mute&&(!tracks.some(x=>x.solo)||t.solo));if(!active.length)throw new Error('All tracks are muted.');const pos=Math.min(...active.map(t=>t.audio.currentTime||0));active.forEach(t=>{try{t.audio.currentTime=pos;}catch(_){}});await Promise.all(active.map(t=>t.audio.play()));setStatus('Session playing. Use Stop before changing to another audition.');meterLoop();}catch(e){setStatus(e.message,true);}}
@@ -141,7 +144,7 @@
   async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-.1)issues.push('Peak is close to full scale; reduce the master or track levels.');if(clips)issues.push(clips+' samples reached the digital ceiling.');if(crest<6)issues.push('Low crest factor: the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('Large peak headroom: check whether this is intentional before mastering.');const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
   function settings(){return {version:1,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({name:t.name,source:t.source,level:t.level,pan:t.pan,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,midFreq:t.midFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb}))};}
   function saveSettings(){const data=settings();try{localStorage.setItem('stemStudioSettings',JSON.stringify(data));download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'STEM-session-settings.json');setStatus('Session settings saved in this browser and downloaded as a JSON project file. Audio files are not embedded; keep the source files.');}catch(e){setStatus('Could not save settings: '+e.message,true);}}
-  function restoreSettings(){try{const data=JSON.parse(localStorage.getItem('stemStudioSettings')||'null');if(!data||!Array.isArray(data.tracks))throw new Error('No saved settings were found in this browser.');$('#studio-name').value=data.name||'Untitled session';$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;const byName=new Map(data.tracks.map(t=>[t.name,t]));tracks.forEach(t=>{const x=byName.get(t.name);if(x)Object.assign(t,x);});tracks.forEach(t=>{const el=t.element;$$('[data-p]',el).forEach(input=>{input.value=t[input.dataset.p];input.dispatchEvent(new Event('input'));});$('.studio-mute',el).classList.toggle('is-active',t.mute);$('.studio-solo',el).classList.toggle('is-active',t.solo);});rebuildGraph();setStatus('Saved mix settings restored for matching track names.');}catch(e){setStatus(e.message,true);}}
+  function restoreSettings(){try{const data=JSON.parse(localStorage.getItem('stemStudioSettings')||'null');if(!data||!Array.isArray(data.tracks))throw new Error('No saved settings were found in this browser.');$('#studio-name').value=data.name||'Untitled session';$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;const byName=new Map(data.tracks.map(t=>[t.name,t]));tracks.forEach(t=>{const x=byName.get(t.name);if(x)Object.assign(t,x);});tracks.forEach(t=>{const el=t.element;$$('[data-p]',el).forEach(input=>{input.value=t[input.dataset.p];input.dispatchEvent(new Event('input'));});$('.studio-mute',el).classList.toggle('is-active',t.mute);$('.studio-solo',el).classList.toggle('is-active',t.solo);});updateGraph();setStatus('Saved mix settings restored for matching track names.');}catch(e){setStatus(e.message,true);}}
   function addStemTracks(items, base){items.forEach(item=>{const url=base+item.streamUrl;const name=(item.track||'Separated track')+' — '+item.stem;const t=makeTrack({name},url,'separated');t.name=name;$('.studio-track-top strong',t.element).textContent=name;});setStatus(items.length+' separated stems added to the studio desk.');}
   buildShell();
   window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings};
