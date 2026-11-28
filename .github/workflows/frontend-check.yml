@@ -30,6 +30,8 @@ jobs:
             'studio-category', 'studio-role', 'studio-section',
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
             'Final mixdown &amp; delivery', 'encodeWav(b,depth)',
+            'channel.audio.controls = true', 'mixer-native-audio',
+            "channel.audio.addEventListener('canplay'", 'activeSessions.forEach(otherSession',
             'function analyzeSources', 'function runQC',
             'function addStemTracks', 'category:t.category,role:t.role,section:t.section'
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
