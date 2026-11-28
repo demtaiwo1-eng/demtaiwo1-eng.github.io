@@ -201,3 +201,10 @@
   .stem-grid span,.note{font-size:13px;line-height:1.55;color:#c8d5e5}
   footer{font-size:11px;line-height:1.5}
 }
+
+
+/* Individual stem preview players */
+.mixer-native-audio{display:block;width:100%;height:42px;margin:8px 0 12px;border-radius:8px;accent-color:var(--accent)}
+.mixer-channel{min-width:0;overflow:hidden}
+.mixer-channel .mixer-native-audio:focus-visible{outline:3px solid #9bf2d0;outline-offset:3px}
+@media(max-width:520px){.mixer-native-audio{height:46px;margin:10px 0 13px}}
