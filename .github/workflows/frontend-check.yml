@@ -24,17 +24,17 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const studio = fs.readFileSync('studio-engine.js', 'utf8');
+          const app = fs.readFileSync('app.js', 'utf8');
           const css = fs.readFileSync('styles.css', 'utf8');
           const html = fs.readFileSync('index.html', 'utf8');
           for (const marker of [
             'studio-category', 'studio-role', 'studio-section',
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
             'Final mixdown &amp; delivery', 'encodeWav(b,depth)',
-            'channel.audio.controls = true', 'mixer-native-audio',
-            "channel.audio.addEventListener('canplay'", 'activeSessions.forEach(otherSession',
             'function analyzeSources', 'function runQC',
             'function addStemTracks', 'category:t.category,role:t.role,section:t.section'
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
+          for (const marker of ['channel.audio.controls = true', 'mixer-native-audio', "channel.audio.addEventListener('canplay'", 'activeSessions.forEach(otherSession']) assert.ok(app.includes(marker), 'Missing preview gate: ' + marker);
           assert.ok(studio.includes("t.category=names[stem]"), 'Separated stems must be auto-categorised');
           assert.ok(studio.includes('These labels organise and name tracks'), 'Vocal separation limitation must be disclosed');
           assert.ok(css.includes('.studio-classification{grid-template-columns:1fr'), 'Mobile classification layout missing');
