@@ -5,7 +5,6 @@
   let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
-  const dbGain = db => Math.pow(10, Number(db)/20);
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
   function buildShell(){
     const host=document.createElement('section'); host.className='pro-studio'; host.id='pro-studio';
@@ -59,7 +58,6 @@
   function drawTrack(t){
     const root=$('#studio-track-list'); $('.studio-empty',root)?.remove();
     const el=document.createElement('article'); el.className='studio-track'; el.dataset.track=t.id;
-    const safe=(v)=>String(v);
     el.innerHTML=`
       <div class="studio-track-top"><strong></strong><span class="studio-track-time">Loading audio…</span><button type="button" class="studio-remove" aria-label="Remove track">×</button></div>
       <div class="studio-track-actions"><button type="button" class="mixer-mini-button studio-preview">▶</button><button type="button" class="mixer-toggle studio-mute" aria-pressed="false">M</button><button type="button" class="mixer-toggle studio-solo" aria-pressed="false">S</button><button type="button" class="mixer-toggle studio-phase" aria-pressed="false" title="Invert polarity">Ø</button><span class="studio-source"></span><button type="button" class="mixer-transport-button studio-export-track">Export track WAV</button></div>
