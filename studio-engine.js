@@ -56,7 +56,7 @@
     const safe=(v)=>String(v);
     el.innerHTML=`
       <div class="studio-track-top"><strong></strong><span class="studio-track-time">Loading audio…</span><button type="button" class="studio-remove" aria-label="Remove track">×</button></div>
-      <div class="studio-track-actions"><button type="button" class="mixer-mini-button studio-preview">▶</button><button type="button" class="mixer-toggle studio-mute" aria-pressed="false">M</button><button type="button" class="mixer-toggle studio-solo" aria-pressed="false">S</button><span class="studio-source"></span></div>
+      <div class="studio-track-actions"><button type="button" class="mixer-mini-button studio-preview">▶</button><button type="button" class="mixer-toggle studio-mute" aria-pressed="false">M</button><button type="button" class="mixer-toggle studio-solo" aria-pressed="false">S</button><span class="studio-source"></span><button type="button" class="mixer-transport-button studio-export-track">Export track WAV</button></div>
       <label class="studio-param">LEVEL <input data-p="level" type="range" min="0" max="1.5" step=".01" value=".85"><output>0.85</output></label>
       <label class="studio-param">PAN <input data-p="pan" type="range" min="-1" max="1" step=".01" value="0"><output>C</output></label>
       <div class="studio-eq"><strong>EQ / FILTER</strong>
@@ -76,6 +76,7 @@
     $('.studio-source',el).textContent=t.source==='separated'?'Separated stem':'Multitrack input';
     $('.studio-track-top button',el).addEventListener('click',()=>removeTrack(t.id));
     $('.studio-preview',el).addEventListener('click',()=>previewTrack(t));
+    $('.studio-export-track',el).addEventListener('click',e=>exportTrack(t,e.currentTarget));
     $('.studio-mute',el).addEventListener('click',e=>{t.mute=!t.mute;e.currentTarget.classList.toggle('is-active',t.mute);e.currentTarget.setAttribute('aria-pressed',String(t.mute));updateGraph();});
     $('.studio-solo',el).addEventListener('click',e=>{t.solo=!t.solo;e.currentTarget.classList.toggle('is-active',t.solo);e.currentTarget.setAttribute('aria-pressed',String(t.solo));updateGraph();});
     $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'?t.hpf+' Hz':key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='level'?t.level.toFixed(2):t[key]+' dB';updateGraph();}));
@@ -138,6 +139,21 @@
     const solo=tracks.some(t=>t.solo);
     tracks.forEach((t,i)=>{if(t.mute||(solo&&!t.solo))return;const src=off.createBufferSource();src.buffer=decoded[i];const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=120;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=1;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=8000;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level;pa.pan.value=t.pan;src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);co.connect(ga);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(0);});
     return await off.startRendering();
+  }
+  async function exportTrack(t,button){
+    button.disabled=true;const label=button.textContent;button.textContent='Rendering…';
+    try{
+      const response=await fetch(t.url);if(!response.ok)throw new Error('Could not read the source audio.');
+      const decoded=await audioContext().decodeAudioData(await response.arrayBuffer());
+      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      const off=new Offline(2,Math.ceil(decoded.duration*decoded.sampleRate),decoded.sampleRate);
+      const bus=off.createGain();bus.gain.value=Number($('#studio-master-level').value);
+      const lim=off.createDynamicsCompressor(),enabled=$('#studio-limiter').checked;lim.threshold.value=enabled?-1:0;lim.knee.value=enabled?0:20;lim.ratio.value=enabled?20:1;lim.attack.value=.003;lim.release.value=.15;bus.connect(lim);lim.connect(off.destination);
+      const src=off.createBufferSource();src.buffer=decoded;const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();
+      hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=120;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=1;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=8000;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level;pa.pan.value=t.pan;
+      src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);co.connect(ga);ga.connect(pa);pa.connect(bus);src.start(0);
+      const rendered=await off.startRendering();download(encodeWav(rendered),(t.name||'STEM-track').replace(/[^a-z0-9_-]+/gi,'_')+'_processed.wav');setStatus('Processed track exported: '+t.name);
+    }catch(error){setStatus('Track export failed: '+error.message,true);}finally{button.disabled=false;button.textContent=label;}
   }
   function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
   async function exportMix(){const btn=$('#studio-export');btn.disabled=true;btn.textContent='Rendering…';setStatus('Rendering your mix offline. This may take a moment.');try{const b=await render();download(encodeWav(b),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_mix.wav');setStatus('Stereo WAV mix exported at '+b.sampleRate+' Hz, 16-bit PCM.');}catch(e){setStatus('Render failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Render stereo WAV mix';}}
