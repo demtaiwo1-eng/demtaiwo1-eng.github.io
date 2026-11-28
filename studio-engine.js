@@ -170,12 +170,12 @@
       if(decoded.length*decoded.numberOfChannels>120000000)throw new Error('This recording is too large for safe browser rendering. Split it into shorter sections.');
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const off=new Offline(2,Math.ceil((decoded.duration+t.offset)*decoded.sampleRate),decoded.sampleRate);
-      const bus=off.createGain();bus.gain.value=Number($('#studio-master-level').value);
+      const bus=off.createGain();bus.gain.value=Number($('#studio-master-level').value);const rev=off.createConvolver();rev.buffer=makeImpulse(off);const ret=off.createGain();ret.gain.value=.18;rev.connect(ret);ret.connect(bus);
       const lim=off.createDynamicsCompressor(),enabled=$('#studio-limiter').checked;lim.threshold.value=enabled?-1:0;lim.knee.value=enabled?0:20;lim.ratio.value=enabled?20:1;lim.attack.value=.003;lim.release.value=.15;bus.connect(lim);lim.connect(off.destination);
       const src=off.createBufferSource();src.buffer=decoded;const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();
       hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=t.lowFreq;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=t.midQ;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=t.highFreq;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level*(t.invert?-1:1);pa.pan.value=t.pan;
       src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);co.connect(ga);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(t.offset);
-      const rendered=await off.startRendering();download(encodeWav(rendered),(t.name||'STEM-track').replace(/[^a-z0-9_-]+/gi,'_')+'_processed.wav');setStatus('Processed track exported: '+t.name);
+      const rendered=await off.startRendering();download(encodeWav(rendered,24),(t.name||'STEM-track').replace(/[^a-z0-9_-]+/gi,'_')+'_'+(t.category||'other')+'_'+(t.role||'full')+'_'+(t.section||'full')+'_processed_24bit.wav');setStatus('Processed 24-bit WAV exported: '+t.name+' · '+t.category+' · '+t.role+' · '+t.section);
     }catch(error){setStatus('Track export failed: '+error.message,true);}finally{button.disabled=false;button.textContent=label;}
   }
   function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
