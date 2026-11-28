@@ -13,6 +13,8 @@ const servicePill = $('#service-pill');
 let pollHandle = null;
 let activeJob = null;
 let isUploading = false;
+let activeSessions = [];
+let mixerAudioContext = null;
 
 function setServiceState(online, message) {
   serverStatus.textContent = message;
@@ -83,9 +85,13 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   const file = fileInput.files[0];
   if (!file) return showMessage('Choose an audio file first.');
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
   if (file.size > 250 * 1024 * 1024) return showMessage('Choose a file smaller than 250 MB.');
   if (!apiBase) return showMessage('The STEM API is not connected.');
   isUploading = true;
+  try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
+  activeJob = null;
   button.disabled = true;
   button.textContent = 'Uploading securely…';
   jobPanel.hidden = true;
@@ -126,6 +132,7 @@ form.addEventListener('submit', async event => {
       return;
     }
     activeJob = data.id;
+    try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
     jobPanel.hidden = false;
     $('#upload-progress').hidden = true;
     $('#job-title').textContent = 'Waiting for the free processor';
@@ -139,6 +146,7 @@ form.addEventListener('submit', async event => {
     poll(activeJob);
   });
   xhr.addEventListener('error', () => {
+    isUploading = false;
     $('#upload-stage').textContent = 'Connection lost while uploading. Your job may not have been created.';
     $('#job-state').textContent = 'ERROR';
     isUploading = false;
@@ -146,6 +154,7 @@ form.addEventListener('submit', async event => {
     button.innerHTML = 'Try again <span>→</span>';
   });
   xhr.addEventListener('timeout', () => {
+    isUploading = false;
     $('#upload-stage').textContent = 'Upload timed out. Please retry with a smaller file or a more stable connection.';
     $('#job-state').textContent = 'ERROR';
     button.disabled = false;
@@ -189,7 +198,8 @@ function poll(id) {
         const link = $('#download-link');
         link.hidden = false;
         link.onclick = downloadZip;
-        await loadResults(id);
+        try { await loadResults(id); }
+        catch (error) { setMessage('Your stems completed, but the mixer could not load them yet: ' + error.message + ' Refresh the page to retry.'); }
       } else if (data.status === 'failed') {
         clearInterval(pollHandle);
         isUploading = false;
@@ -221,145 +231,386 @@ async function downloadZip(event) {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (error) {
     setMessage(error.message);
   }
+}
+
+function formatClock(seconds) {
+  if (!Number.isFinite(seconds)) return '--:--';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
+  return mins + ':' + secs;
+}
+
+function ensureAudioGraph(channel) {
+  if (!window.AudioContext && !window.webkitAudioContext) return;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!mixerAudioContext) mixerAudioContext = new AudioContextClass();
+    if (!channel.sourceNode) {
+      channel.sourceNode = mixerAudioContext.createMediaElementSource(channel.audio);
+      channel.gainNode = mixerAudioContext.createGain();
+      channel.panNode = mixerAudioContext.createStereoPanner();
+      channel.sourceNode.connect(channel.gainNode);
+      channel.gainNode.connect(channel.panNode);
+      channel.panNode.connect(mixerAudioContext.destination);
+      channel.audio.volume = 1;
+    }
+    if (mixerAudioContext.state === 'suspended') mixerAudioContext.resume();
+    applySessionMix(channel.session);
+  } catch (error) {
+    channel.graphUnavailable = true;
+    console.warn('STEM browser mixer is using basic playback controls:', error);
+  }
+}
+
+function applySessionMix(session) {
+  const hasSolo = session.channels.some(channel => channel.solo);
+  for (const channel of session.channels) {
+    const audible = !channel.muted && (!hasSolo || channel.solo);
+    const gain = audible ? channel.level : 0;
+    if (channel.gainNode) channel.gainNode.gain.value = gain;
+    else channel.audio.volume = Math.max(0, Math.min(1, gain));
+    if (channel.panNode) channel.panNode.pan.value = channel.pan;
+  }
+}
+
+function updateSessionClock(session) {
+  const primary = session.channels.find(channel => Number.isFinite(channel.audio.duration)) || session.channels[0];
+  if (!primary) return;
+  const duration = Number.isFinite(primary.audio.duration) ? primary.audio.duration : 0;
+  const current = primary.audio.currentTime || 0;
+  session.clock.textContent = formatClock(current) + ' / ' + formatClock(duration);
+  if (duration > 0) session.seek.value = String(Math.round(current / duration * 1000));
+  for (const channel of session.channels) {
+    if (channel !== primary && !channel.audio.paused && Number.isFinite(channel.audio.currentTime)) {
+      const drift = channel.audio.currentTime - current;
+      if (Math.abs(drift) > 0.22) {
+        try { channel.audio.currentTime = current; } catch (_) {}
+      }
+    }
+  }
+}
+
+function pauseSession(session) {
+  for (const channel of session.channels) {
+    channel.audio.pause();
+    if (channel.playButton) channel.playButton.textContent = '▶';
+  }
+  session.playButton.textContent = '▶ Play all';
+}
+
+function seekSession(session, seconds) {
+  for (const channel of session.channels) {
+    if (Number.isFinite(channel.audio.duration) && channel.audio.duration > 0) {
+      try { channel.audio.currentTime = Math.min(seconds, channel.audio.duration); } catch (_) {}
+    }
+  }
+  updateSessionClock(session);
+}
+
+async function playSession(session) {
+  if (!session.channels.length) return;
+  if (mixerAudioContext && mixerAudioContext.state === 'suspended') {
+    try { await mixerAudioContext.resume(); } catch (_) {}
+  }
+  const primary = session.channels[0].audio;
+  const position = Number.isFinite(primary.currentTime) ? primary.currentTime : 0;
+  for (const channel of session.channels) {
+    if (Number.isFinite(channel.audio.duration) && channel.audio.duration > 0) {
+      try { channel.audio.currentTime = Math.min(position, channel.audio.duration); } catch (_) {}
+    }
+    ensureAudioGraph(channel);
+  }
+  const results = await Promise.allSettled(session.channels.map(channel => channel.audio.play()));
+  const failed = results.filter(result => result.status === 'rejected');
+  if (failed.length) {
+    session.message.textContent = 'One or more stems could not start. Check the connection and press Play all to retry.';
+  } else {
+    session.message.textContent = 'All stems playing in sync. Use channel controls to shape the monitor mix.';
+  }
+  session.playButton.textContent = 'Ⅱ Pause all';
 }
 
 async function loadResults(id) {
   const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Could not load result previews.');
+
   const grid = $('#results-grid');
+  const sessionsRoot = $('#mixer-sessions');
+  const mixer = $('#studio-mixer');
   grid.replaceChildren();
+  sessionsRoot.replaceChildren();
+  activeSessions = [];
+
+  const grouped = new Map();
+  for (const item of data.files || []) {
+    const trackName = String(item.track || 'Main recording');
+    if (!grouped.has(trackName)) grouped.set(trackName, []);
+    grouped.get(trackName).push(item);
+  }
+
+  let sessionNumber = 0;
+  for (const [trackName, files] of grouped) {
+    sessionNumber += 1;
+    const session = {
+      name: trackName,
+      channels: [],
+      loop: false,
+      playButton: null,
+      seek: null,
+      clock: null,
+      message: null,
+      root: null
+    };
+    const section = document.createElement('section');
+    section.className = 'mixer-session';
+    const heading = document.createElement('div');
+    heading.className = 'mixer-session-heading';
+    const title = document.createElement('h4');
+    title.textContent = trackName;
+    const count = document.createElement('span');
+    count.textContent = files.length + ' stem channels';
+    heading.append(title, count);
+
+    const transport = document.createElement('div');
+    transport.className = 'mixer-transport';
+    const playAll = document.createElement('button');
+    playAll.type = 'button';
+    playAll.className = 'mixer-transport-button is-primary';
+    playAll.textContent = '▶ Play all';
+    playAll.addEventListener('click', () => {
+      if (session.channels.some(channel => !channel.audio.paused)) pauseSession(session);
+      else playSession(session);
+    });
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = 'mixer-transport-button';
+    stop.textContent = '■ Stop';
+    stop.addEventListener('click', () => {
+      pauseSession(session);
+      seekSession(session, 0);
+    });
+    const seek = document.createElement('input');
+    seek.type = 'range';
+    seek.className = 'mixer-master-seek';
+    seek.min = '0';
+    seek.max = '1000';
+    seek.value = '0';
+    seek.step = '1';
+    seek.setAttribute('aria-label', 'Seek all stems in ' + trackName);
+    seek.addEventListener('input', () => {
+      const primary = session.channels[0] && session.channels[0].audio;
+      if (primary && Number.isFinite(primary.duration)) {
+        seekSession(session, Number(seek.value) / 1000 * primary.duration);
+      }
+    });
+    const clock = document.createElement('span');
+    clock.className = 'mixer-clock';
+    clock.textContent = '0:00 / --:--';
+    const loopLabel = document.createElement('label');
+    loopLabel.className = 'mixer-loop';
+    const loop = document.createElement('input');
+    loop.type = 'checkbox';
+    loop.addEventListener('change', () => { session.loop = loop.checked; });
+    loopLabel.append(loop, document.createTextNode('Loop'));
+    transport.append(playAll, stop, seek, clock, loopLabel);
+    session.playButton = playAll;
+    session.seek = seek;
+    session.clock = clock;
+
+    const message = document.createElement('p');
+    message.className = 'mixer-session-message';
+    message.textContent = 'Preparing aligned channels…';
+    session.message = message;
+    const channelList = document.createElement('div');
+    channelList.className = 'mixer-channel-list';
+
+    for (const item of files) {
+      const channel = {
+        item,
+        session,
+        audio: document.createElement('audio'),
+        level: 0.85,
+        pan: 0,
+        muted: false,
+        solo: false,
+        sourceNode: null,
+        gainNode: null,
+        panNode: null,
+        playButton: null,
+        graphUnavailable: false
+      };
+      channel.audio.preload = 'metadata';
+      channel.audio.crossOrigin = 'anonymous';
+      channel.audio.src = apiBase + item.streamUrl;
+      channel.audio.setAttribute('aria-label', item.stem + ' stem for ' + trackName);
+      channel.audio.addEventListener('loadedmetadata', () => {
+        updateSessionClock(session);
+        const durations = session.channels.map(entry => entry.audio.duration).filter(Number.isFinite);
+        if (durations.length > 1 && Math.max(...durations) - Math.min(...durations) > 0.25) {
+          message.textContent = 'Duration mismatch detected. These channels may not align perfectly; review before export.';
+          message.classList.add('has-warning');
+        } else if (durations.length === session.channels.length) {
+          message.textContent = 'Channel durations match. Ready for synchronised playback.';
+        }
+      });
+      channel.audio.addEventListener('timeupdate', () => {
+        if (session.channels[0] === channel) updateSessionClock(session);
+      });
+      channel.audio.addEventListener('ended', () => {
+        if (session.channels[0] === channel && session.loop) {
+          seekSession(session, 0);
+          playSession(session);
+        } else if (session.channels.every(entry => entry.audio.paused || entry.audio.ended)) {
+          pauseSession(session);
+        }
+      });
+      channel.audio.addEventListener('error', () => {
+        message.textContent = 'A stem failed to load: ' + item.stem + '. Use its retry control or refresh the session.';
+        message.classList.add('has-warning');
+      });
+
+      const strip = document.createElement('article');
+      strip.className = 'mixer-channel';
+      const channelTop = document.createElement('div');
+      channelTop.className = 'mixer-channel-top';
+      const channelName = document.createElement('strong');
+      channelName.textContent = String(item.stem || 'Stem').toUpperCase();
+      const fileInfo = document.createElement('span');
+      fileInfo.textContent = (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB';
+      channelTop.append(channelName, fileInfo);
+
+      const actions = document.createElement('div');
+      actions.className = 'mixer-channel-actions';
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'mixer-mini-button';
+      preview.textContent = '▶';
+      preview.setAttribute('aria-label', 'Preview ' + item.stem);
+      preview.addEventListener('click', async () => {
+        session.channels.forEach(other => {
+          if (other !== channel) {
+            other.audio.pause();
+            if (other.playButton) other.playButton.textContent = '▶';
+          }
+        });
+        ensureAudioGraph(channel);
+        try {
+          await channel.audio.play();
+          preview.textContent = 'Ⅱ';
+        } catch (_) {
+          message.textContent = 'Could not play ' + item.stem + '. Check the connection and try again.';
+          message.classList.add('has-warning');
+        }
+      });
+      channel.playButton = preview;
+      channel.audio.addEventListener('play', () => { preview.textContent = 'Ⅱ'; });
+      channel.audio.addEventListener('pause', () => { if (!channel.audio.ended) preview.textContent = '▶'; });
+
+      const mute = document.createElement('button');
+      mute.type = 'button';
+      mute.className = 'mixer-toggle';
+      mute.textContent = 'M';
+      mute.setAttribute('aria-label', 'Mute ' + item.stem);
+      mute.setAttribute('aria-pressed', 'false');
+      mute.addEventListener('click', () => {
+        channel.muted = !channel.muted;
+        mute.classList.toggle('is-active', channel.muted);
+        mute.setAttribute('aria-pressed', String(channel.muted));
+        applySessionMix(session);
+      });
+      const solo = document.createElement('button');
+      solo.type = 'button';
+      solo.className = 'mixer-toggle';
+      solo.textContent = 'S';
+      solo.setAttribute('aria-label', 'Solo ' + item.stem);
+      solo.setAttribute('aria-pressed', 'false');
+      solo.addEventListener('click', () => {
+        channel.solo = !channel.solo;
+        solo.classList.toggle('is-active', channel.solo);
+        solo.setAttribute('aria-pressed', String(channel.solo));
+        applySessionMix(session);
+      });
+      actions.append(preview, mute, solo);
+
+      const levelLabel = document.createElement('label');
+      levelLabel.className = 'mixer-control';
+      const levelText = document.createElement('span');
+      levelText.textContent = 'LEVEL';
+      const level = document.createElement('input');
+      level.type = 'range';
+      level.min = '0';
+      level.max = '1';
+      level.step = '0.01';
+      level.value = String(channel.level);
+      level.setAttribute('aria-label', item.stem + ' channel level');
+      level.addEventListener('input', () => {
+        channel.level = Number(level.value);
+        applySessionMix(session);
+      });
+      levelLabel.append(levelText, level);
+
+      const panLabel = document.createElement('label');
+      panLabel.className = 'mixer-control';
+      const panText = document.createElement('span');
+      panText.textContent = 'PAN';
+      const pan = document.createElement('input');
+      pan.type = 'range';
+      pan.min = '-1';
+      pan.max = '1';
+      pan.step = '0.01';
+      pan.value = '0';
+      pan.setAttribute('aria-label', item.stem + ' stereo pan');
+      pan.addEventListener('input', () => {
+        channel.pan = Number(pan.value);
+        ensureAudioGraph(channel);
+        applySessionMix(session);
+      });
+      panLabel.append(panText, pan);
+      const footer = document.createElement('div');
+      footer.className = 'mixer-channel-footer';
+      const download = document.createElement('a');
+      download.href = apiBase + item.streamUrl + '?download=1';
+      download.download = item.fileName || (item.stem + '.' + data.outputFormat);
+      download.textContent = 'Download stem ↓';
+      footer.append(download);
+      strip.append(channelTop, actions, levelLabel, panLabel, footer);
+      channelList.appendChild(strip);
+      session.channels.push(channel);
+    }
+
+    session.root = section;
+    section.append(heading, transport, message, channelList);
+    sessionsRoot.appendChild(section);
+    activeSessions.push(session);
+  }
 
   for (const item of data.files || []) {
     const card = document.createElement('article');
-    card.className = 'result-card';
-
+    card.className = 'result-card export-card';
     const title = document.createElement('h3');
     title.textContent = String(item.stem || 'Audio stem').toUpperCase();
-    card.appendChild(title);
-
     const meta = document.createElement('p');
     meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', String(data.outputFormat || 'audio').toUpperCase()].filter(Boolean).join(' · ');
-    card.appendChild(meta);
-
-    const player = document.createElement('div');
-    player.className = 'stem-player';
-
-    const audio = document.createElement('audio');
-    audio.preload = 'metadata';
-    audio.src = apiBase + item.streamUrl;
-    audio.setAttribute('aria-label', item.stem + ' audio preview');
-
-    const play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'stem-play';
-    play.textContent = '▶ Play stem';
-    play.setAttribute('aria-label', 'Play ' + item.stem);
-
-    const timeline = document.createElement('input');
-    timeline.type = 'range';
-    timeline.className = 'stem-seek';
-    timeline.min = '0';
-    timeline.max = '1000';
-    timeline.value = '0';
-    timeline.step = '1';
-    timeline.disabled = true;
-    timeline.setAttribute('aria-label', 'Seek ' + item.stem + ' playback');
-
-    const clock = document.createElement('div');
-    clock.className = 'stem-clock';
-    clock.textContent = '0:00 / --:--';
-
-    const playbackError = document.createElement('p');
-    playbackError.className = 'stem-error';
-    playbackError.hidden = true;
-    playbackError.setAttribute('role', 'status');
-
-    const formatTime = seconds => {
-      if (!Number.isFinite(seconds)) return '--:--';
-      const mins = Math.floor(seconds / 60);
-      const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
-      return mins + ':' + secs;
-    };
-    const syncPlayer = () => {
-      const duration = audio.duration;
-      const current = audio.currentTime || 0;
-      clock.textContent = formatTime(current) + ' / ' + formatTime(duration);
-      if (Number.isFinite(duration) && duration > 0) {
-        timeline.disabled = false;
-        timeline.value = String(Math.round((current / duration) * 1000));
-      }
-    };
-    audio.addEventListener('loadedmetadata', syncPlayer);
-    audio.addEventListener('timeupdate', syncPlayer);
-    audio.addEventListener('durationchange', syncPlayer);
-    audio.addEventListener('ended', () => {
-      play.textContent = '▶ Play again';
-      play.setAttribute('aria-label', 'Play ' + item.stem + ' again');
-      timeline.value = '0';
-    });
-    audio.addEventListener('error', () => {
-      playbackError.hidden = false;
-      playbackError.textContent = 'This stem could not be loaded. Check your connection and try again.';
-      play.disabled = false;
-      play.textContent = '↻ Retry playback';
-    });
-    play.addEventListener('click', async () => {
-      playbackError.hidden = true;
-      if (audio.paused) {
-        document.querySelectorAll('.stem-player audio').forEach(other => {
-          if (other !== audio) {
-            other.pause();
-            const otherButton = other.parentElement.querySelector('.stem-play');
-            if (otherButton) otherButton.textContent = '▶ Play stem';
-          }
-        });
-        try {
-          await audio.play();
-          play.textContent = 'Ⅱ Pause';
-          play.setAttribute('aria-label', 'Pause ' + item.stem);
-        } catch (_error) {
-          playbackError.hidden = false;
-          playbackError.textContent = 'Playback was blocked or the audio could not be loaded. Press retry to try again.';
-          play.textContent = '↻ Retry playback';
-        }
-      } else {
-        audio.pause();
-        play.textContent = '▶ Resume';
-        play.setAttribute('aria-label', 'Resume ' + item.stem);
-      }
-    });
-    audio.addEventListener('pause', () => {
-      if (!audio.ended && play.textContent === 'Ⅱ Pause') play.textContent = '▶ Resume';
-    });
-    audio.addEventListener('play', () => {
-      play.textContent = 'Ⅱ Pause';
-    });
-    timeline.addEventListener('input', () => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        audio.currentTime = (Number(timeline.value) / 1000) * audio.duration;
-      }
-    });
-
-    player.append(audio, play, timeline, clock, playbackError);
-    card.appendChild(player);
-
-    const actions = document.createElement('div');
-    actions.className = 'result-actions';
     const download = document.createElement('a');
     download.className = 'secondary result-download';
     download.href = apiBase + item.streamUrl + '?download=1';
     download.download = item.fileName || (item.stem + '.' + data.outputFormat);
     download.textContent = 'Download ' + String(data.outputFormat || '').toUpperCase();
-    actions.appendChild(download);
-    card.appendChild(actions);
+    card.append(title, meta, download);
     grid.appendChild(card);
   }
+
+  mixer.hidden = !activeSessions.some(session => session.channels.length);
   $('#results-panel').hidden = false;
+  if (!mixer.hidden) {
+    const label = activeSessions.length === 1 ? '1 session loaded' : activeSessions.length + ' sessions loaded';
+    $('#job-message').textContent += ' ' + label + ' in the producer mixer.';
+  }
 }
 
 function setProgress(value) {
@@ -376,3 +627,14 @@ function showMessage(value) {
 
 checkService();
 setInterval(checkService, 30000);
+try {
+  const savedJob = localStorage.getItem('stemActiveJob');
+  if (savedJob && /^[0-9a-f-]{36}$/i.test(savedJob)) {
+    activeJob = savedJob;
+    jobPanel.hidden = false;
+    $('#job-title').textContent = 'Restoring your STEM session';
+    $('#job-state').textContent = 'RECONNECTING';
+    setMessage('Reconnecting to your saved processing job…');
+    poll(savedJob);
+  }
+} catch (_) {}
