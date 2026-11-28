@@ -31,7 +31,7 @@
     $('#studio-restore').addEventListener('click', restoreSettings);
     $('#studio-name').addEventListener('input', e=>sessionName=e.target.value);
     $('#studio-master-level').addEventListener('input', updateMaster);
-    $('#studio-limiter').addEventListener('change', rebuildGraph);
+    $('#studio-limiter').addEventListener('change', updateLimiter);
   }
   function setStatus(message, error=false){ const el=$('#studio-status'); if(el){el.textContent=message;el.classList.toggle('is-error',error);} }
   function makeTrack(file, url, source='multitrack'){
