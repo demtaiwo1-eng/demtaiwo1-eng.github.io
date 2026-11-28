@@ -24,7 +24,8 @@
     $('#studio-files').addEventListener('change', addFiles);
     $('#studio-play').addEventListener('click', playAll);
     $('#studio-stop').addEventListener('click', stopAll);
-    $('#studio-export').addEventListener('click', exportMix);\n    $('#studio-analyze').addEventListener('click', analyzeSources);
+    $('#studio-export').addEventListener('click', exportMix);
+    $('#studio-analyze').addEventListener('click', analyzeSources);
     $('#studio-report').addEventListener('click', runQC);
     $('#studio-save').addEventListener('click', saveSettings);
     $('#studio-restore').addEventListener('click', restoreSettings);
