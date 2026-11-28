@@ -15,16 +15,16 @@
       <div class="studio-session-meta"><label>Session name <input id="studio-name" value="Untitled session" maxlength="80"></label><span id="studio-count">0 tracks · no audio loaded</span></div>
       <div class="studio-master"><div><strong>MASTER BUS</strong><span id="studio-master-meter">Peak — · RMS —</span></div><label>Master level <input id="studio-master-level" type="range" min="0" max="1.2" step=".01" value=".85"></label><label class="studio-limiter"><input id="studio-limiter" type="checkbox" checked> Safety limiter (−1 dBFS ceiling target)</label></div>
       <div id="studio-track-list" class="studio-track-list"><div class="studio-empty">Add individual vocal, instrument or stem files to start a multitrack session.</div></div>
-      <div class="studio-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-play">▶ Play session</button><button type="button" class="mixer-transport-button" id="studio-stop">■ Stop</button><button type="button" class="mixer-transport-button" id="studio-export">Render stereo WAV mix</button><button type="button" class="mixer-transport-button" id="studio-report">Run mix QC</button></div>
+      <div class="studio-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-play">▶ Play session</button><button type="button" class="mixer-transport-button" id="studio-stop">■ Stop</button><button type="button" class="mixer-transport-button" id="studio-analyze">Analyze source tracks</button><button type="button" class="mixer-transport-button" id="studio-export">Render stereo WAV mix</button><button type="button" class="mixer-transport-button" id="studio-report">Run mix QC</button></div>
       <p id="studio-status" class="studio-status" role="status">No files have been added. Add tracks to begin.</p>
-      <div id="studio-report-panel" class="studio-report" hidden></div>
+      <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
     const workspace=$('.workspace'); workspace.insertBefore(host, $('#upload-form'));
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-files').addEventListener('change', addFiles);
     $('#studio-play').addEventListener('click', playAll);
     $('#studio-stop').addEventListener('click', stopAll);
-    $('#studio-export').addEventListener('click', exportMix);
+    $('#studio-export').addEventListener('click', exportMix);\n    $('#studio-analyze').addEventListener('click', analyzeSources);
     $('#studio-report').addEventListener('click', runQC);
     $('#studio-save').addEventListener('click', saveSettings);
     $('#studio-restore').addEventListener('click', restoreSettings);
@@ -158,6 +158,34 @@
   }
   function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
   async function exportMix(){const btn=$('#studio-export');btn.disabled=true;btn.textContent='Rendering…';setStatus('Rendering your mix offline. This may take a moment.');try{const b=await render();download(encodeWav(b),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_mix.wav');setStatus('Stereo WAV mix exported at '+b.sampleRate+' Hz, 24-bit PCM.');}catch(e){setStatus('Render failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Render stereo WAV mix';}}
+  async function analyzeSources(){
+    const btn=$('#studio-analyze');btn.disabled=true;btn.textContent='Analysing…';
+    try{
+      if(!tracks.length)throw new Error('Add at least one recording first.');
+      const panel=$('#studio-source-report');panel.hidden=false;panel.replaceChildren();
+      const heading=document.createElement('h3');heading.textContent='Recording preparation report';panel.append(heading);
+      const list=document.createElement('div');list.className='studio-source-analysis-list';panel.append(list);
+      const issues=[];
+      for(const t of tracks){
+        setStatus('Inspecting '+t.name+'…');
+        const response=await fetch(t.url);if(!response.ok)throw new Error('Could not read '+t.name+'.');
+        const decoded=await audioContext().decodeAudioData(await response.arrayBuffer());
+        let peak=0,sum=0,count=0,clipped=0,silent=0;
+        for(let c=0;c<decoded.numberOfChannels;c++){const d=decoded.getChannelData(c);for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);peak=Math.max(peak,v);if(v>=.999)clipped++;if(v<.001)silent++;sum+=d[i]*d[i];count++;}}
+        const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),silencePct=silent/count*100;
+        const notes=[];if(clipped)notes.push(clipped+' samples at/near full scale');if(silencePct>35)notes.push(silencePct.toFixed(1)+'% near-silent samples');if(peakDb<-50)notes.push('very low peak level');
+        if(notes.length)issues.push(t.name+': '+notes.join(', '));
+        const card=document.createElement('article');card.className='studio-source-analysis';
+        const name=document.createElement('strong');name.textContent=t.name;
+        const details=document.createElement('span');details.textContent=decoded.sampleRate+' Hz · '+decoded.numberOfChannels+' channel(s) · '+fmt(decoded.duration);
+        const levels=document.createElement('span');levels.textContent='Peak '+peakDb.toFixed(1)+' dBFS · RMS '+rmsDb.toFixed(1)+' dBFS · near-silence '+silencePct.toFixed(1)+'%';
+        const note=document.createElement('p');note.textContent=notes.length?notes.join(' · '):'No obvious clipping or excessive silence detected.';
+        card.append(name,details,levels,note);list.append(card);
+      }
+      const caveat=document.createElement('p');caveat.className='studio-report-note';caveat.textContent='This analysis reads decoded audio, so it reports decoded sample rate and channel count; original encoded bit depth and a calibrated acoustic noise floor are not reliably available for every input format. Treat warnings as review prompts, not automatic repair instructions.';panel.append(caveat);
+      setStatus('Source analysis complete for '+tracks.length+' tracks. '+issues.length+' track(s) need review.');
+    }catch(error){setStatus('Source analysis failed: '+error.message,true);}finally{btn.disabled=false;btn.textContent='Analyze source tracks';}
+  }
   async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-.1)issues.push('Peak is close to full scale; reduce the master or track levels.');if(clips)issues.push(clips+' samples reached the digital ceiling.');if(crest<6)issues.push('Low crest factor: the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('Large peak headroom: check whether this is intentional before mastering.');const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
   function settings(){return {version:1,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({name:t.name,source:t.source,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,midFreq:t.midFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb}))};}
   function saveSettings(){const data=settings();try{localStorage.setItem('stemStudioSettings',JSON.stringify(data));download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'STEM-session-settings.json');setStatus('Session settings saved in this browser and downloaded as a JSON project file. Audio files are not embedded; keep the source files.');}catch(e){setStatus('Could not save settings: '+e.message,true);}}
