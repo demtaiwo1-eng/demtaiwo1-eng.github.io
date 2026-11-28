@@ -33,7 +33,8 @@
     $('#studio-save').addEventListener('click', saveSettings);
     $('#studio-restore').addEventListener('click', restoreSettings);
     $('#studio-name').addEventListener('input', e=>sessionName=e.target.value);
-    $('#studio-master-level').addEventListener('input', updateMaster);\n    ['master-eq-low','master-eq-mid','master-eq-high','master-comp-threshold','master-comp-ratio'].forEach(id=>$('#'+id).addEventListener('input',updateMaster));
+    $('#studio-master-level').addEventListener('input', updateMaster);
+    ['master-eq-low','master-eq-mid','master-eq-high','master-comp-threshold','master-comp-ratio'].forEach(id=>$('#'+id).addEventListener('input',updateMaster));
     $('#studio-limiter').addEventListener('change', updateLimiter);
   }
   function setStatus(message, error=false){ const el=$('#studio-status'); if(el){el.textContent=message;el.classList.toggle('is-error',error);} }
