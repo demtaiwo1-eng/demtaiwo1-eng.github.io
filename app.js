@@ -445,6 +445,8 @@ async function loadResults(id) {
         graphUnavailable: false
       };
       channel.audio.preload = 'metadata';
+      channel.audio.controls = true;
+      channel.audio.className = 'mixer-native-audio';
       channel.audio.crossOrigin = 'anonymous';
       channel.audio.src = apiBase + item.streamUrl;
       channel.audio.setAttribute('aria-label', item.stem + ' stem for ' + trackName);
@@ -469,8 +471,14 @@ async function loadResults(id) {
           pauseSession(session);
         }
       });
+      channel.audio.addEventListener('canplay', () => {
+        message.textContent = item.stem + ' is ready. Use its own audio player to audition this stem, or Play all to hear the aligned mix.';
+        message.classList.remove('has-warning');
+      });
       channel.audio.addEventListener('error', () => {
-        message.textContent = 'A stem failed to load: ' + item.stem + '. Use its retry control or refresh the session.';
+        const mediaError = channel.audio.error;
+        const reason = mediaError ? ({1:'loading was aborted',2:'a network error occurred',3:'the audio format could not be decoded',4:'the audio format or stream is unsupported'}[mediaError.code] || 'an unknown media error occurred') : 'the stream could not be loaded';
+        message.textContent = 'Could not play ' + item.stem + ': ' + reason + '. Check your connection and retry the track.';
         message.classList.add('has-warning');
       });
 
@@ -492,12 +500,12 @@ async function loadResults(id) {
       preview.textContent = '▶';
       preview.setAttribute('aria-label', 'Preview ' + item.stem);
       preview.addEventListener('click', async () => {
-        session.channels.forEach(other => {
+        activeSessions.forEach(otherSession => otherSession.channels.forEach(other => {
           if (other !== channel) {
             other.audio.pause();
             if (other.playButton) other.playButton.textContent = '▶';
           }
-        });
+        }));
         ensureAudioGraph(channel);
         try {
           await channel.audio.play();
@@ -508,7 +516,7 @@ async function loadResults(id) {
         }
       });
       channel.playButton = preview;
-      channel.audio.addEventListener('play', () => { preview.textContent = 'Ⅱ'; });
+      channel.audio.addEventListener('play', () => { ensureAudioGraph(channel); preview.textContent = 'Ⅱ'; });
       channel.audio.addEventListener('pause', () => { if (!channel.audio.ended) preview.textContent = '▶'; });
 
       const mute = document.createElement('button');
@@ -578,7 +586,7 @@ async function loadResults(id) {
       download.download = item.fileName || (item.stem + '.' + data.outputFormat);
       download.textContent = 'Download stem ↓';
       footer.append(download);
-      strip.append(channelTop, actions, levelLabel, panLabel, footer);
+      strip.append(channelTop, actions, channel.audio, levelLabel, panLabel, footer);
       channelList.appendChild(strip);
       session.channels.push(channel);
     }
