@@ -24,3 +24,14 @@
 @media(max-width:650px){.format-row{align-items:stretch;flex-direction:column}.format-row select{width:100%}}
 \n.upload-progress-panel{margin-top:18px;padding:17px;border:1px solid var(--line);border-radius:14px;background:#0b1525aa}.upload-stage-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--text)}.upload-stage-head span{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}.server-stage{margin-top:17px}.upload-progress-panel .progress{margin-top:8px}.upload-progress-panel p{margin:12px 0 0;color:var(--muted);font-size:12px;min-height:1.5em}
 .free-runner{margin:0 0 22px;padding:22px;border:1px solid #526b83;border-radius:16px;background:linear-gradient(135deg,#153a3c,#172840);display:flex;align-items:center;justify-content:space-between;gap:18px}.free-runner h2{margin:6px 0 7px;font-size:21px}.free-runner p{margin:0;color:var(--muted);font-size:13px;max-width:580px}.free-runner-link{flex:none;padding:12px 15px;border-radius:10px;background:var(--accent);color:#0b211a;text-decoration:none;font-size:12px;font-weight:850}.free-runner-link span{margin-left:8px}@media(max-width:650px){.free-runner{align-items:stretch;flex-direction:column}.free-runner-link{text-align:center}}
+
+/* Individual stem playback controls */
+.stem-player{display:grid;grid-template-columns:auto minmax(90px,1fr);align-items:center;gap:10px;margin:12px 0 14px}
+.stem-player audio{display:none}
+.stem-play{min-width:112px;min-height:42px;padding:10px 13px;border:1px solid #6a8a9d;border-radius:10px;background:linear-gradient(135deg,#9bf2d0,#b4a5ff);color:#10231e;font:inherit;font-size:12px;font-weight:850;cursor:pointer}
+.stem-play:disabled{opacity:.55;cursor:wait}
+.stem-seek{grid-column:2;grid-row:1;width:100%;accent-color:#9bf2d0;cursor:pointer}
+.stem-seek:disabled{opacity:.45;cursor:wait}
+.stem-clock{grid-column:1/-1;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.stem-error{grid-column:1/-1;margin:0;color:#ffb7a9;font-size:11px}
+@media(max-width:420px){.stem-player{grid-template-columns:1fr}.stem-seek{grid-column:1;grid-row:auto}.stem-play{width:100%}}
