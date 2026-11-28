@@ -244,12 +244,107 @@ async function loadResults(id) {
     meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', String(data.outputFormat || 'audio').toUpperCase()].filter(Boolean).join(' · ');
     card.appendChild(meta);
 
+    const player = document.createElement('div');
+    player.className = 'stem-player';
+
     const audio = document.createElement('audio');
-    audio.controls = true;
-    audio.preload = 'none';
+    audio.preload = 'metadata';
     audio.src = apiBase + item.streamUrl;
     audio.setAttribute('aria-label', item.stem + ' audio preview');
-    card.appendChild(audio);
+
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'stem-play';
+    play.textContent = '▶ Play stem';
+    play.setAttribute('aria-label', 'Play ' + item.stem);
+
+    const timeline = document.createElement('input');
+    timeline.type = 'range';
+    timeline.className = 'stem-seek';
+    timeline.min = '0';
+    timeline.max = '1000';
+    timeline.value = '0';
+    timeline.step = '1';
+    timeline.disabled = true;
+    timeline.setAttribute('aria-label', 'Seek ' + item.stem + ' playback');
+
+    const clock = document.createElement('div');
+    clock.className = 'stem-clock';
+    clock.textContent = '0:00 / --:--';
+
+    const playbackError = document.createElement('p');
+    playbackError.className = 'stem-error';
+    playbackError.hidden = true;
+    playbackError.setAttribute('role', 'status');
+
+    const formatTime = seconds => {
+      if (!Number.isFinite(seconds)) return '--:--';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
+      return mins + ':' + secs;
+    };
+    const syncPlayer = () => {
+      const duration = audio.duration;
+      const current = audio.currentTime || 0;
+      clock.textContent = formatTime(current) + ' / ' + formatTime(duration);
+      if (Number.isFinite(duration) && duration > 0) {
+        timeline.disabled = false;
+        timeline.value = String(Math.round((current / duration) * 1000));
+      }
+    };
+    audio.addEventListener('loadedmetadata', syncPlayer);
+    audio.addEventListener('timeupdate', syncPlayer);
+    audio.addEventListener('durationchange', syncPlayer);
+    audio.addEventListener('ended', () => {
+      play.textContent = '▶ Play again';
+      play.setAttribute('aria-label', 'Play ' + item.stem + ' again');
+      timeline.value = '0';
+    });
+    audio.addEventListener('error', () => {
+      playbackError.hidden = false;
+      playbackError.textContent = 'This stem could not be loaded. Check your connection and try again.';
+      play.disabled = false;
+      play.textContent = '↻ Retry playback';
+    });
+    play.addEventListener('click', async () => {
+      playbackError.hidden = true;
+      if (audio.paused) {
+        document.querySelectorAll('.stem-player audio').forEach(other => {
+          if (other !== audio) {
+            other.pause();
+            const otherButton = other.parentElement.querySelector('.stem-play');
+            if (otherButton) otherButton.textContent = '▶ Play stem';
+          }
+        });
+        try {
+          await audio.play();
+          play.textContent = 'Ⅱ Pause';
+          play.setAttribute('aria-label', 'Pause ' + item.stem);
+        } catch (_error) {
+          playbackError.hidden = false;
+          playbackError.textContent = 'Playback was blocked or the audio could not be loaded. Press retry to try again.';
+          play.textContent = '↻ Retry playback';
+        }
+      } else {
+        audio.pause();
+        play.textContent = '▶ Resume';
+        play.setAttribute('aria-label', 'Resume ' + item.stem);
+      }
+    });
+    audio.addEventListener('pause', () => {
+      if (!audio.ended && play.textContent === 'Ⅱ Pause') play.textContent = '▶ Resume';
+    });
+    audio.addEventListener('play', () => {
+      play.textContent = 'Ⅱ Pause';
+    });
+    timeline.addEventListener('input', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = (Number(timeline.value) / 1000) * audio.duration;
+      }
+    });
+
+    player.append(audio, play, timeline, clock, playbackError);
+    card.appendChild(player);
 
     const actions = document.createElement('div');
     actions.className = 'result-actions';
