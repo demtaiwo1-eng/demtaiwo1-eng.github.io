@@ -605,6 +605,9 @@ async function loadResults(id) {
     grid.appendChild(card);
   }
 
+  if (window.STEMStudio && typeof window.STEMStudio.addStemTracks === 'function') {
+    window.STEMStudio.addStemTracks(data.files || [], apiBase);
+  }
   mixer.hidden = !activeSessions.some(session => session.channels.length);
   $('#results-panel').hidden = false;
   if (!mixer.hidden) {
