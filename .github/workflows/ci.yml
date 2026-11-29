@@ -24,3 +24,13 @@ jobs:
           node --check app.js
           node --check api-config.js
           node --check studio-engine.js
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const source = fs.readFileSync('studio-engine.js', 'utf8');
+          if (/\$\([^)]*\)\.forEach/.test(source)) {
+            throw new Error('Use the querySelectorAll helper for selector iteration.');
+          }
+          if (!/function \$\$/.test(source)) {
+            throw new Error('The querySelectorAll helper is missing.');
+          }
+          NODE
