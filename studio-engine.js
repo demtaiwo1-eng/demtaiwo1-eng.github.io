@@ -59,7 +59,7 @@
     const n=String(filename).toLowerCase();
     if(/lead|main.?vox|lead.?vox/.test(n))return 'lead';
     if(/harmony|harmon|double|doubled/.test(n))return 'harmony';
-    if(/backing|bgv|choir|chorus|gang/.test(n))return 'backing';
+    if(/back|bgv|choir|chorus|gang/.test(n))return 'backing';
     if(/ad.?lib|adlib/.test(n))return 'adlib';
     return 'full';
   }
@@ -188,7 +188,7 @@
     const original=button.textContent;
     button.disabled=true;button.textContent='Building WAV…';
     try{
-      const vocalTracks=tracks.filter(t=>t.category==='vocals'&&t.source!=='generated'&&!t.mute);
+      const vocalTracks=tracks.filter(t=>t.category==='vocals'&&t.source!=='generated'&&!/(choir|chorus)[ _-]*composite/i.test(t.name)&&!t.mute);
       const selected=kind==='choir'
         ? vocalTracks
         : vocalTracks.filter(t=>t.role==='backing'||t.role==='harmony'||t.role==='adlib'||t.section==='chorus'||t.section==='finalchorus');
@@ -298,7 +298,7 @@
   function settings(){return {version:2,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb}))};}
   function saveSettings(){const data=settings();try{localStorage.setItem('stemStudioSettings',JSON.stringify(data));download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'STEM-session-settings.json');setStatus('Session settings saved in this browser and downloaded as a JSON project file. Audio files are not embedded; keep the source files.');}catch(e){setStatus('Could not save settings: '+e.message,true);}}
   function restoreSettings(){try{const data=JSON.parse(localStorage.getItem('stemStudioSettings')||'null');if(!data||!Array.isArray(data.tracks))throw new Error('No saved settings were found in this browser.');$('#studio-name').value=data.name||'Untitled session';$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;$('#master-eq-low').value=data.masterEqLow??0;$('#master-eq-mid').value=data.masterEqMid??0;$('#master-eq-high').value=data.masterEqHigh??0;$('#master-comp-threshold').value=data.masterCompThreshold??0;$('#master-comp-ratio').value=data.masterCompRatio??1;const byName=new Map(data.tracks.map(t=>[t.name,t]));tracks.forEach(t=>{const x=byName.get(t.name);if(x)Object.assign(t,x);});tracks.forEach(t=>{const el=t.element;$('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';$$('[data-p]',el).forEach(input=>{input.value=t[input.dataset.p];input.dispatchEvent(new Event('input'));});$('.studio-mute',el).classList.toggle('is-active',t.mute);$('.studio-solo',el).classList.toggle('is-active',t.solo);$('.studio-phase',el).classList.toggle('is-active',t.invert);});updateGraph();updateMaster();updateLimiter();setStatus('Saved mix settings restored for matching track names.');}catch(e){setStatus(e.message,true);}}
-  function addStemTracks(items, base){items.forEach(item=>{const url=base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;});setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
+  function addStemTracks(items, base){items.forEach(item=>{const url=base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;});setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
   buildShell();
   window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings};
 })();
