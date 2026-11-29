@@ -111,7 +111,7 @@
     filterTrackLists();
     t.audio.addEventListener('loadedmetadata',()=>{$('.studio-track-time',el).textContent=fmt(t.audio.duration||0);});
   }
-  function $s,root=document){return Array.from(root.querySelectorAll(s));}
+  function $$(s,root=document){return Array.from(root.querySelectorAll(s));}
   function removeTrack(id){const i=tracks.findIndex(t=>t.id===id);if(i<0)return;const [t]=tracks.splice(i,1);t.audio.pause();if(t.nodes)Object.values(t.nodes).forEach(node=>{try{node&&node.disconnect();}catch(_){}});if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element.remove();updateCount();if(!tracks.length)$('#studio-track-list').innerHTML='<div class="studio-empty">Add individual vocal, instrument or stem files to start a multitrack session.</div>';updateGraph();}
   function updateCount(){const n=tracks.length, duration=Math.max(0,...tracks.map(t=>Number.isFinite(t.audio.duration)?t.audio.duration+t.offset:0));$('#studio-count').textContent=n+' tracks · '+(duration?fmt(duration)+' longest':'loading durations');}
   function chainFor(t, audioCtx, destination, convolver, masterBus){
