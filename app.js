@@ -661,6 +661,7 @@ async function loadResults(id) {
     const studioTracks=(data.studioAssets||[]).filter(item=>item.streamUrl||item.downloadUrl).map(item=>({
       ...item,
       stem:'vocals',
+      generated:true,
       track:String(item.fileName||'Vocal composite').toLowerCase().includes('chorus')?'Chorus composite':'Choir composite',
       streamUrl:item.streamUrl||item.downloadUrl
     }));
