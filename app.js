@@ -334,10 +334,53 @@ async function playSession(session) {
   session.playButton.textContent = 'Ⅱ Pause all';
 }
 
+function renderStudioQc(data){
+  const panel=$('#studio-qc-report');
+  const report=data.studioReport;
+  const assets=Array.isArray(data.studioAssets)?data.studioAssets:[];
+  if(!report&&!assets.length){panel.hidden=true;return;}
+  panel.hidden=false;panel.replaceChildren();
+  const heading=document.createElement('h3');heading.textContent='Studio engineering review';panel.append(heading);
+  const gate=document.createElement('p');gate.className='studio-report-note';
+  const status=report?.quality_gate?.status||'HOLD_FOR_ENGINEER_REVIEW';
+  gate.textContent='Final gate: '+status.replaceAll('_',' ')+' · This session is not approved as a final master until the engineer review is complete.';
+  panel.append(gate);
+  if(assets.length){
+    const sub=document.createElement('h4');sub.textContent='Vocal composites';panel.append(sub);
+    const list=document.createElement('div');list.className='studio-server-assets';
+    assets.forEach(asset=>{
+      const link=document.createElement('a');link.href=apiBase+(asset.streamUrl||'')+'?download=1';
+      if(!asset.streamUrl&&asset.downloadUrl)link.href=asset.downloadUrl;
+      link.textContent=String(asset.fileName||'Vocal composite').split('/').pop()+' · Download WAV';
+      link.className='secondary result-download';list.append(link);
+    });
+    panel.append(list);
+  }
+  const queue=Array.isArray(report?.rework_queue)?report.rework_queue:[];
+  const sub=document.createElement('h4');sub.textContent='Engineering rework queue · '+queue.length+' item(s)';panel.append(sub);
+  const ul=document.createElement('ul');ul.className='studio-server-issues';
+  if(!queue.length){const li=document.createElement('li');li.textContent='No automatic rework flags were recorded. Human listening, reference comparison and engineer sign-off are still mandatory.';ul.append(li);}
+  queue.forEach(issue=>{
+    const li=document.createElement('li');const strong=document.createElement('strong');
+    strong.textContent='['+String(issue.severity||'review').toUpperCase()+'] ';
+    li.append(strong,document.createTextNode((issue.file||'Session')+': '+(issue.issue||'Review required')+' — '+(issue.action||'Inspect manually')));
+    ul.append(li);
+  });
+  panel.append(ul);
+  const checks=report?.quality_gate?.blocking_checks||[];
+  if(checks.length){
+    const checksHeading=document.createElement('h4');checksHeading.textContent='Required before final approval';panel.append(checksHeading);
+    const checksList=document.createElement('ul');checksList.className='studio-server-issues';
+    checks.forEach(check=>{const li=document.createElement('li');li.textContent=check;checksList.append(li);});
+    panel.append(checksList);
+  }
+}
+
 async function loadResults(id) {
   const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Could not load result previews.');
+  renderStudioQc(data);
 
   const grid = $('#results-grid');
   const sessionsRoot = $('#mixer-sessions');
@@ -615,6 +658,13 @@ async function loadResults(id) {
 
   if (window.STEMStudio && typeof window.STEMStudio.addStemTracks === 'function') {
     window.STEMStudio.addStemTracks(data.files || [], apiBase);
+    const studioTracks=(data.studioAssets||[]).filter(item=>item.streamUrl||item.downloadUrl).map(item=>({
+      ...item,
+      stem:'vocals',
+      track:String(item.fileName||'Vocal composite').toLowerCase().includes('chorus')?'Chorus composite':'Choir composite',
+      streamUrl:item.streamUrl||item.downloadUrl
+    }));
+    if(studioTracks.length)window.STEMStudio.addStemTracks(studioTracks,studioTracks[0].streamUrl.startsWith('http')?'':apiBase);
   }
   mixer.hidden = !activeSessions.some(session => session.channels.length);
   $('#results-panel').hidden = false;
