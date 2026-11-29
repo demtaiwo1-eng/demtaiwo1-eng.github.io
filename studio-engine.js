@@ -220,6 +220,18 @@
         source.start(Math.max(0,track.offset));
       });
       const rendered=await off.startRendering();
+      let peak=0;
+      for(let channel=0;channel<rendered.numberOfChannels;channel++){
+        const samples=rendered.getChannelData(channel);
+        for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+      }
+      if(peak>0.8912509){
+        const attenuation=0.8912509/peak;
+        for(let channel=0;channel<rendered.numberOfChannels;channel++){
+          const samples=rendered.getChannelData(channel);
+          for(let i=0;i<samples.length;i++)samples[i]*=attenuation;
+        }
+      }
       const blob=encodeWav(rendered,24);
       const label=kind==='choir'?'choir':'chorus';
       const filename='STEM_'+label+'_composite_24bit.wav';
