@@ -23,3 +23,4 @@ jobs:
         run: |
           node --check app.js
           node --check api-config.js
+          node --check studio-engine.js
