@@ -24,6 +24,7 @@ jobs:
           node --check app.js
           node --check api-config.js
           node --check studio-engine.js
+          grep -F 'function $(s,root=document)' studio-engine.js
           node - <<'NODE'
           const fs = require('node:fs');
           const source = fs.readFileSync('studio-engine.js', 'utf8');
