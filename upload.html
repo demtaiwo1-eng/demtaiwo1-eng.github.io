@@ -33,7 +33,13 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--m
 const form=document.getElementById('uploadForm'),fileInput=document.getElementById('file'),tokenInput=document.getElementById('token'),tagInput=document.getElementById('tag'),statusBox=document.getElementById('status'),button=document.getElementById('submit'),bar=document.getElementById('bar'),fileInfo=document.getElementById('fileInfo');
 const repo='demtaiwo1-eng/Stem';
 const setStatus=(s,p)=>{statusBox.textContent=s;if(typeof p==='number')bar.style.width=p+'%'};
-fileInput.addEventListener('change',()=>{const f=fileInput.files[0];fileInfo.textContent=f?f.name+' · '+(f.size/1048576).toFixed(2)+' MiB':'No file selected.';});
+let selectedFiles=[];
+fileInput.addEventListener('change',()=>{
+ const incoming=Array.from(fileInput.files||[]);
+ for(const f of incoming){if(!selectedFiles.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))selectedFiles.push(f);}
+ fileInput.value='';
+ fileInfo.textContent=selectedFiles.length?selectedFiles.map((f,i)=>(i+1)+'. '+f.name+' · '+(f.size/1048576).toFixed(2)+' MiB').join('\\n')+'\\nTotal: '+(selectedFiles.reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)+' MiB':'No files selected.';
+});
 function apiHeaders(token){return {'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};}
 form.addEventListener('submit',async e=>{
  e.preventDefault();const files=[...selectedFiles],token=tokenInput.value.trim();
