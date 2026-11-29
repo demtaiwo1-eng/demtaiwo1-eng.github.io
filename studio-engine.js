@@ -2,7 +2,7 @@
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
   const tracks = [];
-  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false;
+  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
@@ -319,8 +319,17 @@
     }catch(error){setStatus('Source analysis failed: '+error.message,true);}finally{btn.disabled=false;btn.textContent='Analyze source tracks';}
   }
   async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-1.0)issues.push('BLOCKING: sample peak exceeds the −1.0 dBFS safety ceiling; reduce master or track levels.');if(clips)issues.push('BLOCKING: '+clips+' samples reached the digital ceiling.');if(crest<6)issues.push('REVIEW: low crest factor; the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('REVIEW: large peak headroom; check whether this is intentional before mastering.');lastQcPassed=clips===0&&peakDb<=-1.0;$('#studio-final-approval').checked=false;updateFinalGateStatus();const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){invalidateMasterQC();setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
+  function setEngineeringGate(report, reviewedCount=0){
+    engineeringGateRequired=Boolean(report);
+    const issues=Array.isArray(report?.rework_queue)?report.rework_queue.length:0;
+    const checks=Array.isArray(report?.quality_gate?.blocking_checks)?report.quality_gate.blocking_checks.length:0;
+    engineeringGateTotal=issues+checks;
+    engineeringGateReviewed=Math.max(0,Math.min(engineeringGateTotal,Number(reviewedCount)||0));
+    updateFinalGateStatus();
+  }
   function invalidateMasterQC(){
-    lastQcPassed=false;reviewRendered=false;
+    lastQcPassed=false;reviewRendered=false;engineeringGateReviewed=0;
+    document.querySelectorAll('#studio-qc-report input[data-engineering-check]').forEach(input=>{input.checked=false;});
     const approval=$('#studio-final-approval');
     if(approval)approval.checked=false;
     const button=$('#studio-export');
@@ -332,11 +341,14 @@
     const button=$('#studio-export');
     const status=$('#studio-final-gate-status');
     if(!approval||!button||!status)return;
-    const ready=lastQcPassed&&reviewRendered&&approval.checked;
+    const engineeringGateClear=!engineeringGateRequired||engineeringGateReviewed>=engineeringGateTotal;
+    const ready=lastQcPassed&&engineeringGateClear&&reviewRendered&&approval.checked;
     button.disabled=!ready;
     status.textContent=!lastQcPassed
       ? 'LOCKED · Run mix QC again after your latest mix change. The sample-peak gate must pass.'
-      : !reviewRendered
+      : !engineeringGateClear
+        ? 'REVIEW REQUIRED · Complete every source rework item and mandatory engineering check in the report ('+engineeringGateReviewed+'/'+engineeringGateTotal+').'
+        : !reviewRendered
         ? 'QC PASS · Render the review WAV, measure that exact file for LUFS / true peak, and complete listening checks.'
         : !approval.checked
           ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
@@ -347,5 +359,5 @@
   function restoreSettings(){try{const data=JSON.parse(localStorage.getItem('stemStudioSettings')||'null');if(!data||!Array.isArray(data.tracks))throw new Error('No saved settings were found in this browser.');$('#studio-name').value=data.name||'Untitled session';$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;$('#master-eq-low').value=data.masterEqLow??0;$('#master-eq-mid').value=data.masterEqMid??0;$('#master-eq-high').value=data.masterEqHigh??0;$('#master-comp-threshold').value=data.masterCompThreshold??0;$('#master-comp-ratio').value=data.masterCompRatio??1;const byName=new Map(data.tracks.map(t=>[t.name,t]));tracks.forEach(t=>{const x=byName.get(t.name);if(x)Object.assign(t,x);});tracks.forEach(t=>{const el=t.element;$('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';$$('[data-p]',el).forEach(input=>{input.value=t[input.dataset.p];input.dispatchEvent(new Event('input'));});$('.studio-mute',el).classList.toggle('is-active',t.mute);$('.studio-solo',el).classList.toggle('is-active',t.solo);$('.studio-phase',el).classList.toggle('is-active',t.invert);});updateGraph();updateMaster();updateLimiter();invalidateMasterQC();setStatus('Saved mix settings restored for matching track names. Run mix QC again before final export.');}catch(e){setStatus(e.message,true);}}
   function addStemTracks(items, base){items.forEach(item=>{const url=base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;});setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
   buildShell();
-  window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings};
+  window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings,setEngineeringGate};
 })();

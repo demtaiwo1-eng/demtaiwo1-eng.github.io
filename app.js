@@ -338,12 +338,16 @@ function renderStudioQc(data){
   const panel=$('#studio-qc-report');
   const report=data.studioReport;
   const assets=Array.isArray(data.studioAssets)?data.studioAssets:[];
-  if(!report&&!assets.length){panel.hidden=true;return;}
+  if(!report&&!assets.length){
+    panel.hidden=true;
+    window.STEMStudio?.setEngineeringGate?.(null,0);
+    return;
+  }
   panel.hidden=false;panel.replaceChildren();
   const heading=document.createElement('h3');heading.textContent='Studio engineering review';panel.append(heading);
   const gate=document.createElement('p');gate.className='studio-report-note';
   const status=report?.quality_gate?.status||'HOLD_FOR_ENGINEER_REVIEW';
-  gate.textContent='Final gate: '+status.replaceAll('_',' ')+' · This session is not approved as a final master until the engineer review is complete.';
+  gate.textContent='Final gate: '+status.replaceAll('_',' ')+' · Every listed rework item and mandatory engineering check must be reviewed before final export.';
   panel.append(gate);
   if(assets.length){
     const sub=document.createElement('h4');sub.textContent='Vocal composites';panel.append(sub);
@@ -357,23 +361,31 @@ function renderStudioQc(data){
     panel.append(list);
   }
   const queue=Array.isArray(report?.rework_queue)?report.rework_queue:[];
-  const sub=document.createElement('h4');sub.textContent='Engineering rework queue · '+queue.length+' item(s)';panel.append(sub);
-  const ul=document.createElement('ul');ul.className='studio-server-issues';
-  if(!queue.length){const li=document.createElement('li');li.textContent='No automatic rework flags were recorded. Human listening, reference comparison and engineer sign-off are still mandatory.';ul.append(li);}
-  queue.forEach(issue=>{
-    const li=document.createElement('li');const strong=document.createElement('strong');
-    strong.textContent='['+String(issue.severity||'review').toUpperCase()+'] ';
-    li.append(strong,document.createTextNode((issue.file||'Session')+': '+(issue.issue||'Review required')+' — '+(issue.action||'Inspect manually')));
-    ul.append(li);
-  });
-  panel.append(ul);
-  const checks=report?.quality_gate?.blocking_checks||[];
-  if(checks.length){
-    const checksHeading=document.createElement('h4');checksHeading.textContent='Required before final approval';panel.append(checksHeading);
-    const checksList=document.createElement('ul');checksList.className='studio-server-issues';
-    checks.forEach(check=>{const li=document.createElement('li');li.textContent=check;checksList.append(li);});
-    panel.append(checksList);
+  const addChecklist=(title,items,formatItem)=>{
+    const sub=document.createElement('h4');sub.textContent=title+' · '+items.length+' check(s)';panel.append(sub);
+    const ul=document.createElement('ul');ul.className='studio-server-issues';
+    if(!items.length){const li=document.createElement('li');li.textContent='No automatic flags in this section.';ul.append(li);}
+    items.forEach(issue=>{
+      const li=document.createElement('li');
+      const label=document.createElement('label');label.className='studio-server-check';
+      const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.engineeringCheck='true';checkbox.setAttribute('aria-label','Confirm reviewed or completed: '+formatItem(issue));
+      const strong=document.createElement('strong');strong.textContent='['+String(issue.severity||'required').toUpperCase()+'] ';
+      const description=document.createElement('span');description.textContent=formatItem(issue);
+      const confirmation=document.createElement('small');confirmation.className='studio-check-confirmation';confirmation.textContent='Reviewed / corrected';
+      label.append(checkbox,strong,description,confirmation);
+      checkbox.addEventListener('change',refreshGate);
+      li.append(label);ul.append(li);
+    });
+    panel.append(ul);
+  };
+  function refreshGate(){
+    const reviewed=panel.querySelectorAll('input[data-engineering-check]:checked').length;
+    window.STEMStudio?.setEngineeringGate?.(report,reviewed);
   }
+  addChecklist('Engineering rework queue',queue,issue=>(issue.file||'Session')+': '+(issue.issue||'Review required')+' — '+(issue.action||'Inspect manually'));
+  const checks=Array.isArray(report?.quality_gate?.blocking_checks)?report.quality_gate.blocking_checks:[];
+  addChecklist('Required before final approval',checks,check=>String(check));
+  refreshGate();
 }
 
 async function loadResults(id) {
