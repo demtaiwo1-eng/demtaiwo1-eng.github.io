@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Upload files · STEM</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#2b3b53;--muted:#a9b8ca;--text:#f4f7fb;--accent:#7cdbbd;--accent2:#8bb8ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#1c3650 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:28px 16px}
+main{max-width:720px;margin:5vh auto}.brand{font-size:13px;letter-spacing:.16em;color:var(--accent);font-weight:800}.panel{margin-top:18px;background:linear-gradient(145deg,#18283b,#111b2b);border:1px solid var(--line);border-radius:22px;padding:clamp(22px,5vw,38px);box-shadow:0 24px 70px #0007}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--muted)}.drop{display:grid;place-items:center;text-align:center;gap:8px;border:1.5px dashed #6583a3;border-radius:16px;padding:30px 16px;margin:22px 0;background:#0b1728;cursor:pointer}.drop strong{font-size:18px}.drop input{max-width:100%;margin-top:8px}.field{display:grid;gap:7px;margin:18px 0}.field label{font-weight:700;font-size:14px}.field input{width:100%;background:#091321;border:1px solid var(--line);border-radius:10px;padding:13px;color:var(--text)}.hint{font-size:13px;color:var(--muted)}button{border:0;border-radius:11px;padding:14px 20px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(100deg,var(--accent),#9ce9d6);color:#09231f}button:disabled{opacity:.5;cursor:not-allowed}.secondary{display:inline-block;color:var(--accent2);margin-left:14px}.status{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:14px;background:#0a1524;white-space:pre-wrap;overflow-wrap:anywhere}.progress{height:9px;background:#26364b;border-radius:20px;overflow:hidden;margin-top:12px}.progress span{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}.safe{font-size:12px;border-top:1px solid var(--line);padding-top:16px;margin-top:22px}.back{color:var(--accent2);text-decoration:none}.small{font-size:13px}
+</style>
+</head>
+<body><main>
+<div class="brand">STEM · AUDIO WORKBENCH</div>
+<section class="panel">
+<a class="back" href="./">← Back to STEM</a>
+<h1>Upload your files</h1>
+<p>Select a file on your computer. STEM will save it in the <b>Stem</b> repository first; GitHub Actions then copies it into <b>stem.github.io</b> automatically.</p>
+<form id="uploadForm">
+<label class="drop" for="file"><strong>＋ Choose a document or audio file</strong><span class="hint">40 MB files are supported. GitHub repository files must be smaller than 100 MiB.</span><input id="file" type="file" required></label>
+<div id="fileInfo" class="hint">No file selected.</div>
+<div class="field"><label for="token">GitHub access token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a fine-grained token for demtaiwo1-eng/Stem" required><span class="hint">Create a fine-grained token for the Stem repository with Contents: Read and write. The token is used only in this page's memory to send your file directly to GitHub. It is not saved in browser storage or committed to either repository.</span></div>
+<div class="field"><label for="tag">Upload batch name (optional)</label><input id="tag" type="text" maxlength="40" placeholder="stem-upload-2026-11-30"></div>
+<button id="submit" type="submit">Upload and save to both repositories</button>
+<a class="secondary" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create GitHub token ↗</a>
+</form>
+<div id="status" class="status" role="status" aria-live="polite">Waiting for a file.</div><div class="progress"><span id="bar"></span></div>
+<div class="safe">Your file is uploaded directly to GitHub as a private-to-the-repository release asset only if the repository is private; both STEM repositories are currently public, so uploaded release assets and copied files will be publicly accessible. Do not upload confidential documents, passwords, identity records, or private material.</div>
+</section></main>
+<script>
+const form=document.getElementById('uploadForm'),fileInput=document.getElementById('file'),tokenInput=document.getElementById('token'),tagInput=document.getElementById('tag'),statusBox=document.getElementById('status'),button=document.getElementById('submit'),bar=document.getElementById('bar'),fileInfo=document.getElementById('fileInfo');
+const repo='demtaiwo1-eng/Stem';
+const setStatus=(s,p)=>{statusBox.textContent=s;if(typeof p==='number')bar.style.width=p+'%'};
+fileInput.addEventListener('change',()=>{const f=fileInput.files[0];fileInfo.textContent=f?f.name+' · '+(f.size/1048576).toFixed(2)+' MiB':'No file selected.';});
+function apiHeaders(token){return {'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();const file=fileInput.files[0],token=tokenInput.value.trim();
+ if(!file||!token)return;
+ if(file.size===0||file.size>=104857600){setStatus('File must be larger than 0 bytes and smaller than 100 MiB.');return;}
+ if(!/^[a-zA-Z0-9._ -]+$/.test(file.name)){setStatus('Please rename the file using letters, numbers, spaces, dots, underscores or hyphens.');return;}
+ button.disabled=true;fileInput.disabled=true;tokenInput.disabled=true;
+ try{
+  setStatus('Step 1 of 3: checking access to the Stem repository…',5);
+  const check=await fetch('https://api.github.com/repos/'+repo,{headers:apiHeaders(token)});
+  if(!check.ok)throw new Error(check.status===401?'GitHub rejected the token. Check that it is valid.':check.status===403?'Token lacks permission, or GitHub rate limits were reached. Grant Contents read/write for demtaiwo1-eng/Stem.':'Cannot access Stem repository (HTTP '+check.status+').');
+  const tag=(tagInput.value.trim()||'stem-upload-'+new Date().toISOString().slice(0,10)).toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
+  setStatus('Step 2 of 3: creating an upload release…',12);
+  const releaseRes=await fetch('https://api.github.com/repos/'+repo+'/releases',{method:'POST',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({tag_name:tag,name:'STEM file upload '+tag,body:'File uploaded through the STEM upload page. GitHub Actions will import it into the repository and synchronise it to stem.github.io.',draft:false,prerelease:false})});
+  const release=await releaseRes.json();
+  if(!releaseRes.ok)throw new Error(release.message||'Could not create the upload release.');
+  const uploadUrl=release.upload_url.split('{')[0]+'?name='+encodeURIComponent(file.name);
+  setStatus('Step 3 of 3: transferring '+file.name+' to GitHub… Keep this page open.',18);
+  const assetRes=await fetch(uploadUrl,{method:'POST',headers:{...apiHeaders(token),'Content-Type':file.type||'application/octet-stream'},body:file});
+  const asset=await assetRes.json();
+  if(!assetRes.ok)throw new Error(asset.message||'GitHub did not accept the file upload.');
+  setStatus('Upload complete: '+asset.name+' ('+(asset.size/1048576).toFixed(2)+' MiB).\n\nStem import workflow: triggered by release publication.\nPages synchronisation: copies the latest release on its hourly schedule.\n\nRelease: '+release.html_url+'\n\nCheck progress: https://github.com/demtaiwo1-eng/Stem/actions and https://github.com/demtaiwo1-eng/stem.github.io/actions',100);
+  tokenInput.value='';
+ }catch(err){setStatus('Upload did not complete.\n'+err.message+'\n\nYou can retry after correcting the issue.');}
+ finally{button.disabled=false;fileInput.disabled=false;tokenInput.disabled=false;}
+});
+</script></body></html>
