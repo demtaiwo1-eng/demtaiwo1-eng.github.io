@@ -240,7 +240,7 @@
       const generated=makeTrack({name:filename},url,'generated');
       generated.category='vocals';generated.role=kind==='chorus'?'backing':'full';generated.section=kind==='chorus'?'chorus':'full';
       $('.studio-category',generated.element).value='vocals';$('.studio-role',generated.element).value=generated.role;$('.studio-section',generated.element).value=generated.section;
-      setStatus((kind==='choir'?'Choir':'Chorus')+' composite created from '+selected.length+' vocal track(s), exported as 48 kHz-or-higher 24-bit WAV. Audition timing, phase, pitch and balance before use.');
+      setStatus((kind==='choir'?'Choir':'Chorus')+' composite created from '+selected.length+' vocal track(s), exported as 48 kHz-or-higher 24-bit WAV. Sample peaks are conservatively attenuated to about −1 dBFS; measure true peak and audition timing, phase, pitch and balance before use.');
     }catch(error){setStatus('Could not create '+kind+' composite: '+error.message,true);}
     finally{button.disabled=false;button.textContent=original;}
   }
