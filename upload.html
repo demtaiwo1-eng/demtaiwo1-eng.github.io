@@ -19,8 +19,8 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--m
 <h1>Upload your files</h1>
 <p>Select a file on your computer. STEM will save it in the <b>Stem</b> repository first; GitHub Actions then copies it into <b>stem.github.io</b> automatically.</p>
 <form id="uploadForm">
-<label class="drop" for="file"><strong>＋ Choose a document or audio file</strong><span class="hint">40 MB files are supported. GitHub repository files must be smaller than 100 MiB.</span><input id="file" type="file" required></label>
-<div id="fileInfo" class="hint">No file selected.</div>
+<label class="drop" for="file"><strong>＋ Choose multiple files</strong><span class="hint">Select several files together, or add files again. Each file must be smaller than 100 MiB; 40 MB files are supported.</span><input id="file" type="file" multiple required></label>
+<div id="fileInfo" class="hint">No files selected.</div>
 <div class="field"><label for="token">GitHub access token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a fine-grained token for demtaiwo1-eng/Stem" required><span class="hint">Create a fine-grained token for the Stem repository with Contents: Read and write. The token is used only in this page's memory to send your file directly to GitHub. It is not saved in browser storage or committed to either repository.</span></div>
 <div class="field"><label for="tag">Upload batch name (optional)</label><input id="tag" type="text" maxlength="40" placeholder="stem-upload-2026-11-30"></div>
 <button id="submit" type="submit">Upload and save to both repositories</button>
@@ -36,27 +36,38 @@ const setStatus=(s,p)=>{statusBox.textContent=s;if(typeof p==='number')bar.style
 fileInput.addEventListener('change',()=>{const f=fileInput.files[0];fileInfo.textContent=f?f.name+' · '+(f.size/1048576).toFixed(2)+' MiB':'No file selected.';});
 function apiHeaders(token){return {'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};}
 form.addEventListener('submit',async e=>{
- e.preventDefault();const file=fileInput.files[0],token=tokenInput.value.trim();
- if(!file||!token)return;
- if(file.size===0||file.size>=104857600){setStatus('File must be larger than 0 bytes and smaller than 100 MiB.');return;}
- if(!/^[a-zA-Z0-9._ -]+$/.test(file.name)){setStatus('Please rename the file using letters, numbers, spaces, dots, underscores or hyphens.');return;}
+ e.preventDefault();const files=[...selectedFiles],token=tokenInput.value.trim();
+ if(!files.length||!token)return;
+ const tooLarge=files.find(f=>f.size===0||f.size>=104857600);
+ if(tooLarge){setStatus('Every file must be larger than 0 bytes and smaller than 100 MiB. Problem file: '+tooLarge.name);return;}
+ const badName=files.find(f=>!/^[a-zA-Z0-9._ -]+$/.test(f.name));
+ if(badName){setStatus('Please rename this file using letters, numbers, spaces, dots, underscores or hyphens: '+badName.name);return;}
+ const duplicateName=files.find((f,i)=>files.some((g,j)=>j!==i&&g.name.toLowerCase()===f.name.toLowerCase()));
+ if(duplicateName){setStatus('Two selected files have the same name: '+duplicateName.name+'. Rename one before uploading.');return;}
  button.disabled=true;fileInput.disabled=true;tokenInput.disabled=true;
  try{
   setStatus('Step 1 of 3: checking access to the Stem repository…',5);
   const check=await fetch('https://api.github.com/repos/'+repo,{headers:apiHeaders(token)});
   if(!check.ok)throw new Error(check.status===401?'GitHub rejected the token. Check that it is valid.':check.status===403?'Token lacks permission, or GitHub rate limits were reached. Grant Contents read/write for demtaiwo1-eng/Stem.':'Cannot access Stem repository (HTTP '+check.status+').');
-  const tag=(tagInput.value.trim()||'stem-upload-'+new Date().toISOString().slice(0,10)).toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
+  const tag=(tagInput.value.trim()||'stem-upload-'+new Date().toISOString().replace(/[:.]/g,'-')).toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
   setStatus('Step 2 of 3: creating an upload release…',12);
   const releaseRes=await fetch('https://api.github.com/repos/'+repo+'/releases',{method:'POST',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({tag_name:tag,name:'STEM file upload '+tag,body:'File uploaded through the STEM upload page. GitHub Actions will import it into the repository and synchronise it to stem.github.io.',draft:false,prerelease:false})});
   const release=await releaseRes.json();
   if(!releaseRes.ok)throw new Error(release.message||'Could not create the upload release.');
-  const uploadUrl=release.upload_url.split('{')[0]+'?name='+encodeURIComponent(file.name);
-  setStatus('Step 3 of 3: transferring '+file.name+' to GitHub… Keep this page open.',18);
-  const assetRes=await fetch(uploadUrl,{method:'POST',headers:{...apiHeaders(token),'Content-Type':file.type||'application/octet-stream'},body:file});
-  const asset=await assetRes.json();
-  if(!assetRes.ok)throw new Error(asset.message||'GitHub did not accept the file upload.');
-  setStatus('Upload complete: '+asset.name+' ('+(asset.size/1048576).toFixed(2)+' MiB).\n\nStem import workflow: triggered by release publication.\nPages synchronisation: copies the latest release on its hourly schedule.\n\nRelease: '+release.html_url+'\n\nCheck progress: https://github.com/demtaiwo1-eng/Stem/actions and https://github.com/demtaiwo1-eng/stem.github.io/actions',100);
+  const uploaded=[];
+  for(let i=0;i<files.length;i++){
+   const file=files[i],pct=18+Math.round((i/files.length)*78);
+   setStatus('Step 3 of 3: uploading file '+(i+1)+' of '+files.length+'\\n'+file.name+'\\nKeep this page open until all files finish.',pct);
+   const uploadUrl=release.upload_url.split('{')[0]+'?name='+encodeURIComponent(file.name);
+   const assetRes=await fetch(uploadUrl,{method:'POST',headers:{...apiHeaders(token),'Content-Type':file.type||'application/octet-stream'},body:file});
+   const asset=await assetRes.json();
+   if(!assetRes.ok)throw new Error('Failed on '+file.name+': '+(asset.message||'GitHub rejected this file. '+uploaded.length+' file(s) uploaded before the error.'));
+   uploaded.push(asset);
+  }
+  setStatus('All '+uploaded.length+' file(s) uploaded successfully:\\n'+uploaded.map(a=>'• '+a.name+' ('+(a.size/1048576).toFixed(2)+' MiB)').join('\\n')+'\\n\\nStem import workflow: triggered by release publication.\\nPages synchronisation: copies the latest release on its hourly schedule.\\n\\nRelease: '+release.html_url+'\\n\\nCheck progress: https://github.com/demtaiwo1-eng/Stem/actions and https://github.com/demtaiwo1-eng/stem.github.io/actions',100);
   tokenInput.value='';
+  selectedFiles=[];
+  fileInfo.textContent='Upload complete. Choose more files to start another batch.';
  }catch(err){setStatus('Upload did not complete.\n'+err.message+'\n\nYou can retry after correcting the issue.');}
  finally{button.disabled=false;fileInput.disabled=false;tokenInput.disabled=false;}
 });
