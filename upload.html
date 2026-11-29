@@ -34,6 +34,16 @@ const form=document.getElementById('uploadForm'),fileInput=document.getElementBy
 const repo='demtaiwo1-eng/Stem';
 const apiHeaders=token=>({'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'});
 const setStatus=(s,p)=>{statusBox.textContent=s;if(typeof p==='number')bar.style.width=p+'%'};
+const readApiResponse=async response=>{
+ const raw=await response.text();
+ let data={};try{data=raw?JSON.parse(raw):{};}catch{}
+ return {data,raw};
+};
+const apiFailure=(label,response,result)=>{
+ const message=result.data?.message||result.data?.error||'No error message was returned by GitHub.';
+ const details=result.data?.errors?JSON.stringify(result.data.errors,null,2):'';
+ return label+' failed.\\nHTTP status: '+response.status+' '+response.statusText+'\\nGitHub message: '+message+(details?'\\nGitHub details: '+details:'')+(result.raw?'\\nRaw response: '+result.raw.slice(0,1800):'');
+};
 fileInput.addEventListener('change',()=>{
  const files=Array.from(fileInput.files||[]);
  fileInfo.textContent=files.length?files.map((f,i)=>(i+1)+'. '+f.name+' · '+(f.size/1048576).toFixed(2)+' MiB').join('\\n')+'\\nTotal: '+(files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)+' MiB':'No files selected.';
@@ -48,17 +58,17 @@ form.addEventListener('submit',async e=>{
  if(duplicateName){setStatus('Two selected files have the same name: '+duplicateName.name+'. Rename one before uploading.');return;}
  button.disabled=true;fileInput.disabled=true;tokenInput.disabled=true;
  try{
-  setStatus('Step 1 of 3: checking access to the Stem repository…',5);
+  stage='Checking repository access';setStatus('Step 1 of 3: checking access to the Stem repository…',5);
   const check=await fetch('https://api.github.com/repos/'+repo,{headers:apiHeaders(token)});
-  if(!check.ok)throw new Error(check.status===401?'GitHub rejected the token. Check that it is valid.':check.status===403?'Token lacks permission, or GitHub rate limits were reached. Grant Contents read/write for demtaiwo1-eng/Stem.':'Cannot access Stem repository (HTTP '+check.status+').');
+  if(!check.ok){const detail=await readApiResponse(check);throw new Error(apiFailure('Repository access check',check,detail)+'\\nRequired: a valid token with access to demtaiwo1-eng/Stem.');}
   const tag=(tagInput.value.trim()||'stem-upload-'+new Date().toISOString().replace(/[:.]/g,'-')).toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
-  setStatus('Step 2 of 3: creating an upload release…',12);
+  stage='Creating draft release';setStatus('Step 2 of 3: creating an upload release…',12);
   const releaseRes=await fetch('https://api.github.com/repos/'+repo+'/releases',{method:'POST',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({tag_name:tag,name:'STEM file upload '+tag,body:'File uploaded through the STEM upload page. GitHub Actions will import it into the repository and synchronise it to stem.github.io.',draft:true,prerelease:false})});
   const release=await releaseRes.json();
   if(!releaseRes.ok)throw new Error(release.message||'Could not create the upload release.');
   const uploaded=[];
   for(let i=0;i<files.length;i++){
-   const file=files[i],pct=18+Math.round((i/files.length)*78);
+   const file=files[i],pct=18+Math.round((i/files.length)*78);currentFile=file.name;stage='Uploading file '+(i+1)+' of '+files.length;
    setStatus('Step 3 of 3: uploading file '+(i+1)+' of '+files.length+'\\n'+file.name+'\\nKeep this page open until all files finish.',pct);
    const uploadUrl=release.upload_url.split('{')[0]+'?name='+encodeURIComponent(file.name);
    const assetRes=await fetch(uploadUrl,{method:'POST',headers:{...apiHeaders(token),'Content-Type':file.type||'application/octet-stream'},body:file});
@@ -66,7 +76,7 @@ form.addEventListener('submit',async e=>{
    if(!assetRes.ok)throw new Error('Failed on '+file.name+': '+(asset.message||'GitHub rejected this file. '+uploaded.length+' file(s) uploaded before the error.'));
    uploaded.push(asset);
   }
-  setStatus('All files transferred. Publishing the release so the import workflow can start…',98);
+  stage='Publishing completed upload release';currentFile='';setStatus('All files transferred. Publishing the release so the import workflow can start…',98);
   const publishRes=await fetch('https://api.github.com/repos/'+repo+'/releases/'+release.id,{method:'PATCH',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({draft:false})});
   const published=await publishRes.json();
   if(!publishRes.ok)throw new Error('Files reached the draft release, but GitHub could not publish it: '+(published.message||'HTTP '+publishRes.status)+'. Reopen the uploader and use a new batch name to retry safely.');
