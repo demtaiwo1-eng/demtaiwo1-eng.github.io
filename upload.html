@@ -19,7 +19,7 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--m
 <h1>Upload your files</h1>
 <p>Select a file on your computer. STEM will save it in the <b>Stem</b> repository first; GitHub Actions then copies it into <b>stem.github.io</b> automatically.</p>
 <form id="uploadForm">
-<label class="drop" for="file"><strong>＋ Choose multiple files</strong><span class="hint">Select several files together, or add files again. Each file must be smaller than 100 MiB; 40 MB files are supported.</span><input id="file" type="file" multiple required></label>
+<label class="drop" for="file"><strong>＋ Choose multiple files</strong><span class="hint">Select several files together, or add files again. Each file must be smaller than 100 MiB; 40 MB files are supported.</span><input id="file" type="file" multiple></label>
 <div id="fileInfo" class="hint">No files selected.</div>
 <div class="field"><label for="token">GitHub access token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a fine-grained token for demtaiwo1-eng/Stem" required><span class="hint">Create a fine-grained token for the Stem repository with Contents: Read and write. The token is used only in this page's memory to send your file directly to GitHub. It is not saved in browser storage or committed to either repository.</span></div>
 <div class="field"><label for="tag">Upload batch name (optional)</label><input id="tag" type="text" maxlength="40" placeholder="stem-upload-2026-11-30"></div>
