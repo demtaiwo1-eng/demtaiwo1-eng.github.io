@@ -43,8 +43,6 @@ form.addEventListener('submit',async e=>{
  if(!token){setStatus('Please enter your GitHub access token.');return;}
  const tooLarge=files.find(f=>f.size===0||f.size>=104857600);
  if(tooLarge){setStatus('Every file must be larger than 0 bytes and smaller than 100 MiB. Problem file: '+tooLarge.name);return;}
- const badName=files.find(f=>!/^[a-zA-Z0-9._ -]+$/.test(f.name));
- if(badName){setStatus('Please rename this file using letters, numbers, spaces, dots, underscores or hyphens: '+badName.name);return;}
  const duplicateName=files.find((f,i)=>files.some((g,j)=>j!==i&&g.name.toLowerCase()===f.name.toLowerCase()));
  if(duplicateName){setStatus('Two selected files have the same name: '+duplicateName.name+'. Rename one before uploading.');return;}
  button.disabled=true;fileInput.disabled=true;tokenInput.disabled=true;
