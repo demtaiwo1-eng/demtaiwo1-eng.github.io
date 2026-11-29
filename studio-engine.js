@@ -93,7 +93,7 @@
     setStatus('Opening '+file.name+' locally. Your ZIP is not uploaded.');
     try{
       const archive=await window.JSZip.loadAsync(file,{checkCRC32:true});
-      const entries=Object.values(archive.files).filter(entry=>!entry.dir&&!entry.name.split('/').pop().startsWith('.')&&/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(entry.name));
+      const entries=Object.values(archive.files).filter(entry=>!entry.dir&&!entry.name.split('/').pop().startsWith('.')&&/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(entry.name));
       if(!entries.length)throw new Error('No supported audio files were found. Include WAV, MP3, FLAC, M4A, OGG, AAC or OPUS tracks.');
       if(entries.length>20)throw new Error('This package contains '+entries.length+' audio tracks. The local workflow limit is 20 tracks per ZIP.');
       const total=entries.reduce((n,e)=>n+(e._data?.uncompressedSize||0),0);
@@ -102,12 +102,12 @@
       for(const entry of entries){
         setStatus('Extracting '+(added+1)+' of '+entries.length+': '+entry.name);
         const blob=await entry.async('blob');
-        const name=entry.name.split('/').pop();
-        const fileType=blob.type||(/\\.wav$/i.test(name)?'audio/wav':'application/octet-stream');
+        extractedBytes+=blob.size;\n        if(extractedBytes>500*1024*1024)throw new Error('The extracted audio exceeds 500 MB. Split the ZIP into smaller sessions.');\n        const name=entry.name.split('/').pop();
+        const fileType=blob.type||(/\.wav$/i.test(name)?'audio/wav':'application/octet-stream');
         const audioFile=new File([blob],name,{type:fileType,lastModified:Date.now()});
         makeTrack(audioFile,URL.createObjectURL(audioFile),'zip-multitrack');added++;
       }
-      const nonAudio=Object.values(archive.files).filter(e=>!e.dir&&!/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(e.name));
+      const nonAudio=Object.values(archive.files).filter(e=>!e.dir&&!/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(e.name));
       const notes=nonAudio.length?' Also found '+nonAudio.length+' non-audio reference file(s) (such as MIDI, lyrics or DAW notes); they are retained only in your original ZIP and are not interpreted by this browser mixer.':'';
       setStatus('Imported '+added+' audio tracks from '+file.name+' entirely on this device. Tracks are not AI-separated; review their labels, timing and phase before building composites or mixing.'+notes);
       showConsole('instruments');
