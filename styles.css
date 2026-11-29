@@ -231,10 +231,10 @@
 .studio-master>div:first-child{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .studio-master>div:first-child strong{font-size:12px;letter-spacing:.1em}
 .studio-master>div:first-child span{font-size:11px;color:#d9e5f2;font-variant-numeric:tabular-nums}
-.studio-output-meter{height:25px;position:relative;overflow:hidden;border-radius:7px;margin:13px 0 7px;background:linear-gradient(90deg,#1c6557 0 70%,#9a7834 70% 90%,#9a3c43 90%);border:1px solid #ffffff35}
+.studio-output-meter{height:25px;position:relative;overflow:hidden;border-radius:7px;margin:13px 0 7px;background:linear-gradient(90deg,#1c6557 0 80%,#9a7834 80% 90%,#9a3c43 90%);border:1px solid #ffffff35}
 .studio-output-meter>div{height:100%;width:0;background:linear-gradient(90deg,#79e0ba,#f2d16c,#ff646d);mix-blend-mode:screen;transition:width .08s linear}
 .studio-meter-tick{position:absolute;top:2px;font-size:9px;font-weight:850;color:#fff;text-shadow:0 1px 3px #000}
-.studio-meter-tick.tick-safe{left:70%}.studio-meter-tick.tick-warn{left:86%}.studio-meter-tick.tick-clip{right:5px}
+.studio-meter-tick.tick-safe{left:80%}.studio-meter-tick.tick-warn{left:90%}.studio-meter-tick.tick-clip{right:5px}
 .studio-clip-warning{font-size:11px;color:#aee6ce;margin:5px 0 13px}
 .studio-clip-warning.is-warning{color:#ffd889}.studio-clip-warning.is-danger{color:#ff8b91;font-weight:850}
 .studio-advanced-panel{margin:8px 0;border:1px solid #34475e;border-radius:9px;background:#ffffff06}
