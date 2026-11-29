@@ -4,6 +4,14 @@ STEM is a browser-based audio source-separation app. Upload a recording, follow 
 
 **Live app:** https://demtaiwo1-eng.github.io/stem.github.io/
 
+## No-cost local ZIP production workflow
+
+The local browser studio does not depend on the Render API. Open the GitHub Pages app, go to the Instrument console, and choose **Import a complete production ZIP**. The browser extracts supported audio tracks locally (up to 20 tracks, 250 MB ZIP / 500 MB extracted audio). Files are not uploaded by this workflow. Clear filenames such as `Lead_Vox`, `BGV_Harmony`, `Choir`, `Bass`, `Drums`, `Keys` and `Guitar` help STEM classify and organise tracks. MIDI, lyrics and DAW-reference files are not interpreted by the browser mixer; retain the original ZIP as the source package.
+
+After import, organise vocal roles and song sections, build choir and chorus composites from the vocal takes supplied, inspect each track, run source analysis and mix QC, render a 24-bit review WAV, and complete the independent listening / loudness / true-peak checks before final export. The browser renderer is resource-limited and is not a substitute for a full DAW or calibrated mastering room. Keep source files and export backups.
+
+**What is not available without a working compute service:** automatic Demucs separation of a finished stereo mix into six stems. The app must not pretend this has happened. The Render API currently exits because the account/project quota is exceeded. This local workflow is the no-cost fallback for multitrack ZIP packages; automatic AI separation can be restored later if a free compute host with sufficient capacity becomes available.
+
 ## How processing works
 
 1. The GitHub Pages website uploads the selected audio to the STEM API over HTTPS.
@@ -23,7 +31,7 @@ This is a free-tier design, not an unlimited or guaranteed-throughput service. G
 ## Infrastructure
 
 - **Frontend:** GitHub Pages — `demtaiwo1-eng/stem.github.io`
-- **API:** Render — `https://stem-api-o0ij.onrender.com`
+- **API:** Optional Render service — currently unavailable because the provider quota is exceeded
 - **Job records and private files:** Neon Postgres and private object storage
 - **Processing:** GitHub Actions hosted CPU runner
 - **Model:** Demucs `htdemucs_6s`

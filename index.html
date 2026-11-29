@@ -14,21 +14,21 @@
       <span class="brand-mark">S</span>
       <span>STEM<span class="brand-sub"> AUDIO WORKBENCH</span></span>
     </a>
-    <span class="status-pill" id="service-pill"><i></i> Free processing</span>
+    <span class="status-pill" id="service-pill"><i></i> Local studio</span>
   </header>
   <main>
     <section class="hero">
       <div class="eyebrow">AI-ASSISTED MUSIC PRODUCTION</div>
       <h1>Separate songs. Build complete productions.<br><em>Engineer every track.</em></h1>
-      <p class="intro">Separate a finished song into six aligned stems, or import separately recorded vocals and instruments into a multitrack studio. Shape, audition, mix and render your tracks without changing the original recordings.</p>
+      <p class="intro">Import a production ZIP, open its multitrack audio locally, build choir and chorus composites from supplied vocal takes, inspect engineering issues, and render review or final mixes. No paid cloud account is required for the local studio workflow.</p>
     </section>
 
     <section class="workspace">
       <div class="section-head">
-        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Upload audio</h2></div>
+        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Start a local production session</h2></div>
         <span class="tag">MP3 · WAV · FLAC · M4A · AAC · OGG · ZIP</span>
       </div>
-      <p class="server-help" id="server-status" role="status">Checking STEM storage and free processors…</p>
+      <p class="server-help" id="server-status" role="status">Local studio mode is available below. Cloud AI source separation is optional and currently unavailable; ZIP multitrack editing, vocal composites and browser mix rendering run on this device.</p>
       <section class="free-runner" aria-label="Free cloud processing">
         <div><div class="eyebrow">FREE CLOUD PROCESSING</div><h2>Upload here. STEM does the rest.</h2><p>Your recording is stored privately and placed in the processing queue. A GitHub-hosted CPU runner uses the open-source Demucs model to create your stems, then saves the results to your private STEM job history. No local installation is required.</p><p class="note">Free runner availability and processing speed depend on GitHub Actions capacity and fair-use limits. Longer recordings can take time; keep this page open to follow your job.</p></div>
         <a class="free-runner-link" href="https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml" target="_blank" rel="noopener">Processing service status <span>↗</span></a>
@@ -38,7 +38,7 @@
           <span class="upload-icon">↑</span>
           <strong>Drop your song or ZIP package here</strong>
           <span>or browse audio or ZIP files from your device</span>
-          <small>ZIP packages: up to 20 audio tracks plus supported MIDI, DAW references, lyrics and notes · 250 MB max. Name vocals clearly (Lead_Vox, BGV, Choir, Harmony).</small>
+          <small>Cloud upload is currently unavailable. For local production, import a ZIP inside the Instrument console below (up to 20 audio tracks / 250 MB). Name vocals clearly (Lead_Vox, BGV, Choir, Harmony).</small>
           <input id="audio-file" name="audio" type="file" accept="audio/*,.flac,.m4a,.opus,.zip,application/zip" required>
         </label>
         <div class="selected-file" id="selected-file" hidden></div>
@@ -102,6 +102,7 @@
   </main>
   <footer><span>STEM AUDIO WORKBENCH</span><span>Private job history · Open-source Demucs processing</span></footer>
   <script src="api-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
   <script src="studio-engine.js"></script>
   <script src="app.js"></script>
 </body>
