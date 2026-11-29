@@ -27,7 +27,7 @@ jobs:
           node - <<'NODE'
           const fs = require('node:fs');
           const source = fs.readFileSync('studio-engine.js', 'utf8');
-          if (/\$\([^)]*\)\.forEach/.test(source)) {
+          if (/(^|[^$])\$\([^)]*\)\.forEach/.test(source)) {
             throw new Error('Use the querySelectorAll helper for selector iteration.');
           }
           if (!/function \$\$/.test(source)) {
