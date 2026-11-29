@@ -368,7 +368,7 @@ function renderStudioQc(data){
     items.forEach(issue=>{
       const li=document.createElement('li');
       const label=document.createElement('label');label.className='studio-server-check';
-      const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.engineeringCheck='true';
+      const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.engineeringCheck='true';checkbox.setAttribute('aria-label','Confirm reviewed or completed: '+formatItem(issue));
       const strong=document.createElement('strong');strong.textContent='['+String(issue.severity||'required').toUpperCase()+'] ';
       label.append(checkbox,strong,document.createTextNode(formatItem(issue)));
       checkbox.addEventListener('change',refreshGate);
