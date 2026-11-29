@@ -32,6 +32,7 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--m
 <script>
 const form=document.getElementById('uploadForm'),fileInput=document.getElementById('file'),tokenInput=document.getElementById('token'),tagInput=document.getElementById('tag'),statusBox=document.getElementById('status'),button=document.getElementById('submit'),bar=document.getElementById('bar'),fileInfo=document.getElementById('fileInfo');
 const repo='demtaiwo1-eng/Stem';
+const apiHeaders=token=>({'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'});
 const setStatus=(s,p)=>{statusBox.textContent=s;if(typeof p==='number')bar.style.width=p+'%'};
 fileInput.addEventListener('change',()=>{
  const files=Array.from(fileInput.files||[]);
@@ -52,7 +53,7 @@ form.addEventListener('submit',async e=>{
   if(!check.ok)throw new Error(check.status===401?'GitHub rejected the token. Check that it is valid.':check.status===403?'Token lacks permission, or GitHub rate limits were reached. Grant Contents read/write for demtaiwo1-eng/Stem.':'Cannot access Stem repository (HTTP '+check.status+').');
   const tag=(tagInput.value.trim()||'stem-upload-'+new Date().toISOString().replace(/[:.]/g,'-')).toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
   setStatus('Step 2 of 3: creating an upload release…',12);
-  const releaseRes=await fetch('https://api.github.com/repos/'+repo+'/releases',{method:'POST',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({tag_name:tag,name:'STEM file upload '+tag,body:'File uploaded through the STEM upload page. GitHub Actions will import it into the repository and synchronise it to stem.github.io.',draft:false,prerelease:false})});
+  const releaseRes=await fetch('https://api.github.com/repos/'+repo+'/releases',{method:'POST',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({tag_name:tag,name:'STEM file upload '+tag,body:'File uploaded through the STEM upload page. GitHub Actions will import it into the repository and synchronise it to stem.github.io.',draft:true,prerelease:false})});
   const release=await releaseRes.json();
   if(!releaseRes.ok)throw new Error(release.message||'Could not create the upload release.');
   const uploaded=[];
@@ -65,6 +66,10 @@ form.addEventListener('submit',async e=>{
    if(!assetRes.ok)throw new Error('Failed on '+file.name+': '+(asset.message||'GitHub rejected this file. '+uploaded.length+' file(s) uploaded before the error.'));
    uploaded.push(asset);
   }
+  setStatus('All files transferred. Publishing the release so the import workflow can start…',98);
+  const publishRes=await fetch('https://api.github.com/repos/'+repo+'/releases/'+release.id,{method:'PATCH',headers:{...apiHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({draft:false})});
+  const published=await publishRes.json();
+  if(!publishRes.ok)throw new Error('Files reached the draft release, but GitHub could not publish it: '+(published.message||'HTTP '+publishRes.status)+'. Reopen the uploader and use a new batch name to retry safely.');
   setStatus('All '+uploaded.length+' file(s) uploaded successfully:\\n'+uploaded.map(a=>'• '+a.name+' ('+(a.size/1048576).toFixed(2)+' MiB)').join('\\n')+'\\n\\nStem import workflow: triggered by release publication.\\nPages synchronisation: copies the latest release on its hourly schedule.\\n\\nRelease: '+release.html_url+'\\n\\nCheck progress: https://github.com/demtaiwo1-eng/Stem/actions and https://github.com/demtaiwo1-eng/stem.github.io/actions',100);
   tokenInput.value='';
   fileInput.value='';
