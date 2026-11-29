@@ -30,7 +30,7 @@ jobs:
           for (const marker of [
             'studio-category', 'studio-role', 'studio-section',
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
-            'Final mixdown &amp; delivery', 'encodeWav(b,depth)',
+            'studio-console-nav', 'data-console-panel=\"instruments\"', 'data-console-panel=\"vocals\"', 'data-console-panel=\"master\"', 'studio-output-meter-fill', 'function showConsole', 'function filterTrackLists', 'encodeWav(b,depth)',
             'function analyzeSources', 'function runQC',
             'function addStemTracks', 'category:t.category,role:t.role,section:t.section'
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
