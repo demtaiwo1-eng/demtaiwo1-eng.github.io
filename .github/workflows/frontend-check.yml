@@ -31,9 +31,11 @@ jobs:
             'studio-category', 'studio-role', 'studio-section',
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
             'studio-console-nav', 'data-console-panel=\"instruments\"', 'data-console-panel=\"vocals\"', 'data-console-panel=\"master\"', 'studio-output-meter-fill', 'function showConsole', 'function filterTrackLists', 'encodeWav(b,depth)',
-            'function analyzeSources', 'function runQC',
+            'function analyzeSources', 'function runQC', 'function buildVocalComposite', 'studio-final-approval', 'lastQcPassed', 'reviewRendered', 'exportReviewMix', 'updateFinalGateStatus', 'peakDb<=-1.0', 'Final export is locked', 'studio-build-choir', 'studio-build-chorus', "const label=kind==='choir'?'choir':'chorus'",
             'function addStemTracks', 'category:t.category,role:t.role,section:t.section'
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
+          for (const marker of ['function renderStudioQc', 'studioReport', 'studioAssets', 'rework_queue', 'Final gate:']) assert.ok(app.includes(marker), 'Missing server QC integration: ' + marker);
+          assert.ok(html.includes('studio-qc-report'), 'Server QC report panel missing');
           for (const marker of ['channel.audio.controls = true', 'mixer-native-audio', "channel.audio.addEventListener('canplay'", 'activeSessions.forEach(otherSession']) assert.ok(app.includes(marker), 'Missing preview gate: ' + marker);
           assert.ok(studio.includes("t.category=names[stem]"), 'Separated stems must be auto-categorised');
           assert.ok(studio.includes('These labels organise and name tracks'), 'Vocal separation limitation must be disclosed');

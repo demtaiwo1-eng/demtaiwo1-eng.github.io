@@ -2,7 +2,7 @@
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
   const tracks = [];
-  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false;
+  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
@@ -18,11 +18,11 @@
       <div id="studio-track-list" class="studio-track-list"><div class="studio-empty">Import your instrumental stems or multitrack recordings to begin.</div></div></section>
       <section class="studio-console" data-console-panel="vocals" hidden><div class="studio-console-heading"><div><span class="studio-console-kicker">PHASE 2 · VOCAL PRODUCTION</span><h3>Vocal recording &amp; mastering desk</h3><p>Work on lead takes, doubles, harmonies, backing vocals, ad-libs and chorus stacks independently from instruments.</p></div><label class="studio-function-select">VOCAL WORKFLOW<select id="vocal-focus"><option value="all">Full vocal channel controls</option><option value="lead">Lead vocal focus</option><option value="backing">Backing / harmony focus</option><option value="section">Chorus / bridge organisation</option></select></label></div>
       <div class="studio-console-note">An AI-separated vocal stem may contain lead, backing and chorus together. Labels organise audio; they do not isolate vocal parts. Import separate takes for independent processing.</div><label class="studio-function-select studio-track-filter">SHOW VOCALS<select id="vocal-track-filter"><option value="vocals">Vocal tracks only</option><option value="all">All tracks</option></select></label>
-      <div class="studio-vocal-tools"><label>VOCAL CHAIN FOCUS<select id="vocal-chain-focus"><option value="complete">Complete vocal channel</option><option value="cleanup">Cleanup &amp; filtering</option><option value="tone">Presence &amp; tone</option><option value="dynamics">Compression &amp; control</option><option value="space">Reverb &amp; ambience</option></select></label><span>Use each vocal channel's EQ, filter, dynamics and reverb controls.</span></div>
+      <div class="studio-vocal-tools"><label>VOCAL CHAIN FOCUS<select id="vocal-chain-focus"><option value="complete">Complete vocal channel</option><option value="cleanup">Cleanup &amp; filtering</option><option value="tone">Presence &amp; tone</option><option value="dynamics">Compression &amp; control</option><option value="space">Reverb &amp; ambience</option></select></label><span>Use each vocal channel's EQ, filter, dynamics and reverb controls.</span><div class="studio-vocal-composite-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-build-choir">Build choir composite · all vocals</button><button type="button" class="mixer-transport-button" id="studio-build-chorus">Build chorus composite · backing &amp; harmony</button></div></div>
       <div id="studio-vocal-list" class="studio-track-list"><div class="studio-empty">No vocal tracks yet. Import vocal stems or separate vocal recordings.</div></div></section>
       <section class="studio-console" data-console-panel="master" hidden><div class="studio-console-heading"><div><span class="studio-console-kicker">PHASE 3 · FINAL MIX &amp; MASTERING</span><h3>Mastering engineering console</h3><p>Balance the complete production, monitor headroom, inspect peaks and export a final stereo master.</p></div><label class="studio-function-select">MASTERING VIEW<select id="master-focus"><option value="complete">Complete mastering chain</option><option value="level">Level &amp; headroom</option><option value="tone">Master EQ</option><option value="glue">Bus compression</option><option value="delivery">QC &amp; delivery</option></select></label></div>
       <div class="studio-master"><div><strong>MASTER OUTPUT</strong><span id="studio-master-meter">Peak — · RMS —</span></div><div class="studio-output-meter" role="meter" aria-label="Master output peak meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="studio-output-meter-fill"></div><span class="studio-meter-tick tick-safe">−12</span><span class="studio-meter-tick tick-warn">−6</span><span class="studio-meter-tick tick-clip">0 dBFS</span></div><div id="studio-clip-warning" class="studio-clip-warning" aria-live="polite">Headroom monitor ready · leave clean peak margin before mastering.</div><label>Master output level <input id="studio-master-level" type="range" min="0" max="1.2" step=".01" value=".85"></label><label class="studio-limiter"><input id="studio-limiter" type="checkbox" checked> Safety limiter (−1 dBFS ceiling target)</label><details class="studio-advanced-panel" open><summary>Master tone · EQ</summary><div class="studio-master-processing"><label>LOW <input id="master-eq-low" type="range" min="-6" max="6" step=".5" value="0"><output>0 dB</output></label><label>MID <input id="master-eq-mid" type="range" min="-6" max="6" step=".5" value="0"><output>0 dB</output></label><label>HIGH <input id="master-eq-high" type="range" min="-6" max="6" step=".5" value="0"><output>0 dB</output></label></div></details><details class="studio-advanced-panel"><summary>Master glue compression</summary><div class="studio-master-processing"><label>THRESHOLD <input id="master-comp-threshold" type="range" min="-30" max="0" step="1" value="0"><output>0 dB</output></label><label>RATIO <input id="master-comp-ratio" type="range" min="1" max="4" step=".1" value="1"><output>1.0:1</output></label></div></details></div>
-      <section class="studio-mixdown-phase"><div class="studio-mixdown-controls"><label>WAV delivery bit depth<select id="studio-bit-depth"><option value="24" selected>24-bit PCM · recommended</option><option value="16">16-bit PCM · compact delivery</option></select></label><span>Run QC to inspect peak, RMS and clipping. Export is a stereo WAV render, not automatic loudness certification.</span><button type="button" class="mixer-transport-button is-primary" id="studio-export">Render final stereo master</button></div></section></section>
+      <section class="studio-mixdown-phase"><div class="studio-mixdown-controls"><label>WAV delivery bit depth<select id="studio-bit-depth"><option value="24" selected>24-bit PCM · recommended</option><option value="16">16-bit PCM · compact delivery</option></select></label><span>Run QC to inspect sample peak, RMS and clipping. Independent true-peak / loudness verification remains required.</span><button type="button" class="mixer-transport-button" id="studio-export-review">Render review WAV · not final</button><button type="button" class="mixer-transport-button is-primary" id="studio-export" disabled>Render final stereo master</button></div><div class="studio-final-gate"><label><input type="checkbox" id="studio-final-approval"> I confirm I have reviewed the exact 24-bit review WAV, completed critical listening and mono/stereo checks, compared the reference, and independently verified EBU R128 loudness and true peak against the intended delivery brief.</label><p id="studio-final-gate-status" role="status">LOCKED · Run mix QC and complete the independent engineering checks before final export.</p></div></section></section>
       <div class="studio-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-play">▶ Play session</button><button type="button" class="mixer-transport-button" id="studio-pause">Ⅱ Pause</button><button type="button" class="mixer-transport-button" id="studio-stop">■ Stop</button><input id="studio-seek" class="mixer-master-seek" type="range" min="0" max="1000" value="0" aria-label="Seek studio session"><span id="studio-clock" class="mixer-clock">0:00 / 0:00</span><label class="mixer-loop"><input id="studio-loop" type="checkbox"> Loop</label><button type="button" class="mixer-transport-button" id="studio-analyze">Analyze sources</button><button type="button" class="mixer-transport-button" id="studio-report">Run mastering QC</button></div>      <p id="studio-status" class="studio-status" role="status">No files have been added. Add tracks to begin.</p>
       <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
@@ -32,6 +32,8 @@
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-focus').addEventListener('change',filterTrackLists);
+    $('#studio-build-choir').addEventListener('click',()=>buildVocalComposite('choir'));
+    $('#studio-build-chorus').addEventListener('click',()=>buildVocalComposite('chorus'));
     $('#studio-files').addEventListener('change', addFiles);
     $('#studio-play').addEventListener('click',()=>tracks.some(t=>!t.audio.paused)?pauseAll():playAll());
     $('#studio-pause').addEventListener('click',pauseAll);
@@ -39,27 +41,49 @@
     $('#studio-loop').addEventListener('change',e=>sessionLoop=e.target.checked);
     $('#studio-stop').addEventListener('click', stopAll);
     $('#studio-export').addEventListener('click', exportMix);
+    $('#studio-export-review').addEventListener('click', exportReviewMix);
+    $('#studio-final-approval').addEventListener('change', updateFinalGateStatus);
     $('#studio-analyze').addEventListener('click', analyzeSources);
     $('#studio-report').addEventListener('click', runQC);
     $('#studio-save').addEventListener('click', saveSettings);
     $('#studio-restore').addEventListener('click', restoreSettings);
     $('#studio-name').addEventListener('input', e=>sessionName=e.target.value);
-    $('#studio-master-level').addEventListener('input', updateMaster);
-    ['master-eq-low','master-eq-mid','master-eq-high','master-comp-threshold','master-comp-ratio'].forEach(id=>$('#'+id).addEventListener('input',()=>{updateMaster();const input=$('#'+id),out=input.parentElement.querySelector('output');out.textContent=id==='master-comp-ratio'?Number(input.value).toFixed(1)+':1':(Number(input.value)<0?'−':'')+Math.abs(Number(input.value))+' dB';}));
-    $('#studio-limiter').addEventListener('change', updateLimiter);
+    $('#studio-master-level').addEventListener('input',()=>{invalidateMasterQC();updateMaster();});
+    ['master-eq-low','master-eq-mid','master-eq-high','master-comp-threshold','master-comp-ratio'].forEach(id=>$('#'+id).addEventListener('input',()=>{invalidateMasterQC();updateMaster();const input=$('#'+id),out=input.parentElement.querySelector('output');out.textContent=id==='master-comp-ratio'?Number(input.value).toFixed(1)+':1':(Number(input.value)<0?'−':'')+Math.abs(Number(input.value))+' dB';}));
+    $('#studio-limiter').addEventListener('change',()=>{invalidateMasterQC();updateLimiter();});
     ['instrument-focus','vocal-focus','vocal-chain-focus','master-focus'].forEach(id=>$('#'+id).addEventListener('change',e=>{const panel=e.target.closest('.studio-console');if(panel)panel.dataset.focus=e.target.value;if(id==='master-focus'){panel?.querySelectorAll('.studio-advanced-panel').forEach(d=>{d.open=e.target.value==='complete'||(e.target.value==='tone'&&d.textContent.includes('EQ'))||(e.target.value==='glue'&&d.textContent.includes('compression'));});}else if(id!=='vocal-focus'){const focus=e.target.value;panel?.querySelectorAll('.studio-track-tools').forEach(d=>{const title=d.querySelector('summary')?.textContent.toLowerCase()||'';d.open=focus==='all'||(focus==='tone'&&title.includes('eq'))||(focus==='cleanup'&&(title.includes('eq')||title.includes('identity')))||(focus==='dynamics'&&title.includes('dynamics'))||(focus==='space'&&title.includes('space'));});}}));
   }
   function showConsole(name){$$('.studio-console-tab').forEach(tab=>{const active=tab.dataset.console===name;tab.classList.toggle('is-active',active);tab.setAttribute('aria-pressed',String(active));});$$('.studio-console').forEach(panel=>{const active=panel.dataset.consolePanel===name;panel.hidden=!active;panel.classList.toggle('is-active',active);});filterTrackLists();}
   function filterTrackLists(){const im=$('#studio-track-filter')?.value||'instruments',vm=$('#vocal-track-filter')?.value||'vocals',vf=$('#vocal-focus')?.value||'all',ip=$('[data-console-panel="instruments"]')?.classList.contains('is-active'),vp=$('[data-console-panel="vocals"]')?.classList.contains('is-active');tracks.forEach(t=>{if(!t.element)return;const vocal=t.category==='vocals',target=ip&&im==='all'?$('#studio-track-list'):vp&&vm==='all'?$('#studio-vocal-list'):(vocal?$('#studio-vocal-list'):$('#studio-track-list'));if(t.element.parentElement!==target)target.append(t.element);const vocalMatch=vf==='all'||(vf==='lead'&&t.role==='lead')||(vf==='backing'&&(t.role==='backing'||t.role==='harmony'))||(vf==='section'&&t.section!=='full');const show=ip?(im==='all'||!vocal):vp?(vm==='all'||vocal)&&vocalMatch:false;t.element.hidden=!show;});}
   function setStatus(message, error=false){ const el=$('#studio-status'); if(el){el.textContent=message;el.classList.toggle('is-error',error);} }
-  function inferCategory(filename=''){const n=String(filename).toLowerCase();if(/vocal|voice|sing|choir|acapella/.test(n))return 'vocals';if(/drum|perc|kick|snare|hat|cymbal/.test(n))return 'drums';if(/bass|sub/.test(n))return 'bass';if(/guitar/.test(n))return 'guitar';if(/piano|keys|keyboard|organ/.test(n))return 'keys';if(/string|violin|cello|viola/.test(n))return 'strings';if(/brass|horn|trumpet|sax|trombone|woodwind/.test(n))return 'brass';if(/synth|electronic|fx|pad/.test(n))return 'synth';return 'other';}
+  function inferCategory(filename=''){const n=String(filename).toLowerCase();if(/vocal|vox|bgv|backing|harmony|voice|sing|choir|chorus|adlib|acapella/.test(n))return 'vocals';if(/drum|perc|kick|snare|hat|cymbal/.test(n))return 'drums';if(/bass|sub/.test(n))return 'bass';if(/guitar/.test(n))return 'guitar';if(/piano|keys|keyboard|organ/.test(n))return 'keys';if(/string|violin|cello|viola/.test(n))return 'strings';if(/brass|horn|trumpet|sax|trombone|woodwind/.test(n))return 'brass';if(/synth|electronic|fx|pad/.test(n))return 'synth';return 'other';}
+  function inferVocalRole(filename=''){
+    const n=String(filename).toLowerCase();
+    if(/lead|main.?vox|lead.?vox/.test(n))return 'lead';
+    if(/harmony|harmon|double|doubled/.test(n))return 'harmony';
+    if(/back|bgv|choir|chorus|gang/.test(n))return 'backing';
+    if(/ad.?lib|adlib/.test(n))return 'adlib';
+    return 'full';
+  }
+  function inferVocalSection(filename=''){
+    const n=String(filename).toLowerCase();
+    if(/final.?chorus|last.?chorus/.test(n))return 'finalchorus';
+    if(/chorus|hook|refrain/.test(n))return 'chorus';
+    if(/verse.?1/.test(n))return 'verse1';
+    if(/verse.?2/.test(n))return 'verse2';
+    if(/pre.?chorus/.test(n))return 'prechorus';
+    if(/bridge/.test(n))return 'bridge';
+    if(/intro/.test(n))return 'intro';
+    if(/outro/.test(n))return 'outro';
+    return 'full';
+  }
   function makeTrack(file, url, source='multitrack'){
-    const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:'full',section:'full',level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,audio:new Audio(),nodes:null};
+    const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:inferVocalRole(file.name),section:inferVocalSection(file.name),level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,audio:new Audio(),nodes:null};
     track.audio.src=url; track.audio.preload='auto'; track.audio.crossOrigin='anonymous';
     track.audio.addEventListener('loadedmetadata', updateCount);
     track.audio.addEventListener('ended',()=>{const active=tracks.filter(x=>!x.mute&&(!tracks.some(y=>y.solo)||y.solo));if(sessionLoop&&active.length&&active.every(x=>x.audio.ended)){stopAll();playAll();}});
     track.audio.addEventListener('error',()=>setStatus('Could not load '+track.name+'. Try a WAV or MP3 file.',true));
-    tracks.push(track); drawTrack(track); updateCount(); return track;
+    tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
   }
   function addFiles(){
     const input=$('#studio-files'), files=Array.from(input.files||[]);
@@ -102,17 +126,17 @@
     $('.studio-track-top button',el).addEventListener('click',()=>removeTrack(t.id));
     $('.studio-preview',el).addEventListener('click',()=>previewTrack(t));
     $('.studio-export-track',el).addEventListener('click',e=>exportTrack(t,e.currentTarget));
-    $('.studio-mute',el).addEventListener('click',e=>{t.mute=!t.mute;e.currentTarget.classList.toggle('is-active',t.mute);e.currentTarget.setAttribute('aria-pressed',String(t.mute));updateGraph();});
-    $('.studio-solo',el).addEventListener('click',e=>{t.solo=!t.solo;e.currentTarget.classList.toggle('is-active',t.solo);e.currentTarget.setAttribute('aria-pressed',String(t.solo));updateGraph();});
-    $('.studio-phase',el).addEventListener('click',e=>{t.invert=!t.invert;e.currentTarget.classList.toggle('is-active',t.invert);e.currentTarget.setAttribute('aria-pressed',String(t.invert));updateGraph();});
-    $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'||key==='lowFreq'||key==='midFreq'||key==='highFreq'?t[key]+' Hz':key==='midQ'?t.midQ.toFixed(1):key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='offset'?t.offset.toFixed(2)+' s':key==='level'?t.level.toFixed(2):t[key]+' dB';updateGraph();}));
+    $('.studio-mute',el).addEventListener('click',e=>{invalidateMasterQC();t.mute=!t.mute;e.currentTarget.classList.toggle('is-active',t.mute);e.currentTarget.setAttribute('aria-pressed',String(t.mute));updateGraph();});
+    $('.studio-solo',el).addEventListener('click',e=>{invalidateMasterQC();t.solo=!t.solo;e.currentTarget.classList.toggle('is-active',t.solo);e.currentTarget.setAttribute('aria-pressed',String(t.solo));updateGraph();});
+    $('.studio-phase',el).addEventListener('click',e=>{invalidateMasterQC();t.invert=!t.invert;e.currentTarget.classList.toggle('is-active',t.invert);e.currentTarget.setAttribute('aria-pressed',String(t.invert));updateGraph();});
+    $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{invalidateMasterQC();const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'||key==='lowFreq'||key==='midFreq'||key==='highFreq'?t[key]+' Hz':key==='midQ'?t.midQ.toFixed(1):key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='offset'?t.offset.toFixed(2)+' s':key==='level'?t.level.toFixed(2):t[key]+' dB';updateGraph();}));
     $('#studio-track-list').append(el);
     t.element=el;
     filterTrackLists();
     t.audio.addEventListener('loadedmetadata',()=>{$('.studio-track-time',el).textContent=fmt(t.audio.duration||0);});
   }
   function $$(s,root=document){return Array.from(root.querySelectorAll(s));}
-  function removeTrack(id){const i=tracks.findIndex(t=>t.id===id);if(i<0)return;const [t]=tracks.splice(i,1);t.audio.pause();if(t.nodes)Object.values(t.nodes).forEach(node=>{try{node&&node.disconnect();}catch(_){}});if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element.remove();updateCount();if(!tracks.length)$('#studio-track-list').innerHTML='<div class="studio-empty">Add individual vocal, instrument or stem files to start a multitrack session.</div>';updateGraph();}
+  function removeTrack(id){const i=tracks.findIndex(t=>t.id===id);if(i<0)return;const [t]=tracks.splice(i,1);invalidateMasterQC();t.audio.pause();if(t.nodes)Object.values(t.nodes).forEach(node=>{try{node&&node.disconnect();}catch(_){}});if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element.remove();updateCount();if(!tracks.length)$('#studio-track-list').innerHTML='<div class="studio-empty">Add individual vocal, instrument or stem files to start a multitrack session.</div>';updateGraph();}
   function updateCount(){const n=tracks.length, duration=Math.max(0,...tracks.map(t=>Number.isFinite(t.audio.duration)?t.audio.duration+t.offset:0));$('#studio-count').textContent=n+' tracks · '+(duration?fmt(duration)+' longest':'loading durations');}
   function chainFor(t, audioCtx, destination, convolver, masterBus){
     const source=audioCtx.createMediaElementSource(t.audio), hp=audioCtx.createBiquadFilter(), low=audioCtx.createBiquadFilter(), mid=audioCtx.createBiquadFilter(), high=audioCtx.createBiquadFilter(), comp=audioCtx.createDynamicsCompressor(), gain=audioCtx.createGain(), pan=audioCtx.createStereoPanner();
@@ -126,7 +150,7 @@
     let send=null;if(convolver&&t.reverb>0){send=audioCtx.createGain();send.gain.value=t.reverb;pan.connect(send);send.connect(convolver);}
     t.nodes={source,hp,low,mid,high,comp,gain,pan,send};return t.nodes;
   }
-  function makeImpulse(audioCtx){const len=Math.floor(audioCtx.sampleRate*1.8), b=audioCtx.createBuffer(2,len,audioCtx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}return b;}
+  function makeImpulse(audioCtx){const len=Math.floor(audioCtx.sampleRate*1.8), b=audioCtx.createBuffer(2,len,audioCtx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++){const seed=Math.sin((i+1)*(c+1)*12.9898)*43758.5453;d[i]=(seed-Math.floor(seed))*2-1;d[i]*=Math.pow(1-i/len,2.7);}}return b;}
   function graph(){
     const c=audioContext();if(c.state==='suspended')c.resume();
     if(!master){
@@ -161,6 +185,67 @@
   function stopAll(){tracks.forEach(t=>{t.audio.pause();try{t.audio.currentTime=t.offset;}catch(_){}});if(raf)cancelAnimationFrame(raf);$('#studio-play').textContent='▶ Play session';updateStudioClock();setStatus('Playback stopped.');}
   function meterLoop(){if(!analyser)return;const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);let peak=0,sum=0;data.forEach(v=>{peak=Math.max(peak,Math.abs(v));sum+=v*v;});const peakDb=20*Math.log10(Math.max(peak,1e-8)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/data.length),1e-8));$('#studio-master-meter').textContent='Peak '+peakDb.toFixed(1)+' dBFS · RMS '+rmsDb.toFixed(1)+' dBFS';const pct=clamp((peakDb+60)/60*100,0,100),fill=$('#studio-output-meter-fill'),meter=$('.studio-output-meter'),warning=$('#studio-clip-warning');if(fill)fill.style.width=pct+'%';if(meter)meter.setAttribute('aria-valuenow',String(Math.round(pct)));if(warning){warning.textContent=peakDb>=-1?'CLIP RISK · Output is at or above −1 dBFS. Reduce track or master gain.':peakDb>=-6?'HEADROOM LOW · Peaks are approaching the ceiling. Check transients.':peakDb>=-12?'Healthy peak margin · Continue checking the mix by ear.':'Low output level · Raise gain only if the source needs it.';warning.classList.toggle('is-danger',peakDb>=-1);warning.classList.toggle('is-warning',peakDb>=-6&&peakDb< -1);}updateStudioClock();raf=requestAnimationFrame(meterLoop);}
   function encodeWav(buffer,bitDepth=24){const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length,bytes=bitDepth===16?2:3,view=new DataView(new ArrayBuffer(44+frames*channels*bytes));const str=(o,s)=>{for(let i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i));};str(0,'RIFF');view.setUint32(4,36+frames*channels*bytes,true);str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,rate,true);view.setUint32(28,rate*channels*bytes,true);view.setUint16(32,channels*bytes,true);view.setUint16(34,bitDepth,true);str(36,'data');view.setUint32(40,frames*channels*bytes,true);let off=44;for(let i=0;i<frames;i++)for(let c=0;c<channels;c++){const x=clamp(buffer.getChannelData(c)[i],-1,1);if(bitDepth===16){view.setInt16(off,Math.round(x<0?x*32768:x*32767),true);off+=2;}else{const v=Math.round(x<0?x*8388608:x*8388607);view.setUint8(off,v&255);view.setUint8(off+1,(v>>8)&255);view.setUint8(off+2,(v>>16)&255);off+=3;}}return new Blob([view],{type:'audio/wav'});}
+  async function buildVocalComposite(kind){
+    const button=$('#studio-build-'+kind);
+    const original=button.textContent;
+    button.disabled=true;button.textContent='Building WAV…';
+    try{
+      const vocalTracks=tracks.filter(t=>t.category==='vocals'&&t.source!=='generated'&&!/(choir|chorus)[ _-]*composite/i.test(t.name)&&!t.mute);
+      const selected=kind==='choir'
+        ? vocalTracks
+        : vocalTracks.filter(t=>t.role==='backing'||t.role==='harmony'||t.role==='adlib'||t.section==='chorus'||t.section==='finalchorus');
+      if(!selected.length)throw new Error(kind==='choir'
+        ? 'No vocal tracks are loaded. Import vocal recordings or separated vocal stems first.'
+        : 'No chorus/backing vocals found. Label vocal tracks as Backing, Harmony, Ad-libs or Chorus / Final chorus, then try again.');
+      const decoded=await Promise.all(selected.map(async t=>{
+        const response=await fetch(t.url);
+        if(!response.ok)throw new Error('Could not read vocal track '+t.name+'.');
+        return audioContext().decodeAudioData(await response.arrayBuffer());
+      }));
+      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      if(!Offline)throw new Error('Offline audio rendering is not supported in this browser.');
+      const rate=Math.max(48000,...decoded.map(b=>b.sampleRate));
+      const duration=Math.max(...decoded.map((b,i)=>b.duration+Math.max(0,selected[i].offset)));
+      if(duration>60*20)throw new Error('Vocal composite exceeds the 20-minute browser render limit. Split the session into sections.');
+      const frames=Math.ceil(duration*rate);
+      const sourceSamples=decoded.reduce((n,b)=>n+b.length*b.numberOfChannels,0);
+      if(sourceSamples>120000000)throw new Error('Vocal source set is too large for safe browser rendering. Render fewer or shorter takes.');
+      const off=new Offline(2,frames,rate);
+      const bus=off.createGain();bus.gain.value=1/Math.max(1,Math.sqrt(selected.length));
+      const limiter=off.createDynamicsCompressor();limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.15;
+      bus.connect(limiter);limiter.connect(off.destination);
+      selected.forEach((track,index)=>{
+        const source=off.createBufferSource();source.buffer=decoded[index];
+        const gain=off.createGain();gain.gain.value=track.level*(track.invert?-1:1);
+        const pan=off.createStereoPanner();pan.pan.value=track.pan;
+        source.connect(gain);gain.connect(pan);pan.connect(bus);
+        source.start(Math.max(0,track.offset));
+      });
+      const rendered=await off.startRendering();
+      let peak=0;
+      for(let channel=0;channel<rendered.numberOfChannels;channel++){
+        const samples=rendered.getChannelData(channel);
+        for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+      }
+      if(peak>0.8912509){
+        const attenuation=0.8912509/peak;
+        for(let channel=0;channel<rendered.numberOfChannels;channel++){
+          const samples=rendered.getChannelData(channel);
+          for(let i=0;i<samples.length;i++)samples[i]*=attenuation;
+        }
+      }
+      const blob=encodeWav(rendered,24);
+      const label=kind==='choir'?'choir':'chorus';
+      const filename='STEM_'+label+'_composite_24bit.wav';
+      download(blob,filename);
+      const url=URL.createObjectURL(blob);
+      const generated=makeTrack({name:filename},url,'generated');
+      generated.category='vocals';generated.role=kind==='chorus'?'backing':'full';generated.section=kind==='chorus'?'chorus':'full';
+      $('.studio-category',generated.element).value='vocals';$('.studio-role',generated.element).value=generated.role;$('.studio-section',generated.element).value=generated.section;
+      setStatus((kind==='choir'?'Choir':'Chorus')+' composite created from '+selected.length+' vocal track(s), exported as 48 kHz-or-higher 24-bit WAV. Sample peaks are conservatively attenuated to about −1 dBFS; measure true peak and audition timing, phase, pitch and balance before use.');
+    }catch(error){setStatus('Could not create '+kind+' composite: '+error.message,true);}
+    finally{button.disabled=false;button.textContent=original;}
+  }
   async function render(){
     if(!tracks.length)throw new Error('Add at least one track before rendering.');
     const decoded=await Promise.all(tracks.map(async t=>{const r=await fetch(t.url);const b=await r.arrayBuffer();return audioContext().decodeAudioData(b);}));
@@ -194,7 +279,17 @@
     }catch(error){setStatus('Track export failed: '+error.message,true);}finally{button.disabled=false;button.textContent=label;}
   }
   function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
-  async function exportMix(){const btn=$('#studio-export');btn.disabled=true;btn.textContent='Rendering…';setStatus('Rendering your mix offline. This may take a moment.');try{const b=await render();const depth=Number($('#studio-bit-depth').value);download(encodeWav(b,depth),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_final_mix_'+depth+'bit.wav');setStatus('Final stereo mixdown exported at '+b.sampleRate+' Hz, '+depth+'-bit PCM.');}catch(e){setStatus('Render failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Render stereo WAV mix';}}
+  async function exportReviewMix(){
+    const btn=$('#studio-export-review');btn.disabled=true;btn.textContent='Rendering review…';
+    try{
+      const buffer=await render();
+      download(encodeWav(buffer,24),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_REVIEW_ONLY_24bit.wav');
+      reviewRendered=true;updateFinalGateStatus();
+      setStatus('Review-only WAV exported at '+buffer.sampleRate+' Hz, 24-bit PCM. Measure this exact file and complete listening / reference checks before running final QC and signing off. It is not an approved master.');
+    }catch(error){setStatus('Review render failed: '+error.message,true);}
+    finally{btn.disabled=false;btn.textContent='Render review WAV · not final';}
+  }
+  async function exportMix(){const btn=$('#studio-export');if(!lastQcPassed||!reviewRendered||!$('#studio-final-approval').checked){updateFinalGateStatus();setStatus('Final export is locked. Pass mix QC and complete the required engineering sign-off first.',true);return;}btn.disabled=true;btn.textContent='Rendering…';setStatus('Re-rendering and verifying the final mix before export.');try{const b=await render();let peak=0,clips=0;for(let channel=0;channel<b.numberOfChannels;channel++){const samples=b.getChannelData(channel);for(let i=0;i<samples.length;i++){const value=Math.abs(samples[i]);peak=Math.max(peak,value);if(value>=.999)clips++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9));if(clips||peakDb>-1.0){invalidateMasterQC();throw new Error('Final render failed the sample-peak gate ('+peakDb.toFixed(2)+' dBFS; '+clips+' clipped samples). Reduce levels and run QC again.');}const depth=Number($('#studio-bit-depth').value);download(encodeWav(b,depth),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_final_mix_'+depth+'bit.wav');setStatus('Final stereo WAV rendered at '+b.sampleRate+' Hz, '+depth+'-bit PCM. External true-peak, LUFS and delivery verification are still required.');}catch(e){setStatus('Final export blocked: '+e.message,true);}finally{btn.textContent='Render stereo WAV mix';updateFinalGateStatus();}}
   async function analyzeSources(){
     const btn=$('#studio-analyze');btn.disabled=true;btn.textContent='Analysing…';
     try{
@@ -223,11 +318,34 @@
       setStatus('Source analysis complete for '+tracks.length+' tracks. '+issues.length+' track(s) need review.');
     }catch(error){setStatus('Source analysis failed: '+error.message,true);}finally{btn.disabled=false;btn.textContent='Analyze source tracks';}
   }
-  async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-.1)issues.push('Peak is close to full scale; reduce the master or track levels.');if(clips)issues.push(clips+' samples reached the digital ceiling.');if(crest<6)issues.push('Low crest factor: the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('Large peak headroom: check whether this is intentional before mastering.');const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
+  async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-1.0)issues.push('BLOCKING: sample peak exceeds the −1.0 dBFS safety ceiling; reduce master or track levels.');if(clips)issues.push('BLOCKING: '+clips+' samples reached the digital ceiling.');if(crest<6)issues.push('REVIEW: low crest factor; the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('REVIEW: large peak headroom; check whether this is intentional before mastering.');lastQcPassed=clips===0&&peakDb<=-1.0;$('#studio-final-approval').checked=false;updateFinalGateStatus();const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){invalidateMasterQC();setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
+  function invalidateMasterQC(){
+    lastQcPassed=false;reviewRendered=false;
+    const approval=$('#studio-final-approval');
+    if(approval)approval.checked=false;
+    const button=$('#studio-export');
+    if(button)button.disabled=true;
+    updateFinalGateStatus();
+  }
+  function updateFinalGateStatus(){
+    const approval=$('#studio-final-approval');
+    const button=$('#studio-export');
+    const status=$('#studio-final-gate-status');
+    if(!approval||!button||!status)return;
+    const ready=lastQcPassed&&reviewRendered&&approval.checked;
+    button.disabled=!ready;
+    status.textContent=!lastQcPassed
+      ? 'LOCKED · Run mix QC again after your latest mix change. The sample-peak gate must pass.'
+      : !reviewRendered
+        ? 'QC PASS · Render the review WAV, measure that exact file for LUFS / true peak, and complete listening checks.'
+        : !approval.checked
+          ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
+          : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
+  }
   function settings(){return {version:2,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb}))};}
   function saveSettings(){const data=settings();try{localStorage.setItem('stemStudioSettings',JSON.stringify(data));download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'STEM-session-settings.json');setStatus('Session settings saved in this browser and downloaded as a JSON project file. Audio files are not embedded; keep the source files.');}catch(e){setStatus('Could not save settings: '+e.message,true);}}
-  function restoreSettings(){try{const data=JSON.parse(localStorage.getItem('stemStudioSettings')||'null');if(!data||!Array.isArray(data.tracks))throw new Error('No saved settings were found in this browser.');$('#studio-name').value=data.name||'Untitled session';$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;$('#master-eq-low').value=data.masterEqLow??0;$('#master-eq-mid').value=data.masterEqMid??0;$('#master-eq-high').value=data.masterEqHigh??0;$('#master-comp-threshold').value=data.masterCompThreshold??0;$('#master-comp-ratio').value=data.masterCompRatio??1;const byName=new Map(data.tracks.map(t=>[t.name,t]));tracks.forEach(t=>{const x=byName.get(t.name);if(x)Object.assign(t,x);});tracks.forEach(t=>{const el=t.element;$('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';$$('[data-p]',el).forEach(input=>{input.value=t[input.dataset.p];input.dispatchEvent(new Event('input'));});$('.studio-mute',el).classList.toggle('is-active',t.mute);$('.studio-solo',el).classList.toggle('is-active',t.solo);$('.studio-phase',el).classList.toggle('is-active',t.invert);});updateGraph();updateMaster();updateLimiter();setStatus('Saved mix settings restored for matching track names.');}catch(e){setStatus(e.message,true);}}
-  function addStemTracks(items, base){items.forEach(item=>{const url=base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;});setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
+  function restoreSettings(){try{const data=JSON.parse(localStorage.getItem('stemStudioSettings')||'null');if(!data||!Array.isArray(data.tracks))throw new Error('No saved settings were found in this browser.');$('#studio-name').value=data.name||'Untitled session';$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;$('#master-eq-low').value=data.masterEqLow??0;$('#master-eq-mid').value=data.masterEqMid??0;$('#master-eq-high').value=data.masterEqHigh??0;$('#master-comp-threshold').value=data.masterCompThreshold??0;$('#master-comp-ratio').value=data.masterCompRatio??1;const byName=new Map(data.tracks.map(t=>[t.name,t]));tracks.forEach(t=>{const x=byName.get(t.name);if(x)Object.assign(t,x);});tracks.forEach(t=>{const el=t.element;$('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';$$('[data-p]',el).forEach(input=>{input.value=t[input.dataset.p];input.dispatchEvent(new Event('input'));});$('.studio-mute',el).classList.toggle('is-active',t.mute);$('.studio-solo',el).classList.toggle('is-active',t.solo);$('.studio-phase',el).classList.toggle('is-active',t.invert);});updateGraph();updateMaster();updateLimiter();invalidateMasterQC();setStatus('Saved mix settings restored for matching track names. Run mix QC again before final export.');}catch(e){setStatus(e.message,true);}}
+  function addStemTracks(items, base){items.forEach(item=>{const url=base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;});setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
   buildShell();
   window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings};
 })();
