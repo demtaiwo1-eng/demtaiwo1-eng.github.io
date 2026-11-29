@@ -43,3 +43,8 @@ To inspect or manually start the worker, open [the worker workflow](https://gith
 STEM provides six aligned Demucs source groups: vocals, drums, bass, guitar, piano and other. AI separation estimates broad source groups; it cannot guarantee perfectly isolated lead or backing singers, ad-libs, individual drum pieces, every instrument, or separate reverb and delay. Some sound may bleed between stems.
 
 Do not upload audio unless you own it or have permission to process it. Apply appropriate upload quotas, retention rules and user support controls before opening the service to unrestricted public traffic.
+
+
+## ZIP vocal engineering
+
+ZIP production sessions are processed by the backend into aligned stems and a machine-readable engineering report. The Vocal Console can load the returned choir and chorus composite WAVs, and can also build new 24-bit composites from supplied vocal tracks. Label individual takes as Lead, Backing, Harmony, Ad-lib and Chorus / Final chorus to control the chorus selection. Generated composites retain the selected takes' offsets, pan and polarity and receive conservative sample-peak attenuation. They are arrangement references, not newly synthesized singers or automatically tuned/phase-aligned performances. Review them before use.
