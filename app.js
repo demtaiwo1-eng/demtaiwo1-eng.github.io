@@ -370,7 +370,9 @@ function renderStudioQc(data){
       const label=document.createElement('label');label.className='studio-server-check';
       const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.engineeringCheck='true';checkbox.setAttribute('aria-label','Confirm reviewed or completed: '+formatItem(issue));
       const strong=document.createElement('strong');strong.textContent='['+String(issue.severity||'required').toUpperCase()+'] ';
-      label.append(checkbox,strong,document.createTextNode(formatItem(issue)));
+      const description=document.createElement('span');description.textContent=formatItem(issue);
+      const confirmation=document.createElement('small');confirmation.className='studio-check-confirmation';confirmation.textContent='Reviewed / corrected';
+      label.append(checkbox,strong,description,confirmation);
       checkbox.addEventListener('change',refreshGate);
       li.append(label);ul.append(li);
     });
