@@ -12,7 +12,7 @@
       <div class="pro-studio-head"><div><div class="eyebrow">STEM · THREE-CONSOLE ENGINEERING SUITE</div><h2>Professional audio engineering</h2><p>Three focused workspaces. Keep instruments, vocals and final mastering duties separate while retaining one aligned session and non-destructive processing.</p></div><span class="pro-studio-tag">COMPACT · NON-DESTRUCTIVE</span></div>
       <nav class="studio-console-nav" aria-label="Engineering consoles"><button type="button" class="studio-console-tab is-active" data-console="instruments" aria-pressed="true"><span>01</span> Instrument console</button><button type="button" class="studio-console-tab" data-console="vocals" aria-pressed="false"><span>02</span> Vocal console</button><button type="button" class="studio-console-tab" data-console="master" aria-pressed="false"><span>03</span> Mastering console</button></nav>
       <section class="studio-console is-active" data-console-panel="instruments"><div class="studio-console-heading"><div><span class="studio-console-kicker">PHASE 1 · INSTRUMENTAL ENGINEERING</span><h3>Instrument &amp; sound design desk</h3><p>Shape drums, bass, guitars, keys, strings, synths and effects. Select a function to focus the controls you need.</p></div><label class="studio-function-select">PROCESSING FOCUS<select id="instrument-focus"><option value="all">Full channel controls</option><option value="tone">EQ &amp; filtering</option><option value="dynamics">Compression &amp; dynamics</option><option value="space">Stereo &amp; ambience</option><option value="cleanup">AI-stem cleanup review</option></select></label></div>
-      <div class="studio-import"><label class="studio-file-label" for="studio-files">Import instrument tracks / separated stems</label><input id="studio-files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add audio</button><button type="button" id="studio-save" class="mixer-transport-button">Save session</button><button type="button" id="studio-restore" class="mixer-transport-button">Restore session</button></div>
+      <div class="studio-import"><label class="studio-file-label" for="studio-zip">Import a complete production ZIP · local / no server</label><input id="studio-zip" type="file" accept=".zip,application/zip"><label class="studio-file-label" for="studio-files">Or import individual instrument / vocal tracks</label><input id="studio-files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add audio</button><button type="button" id="studio-save" class="mixer-transport-button">Save session</button><button type="button" id="studio-restore" class="mixer-transport-button">Restore session</button></div>
       <div class="studio-session-meta"><label>Session name <input id="studio-name" value="Untitled session" maxlength="80"></label><span id="studio-count">0 tracks · no audio loaded</span></div>
       <div class="studio-console-note">AI stem note: source separation can leave bleed, phase smearing, metallic artefacts or missing transients. Audition each stem in solo and in context before processing.</div><label class="studio-function-select studio-track-filter">SHOW TRACKS<select id="studio-track-filter"><option value="instruments">Instrument tracks only</option><option value="all">All tracks</option></select></label>
       <div id="studio-track-list" class="studio-track-list"><div class="studio-empty">Import your instrumental stems or multitrack recordings to begin.</div></div></section>
@@ -27,7 +27,7 @@
       <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
     const workspace=$('.workspace'); workspace.insertBefore(host, $('#upload-form'));
-    $('#studio-add').addEventListener('click', addFiles);
+    $('#studio-add').addEventListener('click', addFiles);\n    $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
     $$('.studio-console-tab').forEach(tab=>tab.addEventListener('click',()=>showConsole(tab.dataset.console)));
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
@@ -84,6 +84,35 @@
     track.audio.addEventListener('ended',()=>{const active=tracks.filter(x=>!x.mute&&(!tracks.some(y=>y.solo)||y.solo));if(sessionLoop&&active.length&&active.every(x=>x.audio.ended)){stopAll();playAll();}});
     track.audio.addEventListener('error',()=>setStatus('Could not load '+track.name+'. Try a WAV or MP3 file.',true));
     tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
+  }
+  async function importProductionZip(file){
+    const input=$('#studio-zip');
+    if(!window.JSZip){setStatus('ZIP support could not load. Check your internet connection and refresh the page, or extract the ZIP and add its audio files individually.',true);return;}
+    if(file.size>250*1024*1024){setStatus('This ZIP exceeds the 250 MB browser import limit. Split it into smaller packages.',true);return;}
+    const button=$('#studio-add');if(button)button.disabled=true;
+    setStatus('Opening '+file.name+' locally. Your ZIP is not uploaded.');
+    try{
+      const archive=await window.JSZip.loadAsync(file,{checkCRC32:true});
+      const entries=Object.values(archive.files).filter(entry=>!entry.dir&&!entry.name.split('/').pop().startsWith('.')&&/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(entry.name));
+      if(!entries.length)throw new Error('No supported audio files were found. Include WAV, MP3, FLAC, M4A, OGG, AAC or OPUS tracks.');
+      if(entries.length>20)throw new Error('This package contains '+entries.length+' audio tracks. The local workflow limit is 20 tracks per ZIP.');
+      const total=entries.reduce((n,e)=>n+(e._data?.uncompressedSize||0),0);
+      if(total>500*1024*1024)throw new Error('The extracted audio exceeds 500 MB. Split the ZIP into smaller sessions.');
+      let added=0;
+      for(const entry of entries){
+        setStatus('Extracting '+(added+1)+' of '+entries.length+': '+entry.name);
+        const blob=await entry.async('blob');
+        const name=entry.name.split('/').pop();
+        const fileType=blob.type||(/\\.wav$/i.test(name)?'audio/wav':'application/octet-stream');
+        const audioFile=new File([blob],name,{type:fileType,lastModified:Date.now()});
+        makeTrack(audioFile,URL.createObjectURL(audioFile),'zip-multitrack');added++;
+      }
+      const nonAudio=Object.values(archive.files).filter(e=>!e.dir&&!/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(e.name));
+      const notes=nonAudio.length?' Also found '+nonAudio.length+' non-audio reference file(s) (such as MIDI, lyrics or DAW notes); they are retained only in your original ZIP and are not interpreted by this browser mixer.':'';
+      setStatus('Imported '+added+' audio tracks from '+file.name+' entirely on this device. Tracks are not AI-separated; review their labels, timing and phase before building composites or mixing.'+notes);
+      showConsole('instruments');
+    }catch(error){setStatus('ZIP import failed: '+error.message,true);}
+    finally{if(button)button.disabled=false;}
   }
   function addFiles(){
     const input=$('#studio-files'), files=Array.from(input.files||[]);
