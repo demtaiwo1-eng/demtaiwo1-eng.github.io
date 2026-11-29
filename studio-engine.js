@@ -27,7 +27,8 @@
       <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
     const workspace=$('.workspace'); workspace.insertBefore(host, $('#upload-form'));
-    $('#studio-add').addEventListener('click', addFiles);\n    $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
+    $('#studio-add').addEventListener('click', addFiles);
+    $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
     $$('.studio-console-tab').forEach(tab=>tab.addEventListener('click',()=>showConsole(tab.dataset.console)));
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
@@ -86,14 +87,14 @@
     tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
   }
   async function importProductionZip(file){
-    const input=$('#studio-zip');
     if(!window.JSZip){setStatus('ZIP support could not load. Check your internet connection and refresh the page, or extract the ZIP and add its audio files individually.',true);return;}
     if(file.size>250*1024*1024){setStatus('This ZIP exceeds the 250 MB browser import limit. Split it into smaller packages.',true);return;}
     const button=$('#studio-add');if(button)button.disabled=true;
     setStatus('Opening '+file.name+' locally. Your ZIP is not uploaded.');
     try{
       const archive=await window.JSZip.loadAsync(file,{checkCRC32:true});
-      const entries=Object.values(archive.files).filter(entry=>!entry.dir&&!entry.name.split('/').pop().startsWith('.')&&/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(entry.name));
+      const audioPattern=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+      const entries=Object.values(archive.files).filter(entry=>!entry.dir&&!entry.name.split('/').pop().startsWith('.')&&audioPattern.test(entry.name));
       if(!entries.length)throw new Error('No supported audio files were found. Include WAV, MP3, FLAC, M4A, OGG, AAC or OPUS tracks.');
       if(entries.length>20)throw new Error('This package contains '+entries.length+' audio tracks. The local workflow limit is 20 tracks per ZIP.');
       let added=0,extractedBytes=0;
@@ -107,8 +108,8 @@
         const audioFile=new File([blob],name,{type:fileType,lastModified:Date.now()});
         makeTrack(audioFile,URL.createObjectURL(audioFile),'zip-multitrack');added++;
       }
-      const nonAudio=Object.values(archive.files).filter(e=>!e.dir&&!/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(e.name));
-      const notes=nonAudio.length?' Also found '+nonAudio.length+' non-audio reference file(s) (such as MIDI, lyrics or DAW notes); they are retained only in your original ZIP and are not interpreted by this browser mixer.':'';
+      const nonAudio=Object.values(archive.files).filter(e=>!e.dir&&!audioPattern.test(e.name));
+      const notes=nonAudio.length?' Also found '+nonAudio.length+' non-audio reference file(s) (such as MIDI, lyrics or DAW notes); they are not interpreted by this browser mixer.':'';
       setStatus('Imported '+added+' audio tracks from '+file.name+' entirely on this device. Tracks are not AI-separated; review their labels, timing and phase before building composites or mixing.'+notes);
       showConsole('instruments');
     }catch(error){setStatus('ZIP import failed: '+error.message,true);}
