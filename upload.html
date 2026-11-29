@@ -19,7 +19,7 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--m
 <h1>Upload your files</h1>
 <p>Select a file on your computer. STEM will save it in the <b>Stem</b> repository first; GitHub Actions then copies it into <b>stem.github.io</b> automatically.</p>
 <form id="uploadForm">
-<label class="drop" for="file"><strong>＋ Choose multiple files</strong><span class="hint">Select several files together, or add files again. Each file must be smaller than 100 MiB; 40 MB files are supported.</span><input id="file" type="file" multiple></label>
+<label class="drop" for="file"><strong>＋ Choose multiple files</strong><span class="hint">Select several files together, or add files again. Each file must be smaller than 100 MiB; 40 MB files are supported.</span><input id="file" type="file" multiple required></label>
 <div id="fileInfo" class="hint">No files selected.</div>
 <div class="field"><label for="token">GitHub access token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a fine-grained token for demtaiwo1-eng/Stem" required><span class="hint">Create a fine-grained token for the Stem repository with Contents: Read and write. The token is used only in this page's memory to send your file directly to GitHub. It is not saved in browser storage or committed to either repository.</span></div>
 <div class="field"><label for="tag">Upload batch name (optional)</label><input id="tag" type="text" maxlength="40" placeholder="stem-upload-2026-11-30"></div>
@@ -33,17 +33,14 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:12px 0}p{color:var(--m
 const form=document.getElementById('uploadForm'),fileInput=document.getElementById('file'),tokenInput=document.getElementById('token'),tagInput=document.getElementById('tag'),statusBox=document.getElementById('status'),button=document.getElementById('submit'),bar=document.getElementById('bar'),fileInfo=document.getElementById('fileInfo');
 const repo='demtaiwo1-eng/Stem';
 const setStatus=(s,p)=>{statusBox.textContent=s;if(typeof p==='number')bar.style.width=p+'%'};
-let selectedFiles=[];
 fileInput.addEventListener('change',()=>{
- const incoming=Array.from(fileInput.files||[]);
- for(const f of incoming){if(!selectedFiles.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))selectedFiles.push(f);}
- fileInput.value='';
- fileInfo.textContent=selectedFiles.length?selectedFiles.map((f,i)=>(i+1)+'. '+f.name+' · '+(f.size/1048576).toFixed(2)+' MiB').join('\\n')+'\\nTotal: '+(selectedFiles.reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)+' MiB':'No files selected.';
+ const files=Array.from(fileInput.files||[]);
+ fileInfo.textContent=files.length?files.map((f,i)=>(i+1)+'. '+f.name+' · '+(f.size/1048576).toFixed(2)+' MiB').join('\\n')+'\\nTotal: '+(files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)+' MiB':'No files selected.';
 });
-function apiHeaders(token){return {'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};}
 form.addEventListener('submit',async e=>{
- e.preventDefault();const files=[...selectedFiles],token=tokenInput.value.trim();
- if(!files.length||!token)return;
+ e.preventDefault();const files=Array.from(fileInput.files||[]),token=tokenInput.value.trim();
+ if(!files.length){setStatus('No files detected. Click Choose multiple files and select your files in the file picker.');return;}
+ if(!token){setStatus('Please enter your GitHub access token.');return;}
  const tooLarge=files.find(f=>f.size===0||f.size>=104857600);
  if(tooLarge){setStatus('Every file must be larger than 0 bytes and smaller than 100 MiB. Problem file: '+tooLarge.name);return;}
  const badName=files.find(f=>!/^[a-zA-Z0-9._ -]+$/.test(f.name));
@@ -72,8 +69,8 @@ form.addEventListener('submit',async e=>{
   }
   setStatus('All '+uploaded.length+' file(s) uploaded successfully:\\n'+uploaded.map(a=>'• '+a.name+' ('+(a.size/1048576).toFixed(2)+' MiB)').join('\\n')+'\\n\\nStem import workflow: triggered by release publication.\\nPages synchronisation: copies the latest release on its hourly schedule.\\n\\nRelease: '+release.html_url+'\\n\\nCheck progress: https://github.com/demtaiwo1-eng/Stem/actions and https://github.com/demtaiwo1-eng/stem.github.io/actions',100);
   tokenInput.value='';
-  selectedFiles=[];
-  fileInfo.textContent='Upload complete. Choose more files to start another batch.';
+  fileInput.value='';
+  fileInfo.textContent='Upload complete. Choose files for another batch.';
  }catch(err){setStatus('Upload did not complete.\n'+err.message+'\n\nYou can retry after correcting the issue.');}
  finally{button.disabled=false;fileInput.disabled=false;tokenInput.disabled=false;}
 });
