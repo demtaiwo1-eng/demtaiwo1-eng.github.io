@@ -2,7 +2,7 @@
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
   const tracks = [];
-  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false;
+  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
@@ -284,11 +284,12 @@
     try{
       const buffer=await render();
       download(encodeWav(buffer,24),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_REVIEW_ONLY_24bit.wav');
+      reviewRendered=true;updateFinalGateStatus();
       setStatus('Review-only WAV exported at '+buffer.sampleRate+' Hz, 24-bit PCM. Measure this exact file and complete listening / reference checks before running final QC and signing off. It is not an approved master.');
     }catch(error){setStatus('Review render failed: '+error.message,true);}
     finally{btn.disabled=false;btn.textContent='Render review WAV · not final';}
   }
-  async function exportMix(){const btn=$('#studio-export');if(!lastQcPassed||!$('#studio-final-approval').checked){updateFinalGateStatus();setStatus('Final export is locked. Pass mix QC and complete the required engineering sign-off first.',true);return;}btn.disabled=true;btn.textContent='Rendering…';setStatus('Re-rendering and verifying the final mix before export.');try{const b=await render();let peak=0,clips=0;for(let channel=0;channel<b.numberOfChannels;channel++){const samples=b.getChannelData(channel);for(let i=0;i<samples.length;i++){const value=Math.abs(samples[i]);peak=Math.max(peak,value);if(value>=.999)clips++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9));if(clips||peakDb>-1.0){invalidateMasterQC();throw new Error('Final render failed the sample-peak gate ('+peakDb.toFixed(2)+' dBFS; '+clips+' clipped samples). Reduce levels and run QC again.');}const depth=Number($('#studio-bit-depth').value);download(encodeWav(b,depth),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_final_mix_'+depth+'bit.wav');setStatus('Final stereo WAV rendered at '+b.sampleRate+' Hz, '+depth+'-bit PCM. External true-peak, LUFS and delivery verification are still required.');}catch(e){setStatus('Final export blocked: '+e.message,true);}finally{btn.textContent='Render stereo WAV mix';updateFinalGateStatus();}}
+  async function exportMix(){const btn=$('#studio-export');if(!lastQcPassed||!reviewRendered||!$('#studio-final-approval').checked){updateFinalGateStatus();setStatus('Final export is locked. Pass mix QC and complete the required engineering sign-off first.',true);return;}btn.disabled=true;btn.textContent='Rendering…';setStatus('Re-rendering and verifying the final mix before export.');try{const b=await render();let peak=0,clips=0;for(let channel=0;channel<b.numberOfChannels;channel++){const samples=b.getChannelData(channel);for(let i=0;i<samples.length;i++){const value=Math.abs(samples[i]);peak=Math.max(peak,value);if(value>=.999)clips++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9));if(clips||peakDb>-1.0){invalidateMasterQC();throw new Error('Final render failed the sample-peak gate ('+peakDb.toFixed(2)+' dBFS; '+clips+' clipped samples). Reduce levels and run QC again.');}const depth=Number($('#studio-bit-depth').value);download(encodeWav(b,depth),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_final_mix_'+depth+'bit.wav');setStatus('Final stereo WAV rendered at '+b.sampleRate+' Hz, '+depth+'-bit PCM. External true-peak, LUFS and delivery verification are still required.');}catch(e){setStatus('Final export blocked: '+e.message,true);}finally{btn.textContent='Render stereo WAV mix';updateFinalGateStatus();}}
   async function analyzeSources(){
     const btn=$('#studio-analyze');btn.disabled=true;btn.textContent='Analysing…';
     try{
@@ -319,7 +320,7 @@
   }
   async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-1.0)issues.push('BLOCKING: sample peak exceeds the −1.0 dBFS safety ceiling; reduce master or track levels.');if(clips)issues.push('BLOCKING: '+clips+' samples reached the digital ceiling.');if(crest<6)issues.push('REVIEW: low crest factor; the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('REVIEW: large peak headroom; check whether this is intentional before mastering.');lastQcPassed=clips===0&&peakDb<=-1.0;$('#studio-final-approval').checked=false;updateFinalGateStatus();const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){invalidateMasterQC();setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
   function invalidateMasterQC(){
-    lastQcPassed=false;
+    lastQcPassed=false;reviewRendered=false;
     const approval=$('#studio-final-approval');
     if(approval)approval.checked=false;
     const button=$('#studio-export');
@@ -331,13 +332,15 @@
     const button=$('#studio-export');
     const status=$('#studio-final-gate-status');
     if(!approval||!button||!status)return;
-    const ready=lastQcPassed&&approval.checked;
+    const ready=lastQcPassed&&reviewRendered&&approval.checked;
     button.disabled=!ready;
     status.textContent=!lastQcPassed
       ? 'LOCKED · Run mix QC again after your latest mix change. The sample-peak gate must pass.'
-      : !approval.checked
-        ? 'QC PASS · Measure the exact review WAV for LUFS and true peak, complete listening/reference checks, then confirm above.'
-        : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
+      : !reviewRendered
+        ? 'QC PASS · Render the review WAV, measure that exact file for LUFS / true peak, and complete listening checks.'
+        : !approval.checked
+          ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
+          : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
   function settings(){return {version:2,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb}))};}
   function saveSettings(){const data=settings();try{localStorage.setItem('stemStudioSettings',JSON.stringify(data));download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'STEM-session-settings.json');setStatus('Session settings saved in this browser and downloaded as a JSON project file. Audio files are not embedded; keep the source files.');}catch(e){setStatus('Could not save settings: '+e.message,true);}}
