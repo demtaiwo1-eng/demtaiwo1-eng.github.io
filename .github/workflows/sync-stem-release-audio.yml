@@ -1,0 +1,91 @@
+name: Sync audio uploaded to Stem into GitHub Pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-stem-release-audio
+  cancel-in-progress: false
+
+jobs:
+  sync-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out GitHub Pages repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download the latest published audio release from Stem
+        id: download
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/stem-release-assets audio/originals
+
+          release_json="$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/demtaiwo1-eng/Stem/releases/latest)"
+
+          tag="$(jq -r '.tag_name // empty' <<< "$release_json")"
+          if [ -z "$tag" ]; then
+            echo "::error::Stem has no published release yet. Upload the file to a release in demtaiwo1-eng/Stem and publish it first."
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          mapfile -t assets < <(jq -r '.assets[]?.browser_download_url' <<< "$release_json")
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::The latest Stem release has no attached files."
+            exit 1
+          fi
+
+          for url in "${assets[@]}"; do
+            name="$(basename "${url%%\?*}")"
+            [ -n "$name" ] || { echo "::error::Could not determine an asset filename."; exit 1; }
+            curl -fL --retry 3 --retry-delay 2 "$url" -o "/tmp/stem-release-assets/$name"
+            size="$(stat -c%s "/tmp/stem-release-assets/$name")"
+            if [ "$size" -eq 0 ] || [ "$size" -ge 104857600 ]; then
+              echo "::error::$name is empty or at least 100 MiB ($size bytes). GitHub regular Git files must be below 100 MiB."
+              exit 1
+            fi
+            cp -- "/tmp/stem-release-assets/$name" audio/originals/
+            echo "Downloaded $name ($size bytes)"
+          done
+
+      - name: Write checksums and release marker
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd audio/originals
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          cd ../..
+          printf '%s\n' "${{ steps.download.outputs.tag }}" > .stem-audio-release-tag
+
+      - name: Commit synced audio to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/originals .stem-audio-release-tag
+          if git diff --cached --quiet; then
+            echo "The latest Stem release is already synced."
+            exit 0
+          fi
+          git commit -m "Sync audio assets from Stem release"
+          git push origin HEAD:main
+
+      - name: Verify committed audio files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-tree -r --long HEAD audio/originals
