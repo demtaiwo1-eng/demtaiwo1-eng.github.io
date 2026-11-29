@@ -328,7 +328,8 @@
     updateFinalGateStatus();
   }
   function invalidateMasterQC(){
-    lastQcPassed=false;reviewRendered=false;
+    lastQcPassed=false;reviewRendered=false;engineeringGateReviewed=0;
+    document.querySelectorAll('#studio-qc-report input[data-engineering-check]').forEach(input=>{input.checked=false;});
     const approval=$('#studio-final-approval');
     if(approval)approval.checked=false;
     const button=$('#studio-export');
