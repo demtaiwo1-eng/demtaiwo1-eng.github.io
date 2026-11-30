@@ -31,7 +31,7 @@ if (loginForm) loginForm.addEventListener('submit', async event => {
     sessionStorage.setItem('stemSeparationToken', stemAccessToken);
     sessionStorage.setItem('stemSeparationAccount', JSON.stringify(stemAccount));
     $('#separation-password').value = '';
-    updateAccountUI();
+    
     await loadAccountJobs();
   } catch (error) { accountStatus.textContent = error.message; }
   finally { loginButton.disabled = false; loginButton.textContent = 'Sign in to STEM storage →'; }
