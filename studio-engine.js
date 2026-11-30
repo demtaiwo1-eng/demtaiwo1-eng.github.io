@@ -96,7 +96,7 @@
       if(timelineDrag.mode==='left'){const d=clamp(delta,-timelineDrag.startTrimStart,timelineDrag.startTrimEnd-timelineDrag.startTrimStart-.05);t.trimStart=Math.max(0,timelineDrag.startTrimStart+d);t.offset=Math.max(0,timelineDrag.startOffset+d);}
       else if(timelineDrag.mode==='right'){t.trimEnd=clamp(timelineDrag.startTrimEnd+delta,timelineDrag.startTrimStart+.05,Number.isFinite(t.audio.duration)?t.audio.duration:3600);}
       else t.offset=clamp(timelineDrag.startOffset+delta,0,3600);
-      timelineDrag.clip.style.left=(t.offset*timelineScale())+'px';timelineDrag.clip.style.width=Math.max(30,effectiveTrackDuration(t)*timelineScale())+'px';const label=timelineDrag.clip.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label small');if(label)label.textContent=(t.category||'other')+' · '+t.offset.toFixed(2)+' s · '+effectiveTrackDuration(t).toFixed(2)+' s;
+      timelineDrag.clip.style.left=(t.offset*timelineScale())+'px';timelineDrag.clip.style.width=Math.max(30,effectiveTrackDuration(t)*timelineScale())+'px';const label=timelineDrag.clip.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label small');if(label)label.textContent=(t.category||'other')+' · '+t.offset.toFixed(2)+' s · '+effectiveTrackDuration(t).toFixed(2)+' s';
       const slider=timelineDrag.track.element?.querySelector('[data-p="offset"]');
       if(slider){slider.value=timelineDrag.track.offset;const output=slider.parentElement.querySelector('output');if(output)output.textContent=timelineDrag.track.offset.toFixed(2)+' s';}
       updateCount();
