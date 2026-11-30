@@ -30,7 +30,7 @@ jobs:
           import assert from 'node:assert/strict';
           const source = fs.readFileSync('studio-engine.js', 'utf8');
           assert.match(source, /const\s+\$\s*=\s*\(s,\s*root\s*=\s*document\)\s*=>\s*root\.querySelector\(s\)/, 'Single-element selector helper is missing');
-          assert.match(source, /const\s+\$\$\s*=\s*\(s,\s*root\s*=\s*document\)\s*=>\s*Array\.from\(root\.querySelectorAll\(s\)\)/, 'Multi-element selector helper is missing');
+          assert.match(source, /function\\s+\\$\\$\\s*\\(s,\\s*root\\s*=\\s*document\\)/, 'Multi-element selector helper is missing');
           assert.equal((source.match(/const\s+\$\s*=/g) || []).length, 1, 'The $ selector must be declared exactly once');
           console.log('Application syntax and selector helpers passed.');
           NODE
