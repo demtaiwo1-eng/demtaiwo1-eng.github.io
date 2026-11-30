@@ -39,6 +39,11 @@ async function apiFetch(path, options = {}) {
   });
 }
 
+function assetUrl(value) {
+  const path = String(value || '');
+  return /^https?:\/\//i.test(path) ? path : apiBase + path;
+}
+
 async function checkService() {
   if (!apiBase) {
     setServiceState(false, 'The secure STEM processing API is not configured.');
@@ -238,13 +243,30 @@ function poll(id) {
 async function downloadZip(event) {
   event.preventDefault();
   try {
-    const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/download');
+    const statusResponse = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob));
+    const status = await statusResponse.json();
+    if (!statusResponse.ok) throw new Error(status.error || 'Could not read the completed job.');
+    if (status.downloadUrl) { window.location.assign(status.downloadUrl); return; }
+    const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/results');
     const data = await response.json();
-    if (!response.ok || !data.downloadUrl) throw new Error(data.error || 'Could not prepare the completed stem pack.');
-    window.location.assign(data.downloadUrl);
-  } catch (error) {
-    setMessage(error.message);
-  }
+    if (!response.ok) throw new Error(data.error || 'Could not load the completed stems.');
+    if (!window.JSZip) throw new Error('ZIP packaging is unavailable. Download the individual stems below instead.');
+    const zip = new JSZip();
+    for (const file of (data.files || [])) {
+      const audio = await fetch(file.streamUrl);
+      if (!audio.ok) throw new Error('Could not retrieve ' + file.fileName + ' for the ZIP.');
+      zip.file(file.fileName || (file.stem + '.wav'), await audio.blob());
+    }
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'STEM-results.zip';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) { setMessage(error.message); }
 }
 
 function formatClock(seconds) {
@@ -363,7 +385,7 @@ function renderStudioQc(data){
     const sub=document.createElement('h4');sub.textContent='Vocal composites';panel.append(sub);
     const list=document.createElement('div');list.className='studio-server-assets';
     assets.forEach(asset=>{
-      const link=document.createElement('a');link.href=apiBase+(asset.streamUrl||'')+'?download=1';
+      const link=document.createElement('a');link.href=assetUrl(asset.streamUrl)+'?download=1';
       if(!asset.streamUrl&&asset.downloadUrl)link.href=asset.downloadUrl;
       link.textContent=String(asset.fileName||'Vocal composite').split('/').pop()+' · Download WAV';
       link.className='secondary result-download';list.append(link);
@@ -513,7 +535,7 @@ async function loadResults(id) {
       channel.audio.controls = true;
       channel.audio.className = 'mixer-native-audio';
       channel.audio.crossOrigin = 'anonymous';
-      channel.audio.src = String(item.streamUrl).startsWith('http') ? item.streamUrl : apiBase + item.streamUrl;
+      channel.audio.src = String(item.streamUrl).startsWith('http') ? item.streamUrl : assetUrl(item.streamUrl);
       channel.audio.setAttribute('aria-label', item.stem + ' stem for ' + trackName);
       channel.audio.addEventListener('loadedmetadata', () => {
         updateSessionClock(session);
@@ -647,7 +669,7 @@ async function loadResults(id) {
       const footer = document.createElement('div');
       footer.className = 'mixer-channel-footer';
       const download = document.createElement('a');
-      download.href = (String(item.streamUrl).startsWith('http') ? item.streamUrl : apiBase + item.streamUrl) + '?download=1';
+      download.href = (String(item.streamUrl).startsWith('http') ? item.streamUrl : assetUrl(item.streamUrl)) + '?download=1';
       download.download = item.fileName || (item.stem + '.' + data.outputFormat);
       download.textContent = 'Download stem ↓';
       footer.append(download);
@@ -671,7 +693,7 @@ async function loadResults(id) {
     meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', String(data.outputFormat || 'audio').toUpperCase()].filter(Boolean).join(' · ');
     const download = document.createElement('a');
     download.className = 'secondary result-download';
-    download.href = apiBase + item.streamUrl + '?download=1';
+    download.href = assetUrl(item.streamUrl) + '?download=1';
     download.download = item.fileName || (item.stem + '.' + data.outputFormat);
     download.textContent = 'Download ' + String(data.outputFormat || '').toUpperCase();
     card.append(title, meta, download);
