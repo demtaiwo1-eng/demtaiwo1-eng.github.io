@@ -24,6 +24,17 @@
       <p class="intro">Upload a recording for private cloud processing, then bring the separated stems into your Engineering Room for detailed production.</p>
     </section>
 
+    <section class="separation-account" aria-label="STEM account sign in">
+      <div class="account-copy"><div class="eyebrow">PRIVATE STEM LIBRARY</div><h2>Sign in before you upload</h2><p>Your uploads and separated stems will be stored in your STEM account, so you can return to them from another device and continue editing in the Engineering Room.</p></div>
+      <form id="separation-login" class="separation-login">
+        <label for="separation-username">Username<input id="separation-username" name="username" autocomplete="username" value="Abcdefghij" required></label>
+        <label for="separation-password">Password<input id="separation-password" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" id="separation-login-button" type="submit">Sign in to STEM storage →</button>
+        <p id="separation-account-status" role="status" aria-live="polite">Sign in to enable secure uploads and your private job library.</p>
+        <button id="separation-logout" type="button" class="account-logout" hidden>Sign out</button>
+      </form>
+    </section>
+
     <section class="workspace">
       <div class="section-head">
         <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Upload a recording for cloud separation</h2></div>
@@ -106,6 +117,6 @@
   <script src="api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
-  <script src="app.js?v=69448965"></script>
+  <script src="app.js?v=accountstorage1"></script>
 </body>
 </html>
