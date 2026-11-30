@@ -117,10 +117,11 @@
   }
   function makeTrack(file, url, source='multitrack'){
     const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:inferVocalRole(file.name),section:inferVocalSection(file.name),level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,fxChoir:0,fxDouble:0,fxWidth:0,fxDelay:0,fxDeEss:0,fxWarmth:0,vocalPreset:'custom',audio:new Audio(),nodes:null};
-    track.audio.src=url; track.audio.preload='auto'; track.audio.crossOrigin='anonymous'; track.audio.load();
+    track.audio.src=url; track.audio.preload='auto'; track.audio.crossOrigin='anonymous';
     track.audio.addEventListener('loadedmetadata', updateCount);
     track.audio.addEventListener('ended',()=>{const active=tracks.filter(x=>!x.mute&&(!tracks.some(y=>y.solo)||y.solo));if(sessionLoop&&active.length&&active.every(x=>x.audio.ended)){stopAll();playAll();}});
     track.audio.addEventListener('error',()=>setStatus('Could not load '+track.name+'. Try a WAV or MP3 file.',true));
+    track.audio.load();
     tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
   }
   async function importProductionZip(file){
