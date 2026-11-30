@@ -90,7 +90,7 @@
     return 'full';
   }
   function makeTrack(file, url, source='multitrack'){
-    const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:inferVocalRole(file.name),section:inferVocalSection(file.name),level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,fxChoir:0,fxDouble:0,fxWidth:0,fxDelay:0,fxDeEss:0,fxWarmth:0,audio:new Audio(),nodes:null};
+    const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:inferVocalRole(file.name),section:inferVocalSection(file.name),level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,fxChoir:0,fxDouble:0,fxWidth:0,fxDelay:0,fxDeEss:0,fxWarmth:0,vocalPreset:'custom',audio:new Audio(),nodes:null};
     track.audio.src=url; track.audio.preload='auto'; track.audio.crossOrigin='anonymous';
     track.audio.addEventListener('loadedmetadata', updateCount);
     track.audio.addEventListener('ended',()=>{const active=tracks.filter(x=>!x.mute&&(!tracks.some(y=>y.solo)||y.solo));if(sessionLoop&&active.length&&active.every(x=>x.audio.ended)){stopAll();playAll();}});
@@ -191,7 +191,7 @@
       <details class="studio-advanced-panel studio-track-tools"><summary>Space · reverb send</summary><label class="studio-param">REVERB SEND <input data-p="reverb" type="range" min="0" max=".6" step=".01" value="0"><output>0%</output></label></details>`;
     $('.studio-track-top strong',el).textContent=t.name;
     $('.studio-source',el).textContent=t.source==='separated'?'AI-separated source':'Multitrack input';
-    $('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';
+    $('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';$('[data-vocal-preset]',el).value=t.vocalPreset||'custom';
     $('.studio-category',el).addEventListener('change',e=>{t.category=e.target.value;$('.studio-vocal-fx',el).hidden=t.category!=='vocals';$('.studio-export-dry',el).hidden=t.category!=='vocals';if(t.category!=='vocals')Object.assign(t,{fxChoir:0,fxDouble:0,fxWidth:0,fxDelay:0,fxDeEss:0,fxWarmth:0});updateGraph();filterTrackLists();});
     $('.studio-role',el).addEventListener('change',e=>{t.role=e.target.value;});
     $('.studio-section',el).addEventListener('change',e=>{t.section=e.target.value;});
@@ -259,7 +259,7 @@
   function applyVocalPreset(track,preset,element){
     const presets={custom:{},studio:{fxChoir:8,fxDouble:18,fxWidth:22,fxDelay:8,fxDeEss:35,fxWarmth:18},choir:{fxChoir:88,fxDouble:58,fxWidth:82,fxDelay:12,fxDeEss:20,fxWarmth:12},wide:{fxChoir:38,fxDouble:82,fxWidth:95,fxDelay:8,fxDeEss:22,fxWarmth:8},airy:{fxChoir:58,fxDouble:38,fxWidth:88,fxDelay:16,fxDeEss:32,fxWarmth:8},intimate:{fxChoir:0,fxDouble:8,fxWidth:8,fxDelay:5,fxDeEss:42,fxWarmth:24}};
     if(preset==='custom')return;
-    const values=presets[preset]||presets.studio;Object.assign(track,values);
+    const values=presets[preset]||presets.studio;Object.assign(track,values);track.vocalPreset=preset;
     Object.entries(values).forEach(([key,value])=>{const input=$('[data-p="'+key+'"]',element);if(input){input.value=value;input.dispatchEvent(new Event('input'));}});
     updateGraph();setStatus('Applied '+preset+' vocal rack preset to '+track.name+'. Audition and adjust to suit the recording.');
   }
@@ -495,7 +495,7 @@
           ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
           : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
-  function settings(){return {version:3,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0}))};}
+  function settings(){return {version:3,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0}))};}
   async function saveSettings(event){
     if(!studioToken){setStatus('Sign in to the STEM test account before saving cloud projects.',true);return;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return;}
