@@ -16,6 +16,14 @@ let isUploading = false;
 let activeSessions = [];
 let mixerAudioContext = null;
 
+function rememberCompletedJob(id, name) {
+  try {
+    const history = JSON.parse(localStorage.getItem('stemJobHistory') || '[]');
+    const next = [{ id, name: name || 'Finished song', createdAt: Date.now() }, ...history.filter(item => item.id !== id)].slice(0, 30);
+    localStorage.setItem('stemJobHistory', JSON.stringify(next));
+  } catch (_) {}
+}
+
 function setServiceState(online, message) {
   serverStatus.textContent = message;
   servicePill.classList.toggle('is-online', online);
@@ -132,6 +140,7 @@ form.addEventListener('submit', async event => {
       return;
     }
     activeJob = data.id;
+    rememberCompletedJob(activeJob, file.name);
     try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
     jobPanel.hidden = false;
     $('#upload-progress').hidden = true;
@@ -686,6 +695,29 @@ async function loadResults(id) {
     $('#job-message').textContent += ' ' + label + ' in the producer mixer.';
   }
 }
+
+window.STEMJobs = {
+  async listCompleted() {
+    let history = [];
+    try { history = JSON.parse(localStorage.getItem('stemJobHistory') || '[]'); } catch (_) {}
+    const completed = [];
+    for (const item of history.slice(0, 30)) {
+      try {
+        const response = await apiFetch('/api/jobs/' + encodeURIComponent(item.id));
+        if (!response.ok) continue;
+        const job = await response.json();
+        if (job.status === 'completed') completed.push({ id: item.id, name: item.name || job.name || 'Finished song', createdAt: job.createdAt || item.createdAt });
+      } catch (_) {}
+    }
+    return completed;
+  },
+  async load(id) {
+    const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load the finished song stems.');
+    return data;
+  }
+};
 
 function setProgress(value) {
   $('#progress-bar').style.width = Math.max(2, Math.min(100, value)) + '%';
