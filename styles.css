@@ -497,3 +497,11 @@
 #engineering-room-mount #studio-undo:disabled,#engineering-room-mount #studio-redo:disabled{opacity:.4;cursor:not-allowed}
 #engineering-room-mount #studio-crossfade{border-color:#7bbaaa;background:#174f4a}
 @media(max-width:650px){#engineering-room-mount .studio-timeline-editbar>label{min-height:38px}#engineering-room-mount .studio-timeline-editbar input[type=number]{width:80px}}
+
+/* First-step source-separation choice and handoff */
+#pro-studio .studio-separation-gate{position:relative;z-index:5;display:grid;place-items:center;padding:22px;margin:0 0 18px;border:1px solid rgba(126,185,211,.28);border-radius:18px;background:linear-gradient(135deg,rgba(12,35,55,.97),rgba(27,45,70,.96));}
+#pro-studio .studio-separation-card{width:min(720px,100%);padding:24px;border:1px solid rgba(170,205,225,.2);border-radius:15px;background:rgba(7,19,32,.7);color:#f4f8fc;box-shadow:0 16px 45px rgba(0,0,0,.2)}
+#pro-studio .studio-separation-card h3{margin:8px 0 10px;color:#fff;font-size:clamp(20px,3vw,28px)}
+#pro-studio .studio-separation-card p,#pro-studio .studio-separation-card small{color:#d0dce8;line-height:1.6}
+#pro-studio .studio-separation-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 10px}
+@media(max-width:620px){#pro-studio .studio-separation-gate{padding:10px}#pro-studio .studio-separation-card{padding:17px}#pro-studio .studio-separation-actions>*{width:100%}}
