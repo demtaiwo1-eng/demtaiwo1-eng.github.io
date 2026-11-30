@@ -257,3 +257,12 @@
 .studio-server-check{display:flex;align-items:flex-start;gap:9px;cursor:pointer}.studio-server-check input{flex:0 0 auto;margin-top:3px;accent-color:var(--accent)}.studio-server-check strong{flex:0 0 auto}
 
 .studio-check-confirmation{margin-left:auto;flex:0 0 auto;color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.04em}
+
+/* STEM Vocal FX rack */
+.studio-vocal-fx{margin:12px 0;border:1px solid color-mix(in srgb,var(--accent) 34%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));padding:10px 12px}
+.studio-vocal-fx>summary{color:var(--text);font-weight:800;cursor:pointer;letter-spacing:.025em}
+.studio-vocal-fx .studio-classification{margin-top:12px}
+.studio-vocal-fx .studio-classification-note{max-width:900px}
+.studio-vocal-fx .studio-dynamics{margin-top:12px}
+.studio-vocal-fx [data-vocal-preset]{min-height:40px}
+.studio-export-dry{border-color:color-mix(in srgb,var(--accent) 50%,var(--border))}
