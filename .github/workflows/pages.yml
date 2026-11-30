@@ -69,7 +69,7 @@ jobs:
           from pathlib import Path
           import os, re
           version = os.environ['GITHUB_SHA'][:12]
-          attr = re.compile(r"(?P<prefix>\\b(?:src|href)=['\"])(?P<url>[^'\"]+)(?P<suffix>['\"])")
+          attr = re.compile(r"(?P<prefix>\b(?:src|href)=['\"])(?P<url>[^'\"]+)(?P<suffix>['\"])")
           for page in Path('.').glob('*.html'):
               text = page.read_text(encoding='utf-8')
               def stamp(match):
@@ -79,7 +79,7 @@ jobs:
                   path = url.split('?',1)[0].split('#',1)[0]
                   if not path.lower().endswith(('.css','.js')):
                       return match.group(0)
-                  clean = re.sub(r'([?&])v=[^&]*&?', r'\\1', url).rstrip('?&')
+                  clean = re.sub(r'([?&])v=[^&]*&?', r'\1', url).rstrip('?&')
                   join = '&' if '?' in clean else '?'
                   return match.group('prefix') + clean + join + 'v=' + version + match.group('suffix')
               updated = attr.sub(stamp, text)
