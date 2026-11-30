@@ -505,3 +505,9 @@
 #pro-studio .studio-separation-card p,#pro-studio .studio-separation-card small{color:#d0dce8;line-height:1.6}
 #pro-studio .studio-separation-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 10px}
 @media(max-width:620px){#pro-studio .studio-separation-gate{padding:10px}#pro-studio .studio-separation-card{padding:17px}#pro-studio .studio-separation-actions>*{width:100%}}
+
+
+/* Separation-machine account and private-library panel */
+.separation-account{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:24px;align-items:center;margin:28px 0;padding:24px;border:1px solid rgba(122,148,190,.28);border-radius:22px;background:linear-gradient(135deg,rgba(27,53,91,.08),rgba(63,102,150,.14))}
+.separation-account h2{margin:6px 0 8px}.separation-account p{color:var(--muted,#65748b);line-height:1.55}.separation-login{display:grid;gap:12px}.separation-login label{display:grid;gap:6px;font-size:13px;font-weight:700}.separation-login input{width:100%;min-height:46px;padding:10px 12px;border:1px solid rgba(122,148,190,.4);border-radius:10px;background:var(--surface,#fff);color:var(--text,#172033)}.separation-login [hidden]{display:none!important}.separation-login #separation-account-status{font-size:12px;margin:0}.account-logout{justify-self:start;border:0;background:transparent;color:var(--text,#172033);text-decoration:underline;cursor:pointer;padding:8px 0}
+@media(max-width:700px){.separation-account{grid-template-columns:1fr;padding:18px}}
