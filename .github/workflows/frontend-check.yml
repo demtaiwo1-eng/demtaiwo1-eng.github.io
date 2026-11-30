@@ -47,7 +47,7 @@ jobs:
             'function addStemTracks', 'category:t.category,role:t.role,section:t.section'
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
           for (const marker of ['function renderStudioQc', 'studioReport', 'studioAssets', 'rework_queue', 'setEngineeringGate', 'data-engineering-check', 'Confirm reviewed or completed', 'Final gate:']) assert.ok(app.includes(marker), 'Missing server QC integration: ' + marker);
-          assert.ok(html.includes('studio-qc-report'), 'Server QC report panel missing');
+          assert.ok(studio.includes('studio-final-approval'), 'Final mastering review panel missing');
           assert.ok(css.includes('.studio-server-check'), 'Engineering review checklist styling missing');
           assert.ok(css.includes('.studio-check-confirmation'), 'Checklist completion labels missing');
           for (const marker of ['channel.audio.controls = true', 'mixer-native-audio', "channel.audio.addEventListener('canplay'", 'activeSessions.forEach(otherSession']) assert.ok(app.includes(marker), 'Missing preview gate: ' + marker);
