@@ -127,6 +127,7 @@ form.addEventListener('submit', async event => {
     if (!initResponse.ok) throw new Error(session.error || 'Could not prepare secure upload.');
     const upload = new tus.Upload(file, {
       endpoint: window.STEM_STORAGE_URL + '/storage/v1/upload/resumable',
+      uploadDataDuringCreation: true,
       chunkSize: 6 * 1024 * 1024,
       retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
       storeFingerprintForResuming: false,
