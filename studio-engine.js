@@ -44,7 +44,7 @@
     $('#studio-vocal-save').addEventListener('click',saveSettings);
     $('#studio-login').addEventListener('click',loginStudio);
     $('#studio-logout').addEventListener('click',logoutStudio);
-    $('#studio-master-restore').addEventListener('click',()=>restoreSettings($('#studio-master-session').value));
+    $('#studio-master-restore').addEventListener('click',()=>restoreSettings($('#studio-master-session').value,'master').catch(error=>setStatus('Could not load project for mastering: '+error.message,true)));
     $('#studio-files').addEventListener('change', addFiles);
     $('#studio-play').addEventListener('click',()=>tracks.some(t=>!t.audio.paused)?pauseAll():playAll());
     $('#studio-pause').addEventListener('click',pauseAll);
@@ -57,7 +57,7 @@
     $('#studio-analyze').addEventListener('click', analyzeSources);
     $('#studio-report').addEventListener('click', runQC);
     $('#studio-save').addEventListener('click', saveSettings);
-    $('#studio-restore').addEventListener('click',()=>restoreSettings());
+    $('#studio-restore').addEventListener('click',()=>{const id=$('#studio-master-session').value;if(id)restoreSettings(id,'master').catch(error=>setStatus('Could not restore cloud project: '+error.message,true));else setStatus('Sign in and select a saved project first.',true);});
     refreshProjectPickers().catch(error=>setStatus('Saved-work library unavailable: '+error.message,true));
     $('#studio-name').addEventListener('input', e=>sessionName=e.target.value);
     $('#studio-master-level').addEventListener('input',()=>{invalidateMasterQC();updateMaster();});
