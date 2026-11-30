@@ -100,7 +100,7 @@ form.addEventListener('submit', async event => {
   if (!file) return showMessage('Choose an audio file first.');
   const extension = (file.name.split('.').pop() || '').toLowerCase();
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
-  if (file.size > 250 * 1024 * 1024) return showMessage('Choose a file smaller than 250 MB.');
+  if (file.size > 50 * 1024 * 1024) return showMessage('Choose a file 50 MB or smaller.');
   if (!apiBase) return showMessage('The STEM API is not connected.');
   isUploading = true;
   try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
