@@ -35,8 +35,8 @@
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
     $$('.studio-console-tab').forEach(tab=>tab.addEventListener('click',()=>showConsole(tab.dataset.console)));
-    $('#studio-next-vocals').addEventListener('click',()=>continueWorkflow('vocals'));
-    $('#studio-next-master').addEventListener('click',()=>continueWorkflow('master'));
+    $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
+    $('#studio-next-master').addEventListener('click',e=>continueWorkflow('master',e.currentTarget));
     $('#studio-back-vocals').addEventListener('click',()=>showConsole('vocals'));
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
@@ -72,12 +72,12 @@
   }
   function showConsole(name){workflowStep=name;updateWorkflowProgress();if(name==='vocals')refreshProjectPickers().catch(error=>setStatus('Could not refresh saved work: '+error.message,true));$$('.studio-console-tab').forEach(tab=>{const active=tab.dataset.console===name;tab.classList.toggle('is-active',active);tab.setAttribute('aria-pressed',String(active));});$$('.studio-console').forEach(panel=>{const active=panel.dataset.consolePanel===name;panel.hidden=!active;panel.classList.toggle('is-active',active);});filterTrackLists();}
   function updateWorkflowProgress(){const order=['instruments','vocals','master'];$$('[data-workflow-step]').forEach(el=>{const step=el.dataset.workflowStep,index=order.indexOf(step);el.classList.toggle('is-current',step===workflowStep);el.classList.toggle('is-complete',step==='master'?workflowStep==='master'&&lastQcPassed:!!completedStages[step]);el.setAttribute('aria-current',step===workflowStep?'step':'false');});}
-  async function continueWorkflow(next){
+  async function continueWorkflow(next,button){
     if(!tracks.length){setStatus('Add your audio tracks before moving to the next production stage.',true);return;}
     if(next==='vocals'&&!tracks.some(t=>t.category!=='vocals')){setStatus('No instrumental tracks are loaded yet. Import your instrument stems before continuing.',true);return;}
     const vocalTracksPresent=tracks.some(t=>t.category==='vocals');
     const previous=workflowStep,prior={...completedStages};completedStages[previous]=true;workflowStep=next;updateWorkflowProgress();
-    const saved=await saveSettings();
+    const saved=await saveSettings({currentTarget:button});
     if(!saved){workflowStep=previous;completedStages=prior;updateWorkflowProgress();return;}
     showConsole(next);
     setStatus((previous==='instruments'?'Instrumental session saved. ':'Vocal production saved. ')+(next==='vocals'?'Your saved instrument tracks remain in the session. Add or load vocal recordings and process them here.':(vocalTracksPresent?'All instrument and vocal tracks are carried into the mixdown. ':'Instrumental-only mixdown is ready; vocals can be added later. ')+'Balance the complete session, run QC, then render the review and final WAV.'));
@@ -516,7 +516,7 @@
   async function saveSettings(event){
     if(!studioToken){setStatus('Sign in to your STEM account before saving. Your work cannot move to the next stage until the cloud save succeeds.',true);return false;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
-    const button=event?.currentTarget||$('#studio-save');if(button){button.disabled=true;button.textContent='Uploading project…';}
+    const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';if(button){button.disabled=true;button.textContent='Uploading project…';}
     try{
       const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const ext=(track.file instanceof File?track.file.name.match(/\.[a-z0-9]{2,5}$/i)?.[0]:null)||'.wav';files.push({blob,name:(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext,type:blob.type||'audio/wav'});}
       const data=settings(),projectId=currentSessionId||makeId(),assets=[];
@@ -533,7 +533,7 @@
       const result=await saved.json();if(!saved.ok)throw new Error(result.error||'Project upload failed.');
       currentSessionId=result.id;await refreshProjectPickers();setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Available in every production stage from any device after signing in.');return true;
     }catch(error){setStatus('Could not save cloud project: '+error.message,true);return false;}
-    finally{if(button){button.disabled=false;button.textContent=button.id==='studio-vocal-save'?'Save this work':'Save session';}}
+    finally{if(button){button.disabled=false;button.textContent=buttonLabel;}}
   }
   async function restoreSettings(sessionId,destination){
     if(!studioToken)throw new Error('Sign in to your STEM account first.');
