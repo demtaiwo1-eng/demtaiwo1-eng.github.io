@@ -2,6 +2,10 @@ name: Sync audio library from Stem into GitHub Pages
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-stem-release-audio.yml'
   schedule:
     - cron: "17 * * * *"
 
