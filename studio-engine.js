@@ -74,7 +74,7 @@
     $('#studio-final-approval').addEventListener('change', updateFinalGateStatus);
     $('#studio-analyze').addEventListener('click', analyzeSources);
     $('#studio-report').addEventListener('click', runQC);
-    $('#studio-save').addEventListener('click', saveSettings);
+    $('#studio-save').addEventListener('click',e=>{if(workflowStep==='instruments')continueWorkflow('vocals',e.currentTarget);else saveSettings(e);});
     $('#studio-restore').addEventListener('click',()=>{const id=$('#studio-master-session').value;if(id)restoreSettings(id,'master').catch(error=>setStatus('Could not restore cloud project: '+error.message,true));else setStatus('Sign in and select a saved project first.',true);});
     refreshProjectPickers().catch(error=>setStatus('Saved-work library unavailable: '+error.message,true));
     $('#studio-name').addEventListener('input', e=>sessionName=e.target.value);
