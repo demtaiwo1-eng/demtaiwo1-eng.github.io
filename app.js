@@ -218,6 +218,31 @@ async function loadAccountJobs() {
     const response = await apiFetch('/api/jobs'); const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not load your private job history.');
     const history = data.jobs || [];
+    const library = $('#separation-library');
+    if (library) {
+      library.replaceChildren();
+      if (!history.length) { const empty=document.createElement('span'); empty.textContent='No saved separations yet. Upload your first recording above.'; library.append(empty); }
+      history.forEach(job => {
+        const item=document.createElement('button'); item.type='button'; item.className='separation-library-item';
+        const name=document.createElement('strong'); name.textContent=job.name || 'Untitled recording';
+        const meta=document.createElement('small'); meta.textContent=String(job.status||'queued').toUpperCase()+' · '+new Date(job.createdAt).toLocaleString();
+        item.append(name,meta);
+        item.addEventListener('click', async () => {
+          activeJob=job.id; jobPanel.hidden=false; $('#results-panel').hidden=true;
+          $('#job-title').textContent=job.status==='completed'?'Your saved stems are ready':'Saved separation job';
+          $('#job-state').textContent=String(job.status||'queued').toUpperCase();
+          setProgress(job.progress||0); setMessage(job.message||'Loading your saved job…');
+          try {
+            const statusResponse=await apiFetch('/api/jobs/'+encodeURIComponent(job.id)); const status=await statusResponse.json();
+            if(!statusResponse.ok) throw new Error(status.error||'Could not open this saved job.');
+            if(status.status==='completed') { await loadResults(job.id); $('#download-link').hidden=false; $('#download-link').onclick=downloadZip; $('#send-to-engineering').hidden=false; }
+            else poll(job.id);
+            jobPanel.scrollIntoView({behavior:'smooth',block:'start'});
+          } catch(error) { showMessage(error.message); }
+        });
+        library.append(item);
+      });
+    }
     if (history.length) accountStatus.textContent = 'Signed in as ' + stemAccount.username + ' · ' + history.length + ' saved separation job(s) in your private library.';
   } catch (error) { accountStatus.textContent = error.message; }
 }
