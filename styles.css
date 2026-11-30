@@ -314,3 +314,52 @@
 .studio-master-channels .studio-track-top strong{font-size:12px}
 .studio-master-channels .studio-track-actions button{min-height:36px}
 @media(max-width:680px){.studio-master-channels{padding:9px}.studio-master-channels>div:first-child{align-items:flex-start;flex-direction:column}.studio-master-channels .studio-track-list{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Focused STEM Engineering Room */
+.engineering-room-page{min-height:100vh;background:radial-gradient(ellipse at 70% 0%,#1b3150 0,transparent 38%),var(--bg)}
+.engineering-topbar{position:sticky;top:0;z-index:20;background:#0b1422ed;backdrop-filter:blur(14px)}
+.engineering-exit{color:var(--muted);text-decoration:none;font-size:13px;font-weight:750;padding:10px 13px;border:1px solid var(--line);border-radius:10px}
+.engineering-room-main{width:min(1160px,94vw);margin:0 auto;padding-bottom:70px}
+.engineering-room-intro{padding:36px 0 12px}.engineering-room-intro h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.05em;margin:8px 0}.engineering-room-intro p{max-width:680px;color:var(--muted);font-size:14px;margin:0}
+#engineering-room-mount .pro-studio{margin:18px 0 0;padding:clamp(15px,3vw,30px);border-radius:20px}
+#engineering-room-mount .pro-studio-head{align-items:flex-start}
+#engineering-room-mount .studio-account-panel{position:relative;margin:16px 0;padding:13px;border:1px solid #344962;border-radius:13px;background:#0b1525;display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+#engineering-room-mount .studio-account-panel label{display:grid;gap:5px;min-width:min(190px,100%);flex:1;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.08em}
+#engineering-room-mount .studio-account-panel input{width:100%;min-height:43px;padding:10px 12px;border:1px solid #526b83;border-radius:9px;background:#081321;color:var(--text);font:inherit}
+#engineering-room-mount .studio-account-panel button{min-height:43px}
+#engineering-room-mount .studio-account-panel span{flex-basis:100%;font-size:11px;color:var(--muted)}
+#engineering-room-mount .studio-import{align-items:center}
+#engineering-room-mount .studio-import input{max-width:100%;min-width:150px}
+#engineering-room-mount .studio-track-list,#engineering-room-mount .studio-vocal-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+#engineering-room-mount .studio-track{min-width:0}
+#engineering-room-mount .studio-console-nav{position:sticky;top:76px;z-index:10;background:#0e1a2bed;backdrop-filter:blur(12px);padding:8px;border-radius:12px}
+#engineering-room-mount .studio-stage-actions{position:sticky;bottom:8px;z-index:8;background:#14263aef;backdrop-filter:blur(12px);padding:12px;border:1px solid #526b83;border-radius:13px;box-shadow:0 10px 30px #0006}
+#engineering-room-mount .studio-stage-actions button{min-height:46px}
+#engineering-room-mount button,#engineering-room-mount select,#engineering-room-mount input{touch-action:manipulation}
+@media(max-width:700px){
+ .engineering-room-main{width:100%;padding:0 12px 48px}
+ .engineering-room-intro{padding:25px 4px 8px}
+ #engineering-room-mount .pro-studio{margin:12px 0 0;padding:14px;border-radius:16px}
+ #engineering-room-mount .studio-workflow-progress{grid-template-columns:1fr;gap:7px}
+ #engineering-room-mount .studio-workflow-connector{display:none}
+ #engineering-room-mount .studio-workflow-step{display:grid;grid-template-columns:32px 1fr;align-items:center;column-gap:8px;padding:9px 11px}
+ #engineering-room-mount .studio-workflow-step span{grid-row:span 2}
+ #engineering-room-mount .studio-workflow-step small{margin:0}
+ #engineering-room-mount .studio-console-nav{top:65px;display:grid;grid-template-columns:1fr}
+ #engineering-room-mount .studio-console-tab{justify-content:flex-start;min-height:44px}
+ #engineering-room-mount .studio-track-list,#engineering-room-mount .studio-vocal-list{grid-template-columns:1fr}
+ #engineering-room-mount .studio-import{display:grid;grid-template-columns:1fr;align-items:stretch}
+ #engineering-room-mount .studio-import input{width:100%;max-width:none;min-height:42px}
+ #engineering-room-mount .studio-session-meta{align-items:stretch;flex-direction:column}
+ #engineering-room-mount .studio-session-meta label{align-items:stretch;flex-direction:column}
+ #engineering-room-mount .studio-session-meta input{width:100%;min-height:44px}
+ #engineering-room-mount .studio-stage-actions{align-items:stretch;flex-direction:column;bottom:5px}
+ #engineering-room-mount .studio-stage-actions button{width:100%;min-height:48px}
+ #engineering-room-mount .studio-account-panel{align-items:stretch;flex-direction:column}
+ #engineering-room-mount .studio-account-panel label{width:100%}
+ #engineering-room-mount .studio-account-panel button{width:100%}
+ #engineering-room-mount .studio-actions{display:grid;grid-template-columns:1fr 1fr}
+ #engineering-room-mount .studio-actions input[type=range],#engineering-room-mount .studio-actions .mixer-clock{grid-column:1/-1}
+}
+@media(max-width:380px){#engineering-room-mount .studio-console-heading{display:block}#engineering-room-mount .studio-function-select{width:100%}}
