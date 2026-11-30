@@ -436,3 +436,24 @@
 .studio-timeline-empty{padding:18px;color:#aebfd0;font-size:11px}
 .studio-timeline-hint{margin:9px 0 0;color:#aebfd0;font-size:10px;line-height:1.5}
 @media(max-width:650px){#engineering-room-mount .studio-timeline{padding:10px}.studio-timeline-head{display:grid}.studio-timeline-zoom{justify-content:flex-start}.studio-timeline-zoom button{min-height:42px}.studio-timeline-ruler,.studio-timeline-lane{grid-template-columns:112px auto}.studio-timeline-ruler>span{padding:0 8px}.studio-timeline-track-label{padding:5px 7px}.studio-timeline-playhead{left:112px}}
+
+
+/* STEM per-track insert effect racks */
+#engineering-room-mount .studio-plugin-rack{border:1px solid #36516b;border-radius:12px;background:linear-gradient(135deg,#102338,#152c42);padding:10px;margin:10px 0;color:#eef6ff}
+#engineering-room-mount .studio-plugin-rack>summary{cursor:pointer;color:#a8efd1;font-size:11px;font-weight:900;letter-spacing:.07em}
+.studio-plugin-insert,.studio-plugin-quick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.studio-plugin-insert select,.studio-plugin-quick select{flex:1;min-width:170px;min-height:40px;background:#091a2a;color:#f4f8fc;border:1px solid #47627c;border-radius:8px;padding:8px}
+.studio-plugin-add,.studio-plugin-quick-add{min-height:40px;border:1px solid #54bfa0;border-radius:8px;padding:8px 12px;background:#174f4a;color:#fff;font-weight:800;cursor:pointer}
+.studio-plugin-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;min-height:44px}
+.studio-plugin-card{min-width:0;padding:9px;border:1px solid #3e5c76;border-radius:9px;background:#0b1c2d;cursor:grab}
+.studio-plugin-card:active{cursor:grabbing}
+.studio-plugin-card.is-drop-target{border-color:#9be8cb;background:#153a43}
+.studio-plugin-card-head{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.studio-plugin-card-head strong{flex:1;color:#eaf7ff;font-size:11px}
+.studio-plugin-card-head input{accent-color:#63d4ad}
+.studio-plugin-remove{border:0;background:transparent;color:#ffb5a9;font-size:10px;cursor:pointer}
+.studio-plugin-card label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;color:#b8cadb;font-size:9px;font-weight:800}
+.studio-plugin-card input[type=range]{width:100%;accent-color:#63d4ad}
+.studio-plugin-card output{color:#a8efd1;font-variant-numeric:tabular-nums}
+.studio-plugin-empty{grid-column:1/-1;margin:0;padding:11px;border:1px dashed #49637a;border-radius:8px;color:#aebfd0;font-size:10px}
+@media(max-width:600px){.studio-plugin-insert,.studio-plugin-quick{display:grid;grid-template-columns:1fr}.studio-plugin-insert select,.studio-plugin-quick select{width:100%}.studio-plugin-add,.studio-plugin-quick-add{width:100%;min-height:44px}.studio-plugin-list{grid-template-columns:1fr 1fr}}
