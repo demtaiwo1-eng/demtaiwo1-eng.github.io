@@ -323,8 +323,8 @@ async function sendStemsToEngineering() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not retrieve the separated stems.');
     const allFiles = (data.files || []).filter(file => file && file.streamUrl && file.stem);
-    const wavFiles = allFiles.filter(file => /\\.wav$/i.test(String(file.fileName || '')));
-    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\\.mp3$/i.test(String(file.fileName || '')));
+    const wavFiles = allFiles.filter(file => /\.wav$/i.test(String(file.fileName || '')));
+    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\.mp3$/i.test(String(file.fileName || '')));
     if (!files.length) throw new Error('No importable separated stem files were found.');
     if (!window.opener || window.opener.closed) throw new Error('Open this Separation Machine using “Yes, separate audio first” inside the Engineering Room so the completed stems can return automatically.');
     window.opener.postMessage({
@@ -547,7 +547,7 @@ async function loadResults(id) {
 
   const grouped = new Map();
   const resultFiles = data.files || [];
-  const wavFiles = resultFiles.filter(item => /\\.wav$/i.test(String(item.fileName || '')));
+  const wavFiles = resultFiles.filter(item => /\.wav$/i.test(String(item.fileName || '')));
   const playbackFiles = wavFiles.length ? wavFiles : resultFiles;
   for (const item of playbackFiles) {
     const trackName = String(item.track || 'Main recording');
