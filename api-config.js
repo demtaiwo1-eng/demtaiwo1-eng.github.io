@@ -1,6 +1,5 @@
-// Public API endpoint only. Keep all credentials on the backend.
-window.STEM_API_BASE = 'https://stem-api-o0ij.onrender.com';
-
-// Cloud CPU processing is queued by the STEM API and executed by GitHub Actions.
-// Keep credentials server-side; this file contains public configuration only.
-window.STEM_CLOUD_WORKER_URL = '';
+// Public-only configuration. Never place service-role keys or private secrets here.
+window.STEM_API_BASE = 'https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api';
+window.STEM_SUPABASE_URL = 'https://eixzrtqqosbyyxxbpvjp.supabase.co';
+window.STEM_SUPABASE_KEY = 'sb_publishable_g87GblqXdWCxKLbxkI6i6w_Tn_En2s';
+window.STEM_STORAGE_BUCKET = 'stem-audio-private';
