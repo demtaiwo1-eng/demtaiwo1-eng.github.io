@@ -48,6 +48,12 @@ jobs:
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
           for (const marker of ['function renderStudioQc', 'studioReport', 'studioAssets', 'rework_queue', 'setEngineeringGate', 'data-engineering-check', 'Confirm reviewed or completed', 'Final gate:']) assert.ok(app.includes(marker), 'Missing server QC integration: ' + marker);
           assert.ok(studio.includes('studio-final-approval'), 'Final mastering review panel missing');
+          assert.ok(studio.includes("host.addEventListener('click'"), 'Delegated console navigation handler missing');
+          assert.ok(studio.includes("event.target.closest('.studio-console-tab, .studio-workflow-step')"), 'Console and workflow section click targets missing');
+          assert.ok(!studio.includes("$('.studio-console-tab').forEach"), 'Broken single-element tab iteration must not return');
+          assert.ok(studio.includes("showConsole(control.dataset.workflowStep)"), 'Keyboard workflow navigation missing');
+          const showConsoleBody = studio.slice(studio.indexOf('function showConsole('), studio.indexOf('function updateWorkflowProgress('));
+          assert.ok(!showConsoleBody.includes("tracks.splice(tracks.indexOf(premaster)"), 'Changing sections must not delete premaster tracks');
           assert.ok(css.includes('.studio-server-check'), 'Engineering review checklist styling missing');
           assert.ok(css.includes('.studio-check-confirmation'), 'Checklist completion labels missing');
           for (const marker of ['channel.audio.controls = true', 'mixer-native-audio', "channel.audio.addEventListener('canplay'", 'activeSessions.forEach(otherSession']) assert.ok(app.includes(marker), 'Missing preview gate: ' + marker);
