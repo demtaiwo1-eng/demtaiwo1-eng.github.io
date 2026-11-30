@@ -60,6 +60,11 @@
       <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
     const mount=$('#engineering-room-mount'); const workspace=$('.workspace'); if(mount) mount.appendChild(host); else if(workspace) workspace.insertBefore(host, $('#upload-form')); else throw new Error('STEM Engineering Room mount is missing.');
+    const startGate=document.createElement('div');startGate.className='studio-separation-gate';startGate.innerHTML=`<div class="studio-separation-card" role="dialog" aria-modal="true" aria-labelledby="studio-separation-title"><span class="studio-console-kicker">BEFORE YOU START</span><h3 id="studio-separation-title">Would you like to separate your audio first?</h3><p>Use the STEM separation machine to create six aligned stems — vocals, drums, bass, guitar, piano and other — then send them straight into this Engineering Room timeline for editing.</p><div class="studio-separation-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-start-separation">Yes, separate audio first</button><button type="button" class="mixer-transport-button" id="studio-skip-separation">No, continue to the current workspace</button></div><small>Choose No if you already have stems or individual tracks ready to edit.</small></div>`;
+    host.prepend(startGate);
+    $('#studio-skip-separation').addEventListener('click',()=>{startGate.remove();setStatus('Ready to edit. Import your existing audio or restore a saved cloud session.');});
+    $('#studio-start-separation').addEventListener('click',()=>{const child=window.open('https://demtaiwo1-eng.github.io/stem.github.io/','_blank');if(!child){setStatus('Allow pop-ups for this site, then choose Separate audio first again.',true);return;}startGate.remove();setStatus('Separation machine opened in a new tab. When processing finishes, choose Send stems to Engineering Room.');});
+
     drawTimeline();
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-vocal-add').addEventListener('click', addVocalFiles);
@@ -840,4 +845,14 @@
   function addStemTracks(items, base){items.forEach(item=>{const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;$('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';$('.studio-export-dry',t.element).hidden=t.category!=='vocals';});drawTimeline();setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
   buildShell();
   window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings,setEngineeringGate};
+  window.addEventListener('message',event=>{
+    if(!['https://demtaiwo1-eng.github.io','https://stem-api-o0ij.onrender.com'].includes(event.origin))return;
+    const payload=event.data;if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return;
+    const usable=payload.files.filter(file=>file&&file.streamUrl&&file.stem);
+    if(!usable.length){setStatus('The separation machine returned no importable stem files.',true);return;}
+    addStemTracks(usable,payload.apiBase||'https://stem-api-o0ij.onrender.com');
+    showConsole('instruments');
+    setStatus('Imported '+usable.length+' separated stem tracks into the timeline. Sign in and save this session to retain the stems in your private cloud library.');
+    $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
+  });
 })();
