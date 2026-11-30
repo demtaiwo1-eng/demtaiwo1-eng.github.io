@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101827">
   <meta name="description" content="STEM Audio Workbench — separate a song into six aligned audio stems.">
   <title>STEM — Audio Separation</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=stemhandoff">
 </head>
 <body>
   <header class="topbar">
@@ -68,6 +68,7 @@
         <div class="progress"><span id="progress-bar"></span></div>
         <p id="job-message">Your audio is being prepared…</p>
         <a class="download" id="download-link" href="#" hidden>Download complete stem pack <span>↓</span></a>
+        <button class="primary" id="send-to-engineering" type="button" hidden>Send stems to Engineering Room →</button>
       </div>
 
       <div id="results-panel" class="results-panel" hidden aria-live="polite">
@@ -105,6 +106,6 @@
   <script src="api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=stemhandoff"></script>
 </body>
 </html>
