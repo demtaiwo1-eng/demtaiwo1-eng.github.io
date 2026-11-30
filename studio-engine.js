@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
-  const tracks = [];
+  const tracks = [];\n  const importedSeparationJobs = new Set();
   let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0, currentSessionId = null, timelineZoom = 24, timelinePlayhead = 0, timelineDrag = null, previewTrackId = null, playbackMode = 'stopped', playbackStartCtxTime = 0, playbackStartTimeline = 0, selectedTimelineTrackId = null, timelineSnap = true;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
@@ -843,16 +843,68 @@
     updateGraph();updateMaster();updateLimiter();invalidateMasterQC();drawTimeline();await refreshProjectPickers();showConsole(destination||'master');if(destination==='vocals')refreshBackingBridge();setStatus('Restored '+assets.length+' audio track(s) from private cloud project '+sessionName+'. Run fresh QC before final export.');
   }
   function addStemTracks(items, base){items.forEach(item=>{const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;$('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';$('.studio-export-dry',t.element).hidden=t.category!=='vocals';});drawTimeline();setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
-  buildShell();
-  window.STEMStudio={addStemTracks,trackCount:()=>tracks.length,settings,setEngineeringGate};
-  window.addEventListener('message',event=>{
-    if(!['https://demtaiwo1-eng.github.io','https://stem-api-o0ij.onrender.com'].includes(event.origin))return;
-    const payload=event.data;if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return;
-    const usable=payload.files.filter(file=>file&&file.streamUrl&&file.stem);
+  function renderSeparationQc(report, jobId){
+    const qc=report&&report.stem_qc;
+    let panel=$('#studio-separation-qc');
+    if(!panel){
+      panel=document.createElement('section');
+      panel.id='studio-separation-qc';
+      panel.className='studio-console-note studio-separation-qc';
+      const instruments=$('[data-console-panel="instruments"]');
+      const heading=instruments&&instruments.querySelector('.studio-console-heading');
+      if(heading)heading.after(panel);else if(instruments)instruments.prepend(panel);
+    }
+    panel.replaceChildren();
+    const title=document.createElement('strong');
+    title.textContent='AUTOMATIC STEM QUALITY REPORT'+(jobId?' · '+jobId.slice(0,8):'');
+    const summary=document.createElement('p');
+    summary.textContent=qc
+      ? (qc.stem_count||0)+' stems checked · '+(qc.pass_count||0)+' passed · '+(qc.review_count||0)+' need engineer review. The worker checked signal level, possible dropout sections, clipping, duration alignment and export format.'
+      : 'No detailed per-stem QC report was attached to this older separation job. Audition every stem before mixing.';
+    panel.append(title,summary);
+    const list=document.createElement('ul');
+    const flagged=qc&&Array.isArray(qc.stems)?qc.stems.filter(item=>Array.isArray(item.flags)&&item.flags.length):[];
+    if(flagged.length){
+      flagged.forEach(item=>{
+        item.flags.forEach(flag=>{
+          const li=document.createElement('li');
+          const where=flag.regions&&flag.regions.length?' · possible gap(s): '+flag.regions.map(region=>region.start_seconds+'–'+region.end_seconds+' s').join(', '):'';
+          li.textContent='['+String(flag.severity||'review').toUpperCase()+'] '+item.track+' / '+item.stem+': '+flag.issue+where+' — '+flag.action;
+          list.append(li);
+        });
+      });
+    }else{
+      const li=document.createElement('li');
+      li.textContent=qc?'No automatic signal-integrity flags were detected. Critical listening is still required.':'Run or reopen a separation job with the updated QC worker to receive detailed diagnostics.';
+      list.append(li);
+    }
+    panel.append(list);
+  }
+  function importSeparationResults(payload){
+    const jobId=String(payload.jobId||'');
+    if(jobId&&importedSeparationJobs.has(jobId)){
+      setStatus('This separation job has already been imported. Its stems are still in the current Engineering Room session.');
+      showConsole('instruments');
+      return;
+    }
+    const allFiles=(payload.files||[]).filter(file=>file&&file.streamUrl&&file.stem);
+    const wavFiles=allFiles.filter(file=>/\\.wav$/i.test(String(file.fileName||'')));
+    const usable=wavFiles.length?wavFiles:allFiles;
     if(!usable.length){setStatus('The separation machine returned no importable stem files.',true);return;}
     addStemTracks(usable,payload.apiBase||'https://stem-api-o0ij.onrender.com');
+    renderSeparationQc(payload.studioReport||null,jobId);
+    if(jobId)importedSeparationJobs.add(jobId);
     showConsole('instruments');
-    setStatus('Imported '+usable.length+' separated stem tracks into the timeline. Sign in and save this session to retain the stems in your private cloud library.');
+    const qc=payload.studioReport&&payload.studioReport.stem_qc;
+    setStatus('Imported '+usable.length+' aligned stem file(s) into the Instrument console'+(qc?' · '+(qc.review_count||0)+' QC item(s) require listening/review':'')+'. The QC report is attached above. Save this session to keep it in your private cloud library.');
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  buildShell();
+  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
+  window.addEventListener('message',event=>{
+    if(!['https://demtaiwo1-eng.github.io','https://stem-api-o0ij.onrender.com'].includes(event.origin))return;
+    const payload=event.data;
+    if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return;
+    window.STEMStudio.importSeparationResults(payload);
   });
 })();
