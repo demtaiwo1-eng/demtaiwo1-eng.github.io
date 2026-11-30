@@ -35,7 +35,7 @@ async function apiFetch(path, options = {}) {
   if (!apiBase) throw new Error('The secure processing service has not been connected yet.');
   return fetch(apiBase + path, {
     ...options,
-    headers: { ...(options.headers || {}) }
+    headers: { apikey: window.STEM_SUPABASE_KEY, ...(options.headers || {}) }
   });
 }
 
@@ -111,65 +111,73 @@ form.addEventListener('submit', async event => {
   $('#upload-stage').textContent = 'Sending your audio to private STEM storage…';
   setUploadProgress(0);
 
-  const body = new FormData();
-  body.append('audio', file, file.name);
-  body.append('outputFormat', $('#output-format').value);
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', apiBase + '/api/jobs');
-  xhr.responseType = 'json';
-  xhr.timeout = 60 * 60 * 1000;
-  xhr.upload.addEventListener('progress', event => {
-    if (event.lengthComputable) {
-      const percent = Math.round(event.loaded / event.total * 100);
-      setUploadProgress(percent);
-      $('#upload-stage').textContent = percent >= 100
-        ? 'Upload received. Saving your job and adding it to the free CPU queue…'
-        : 'Uploading to private storage… ' + percent + '%';
-    }
-  });
-  xhr.addEventListener('load', () => {
-    const data = xhr.response || {};
-    if (xhr.status < 200 || xhr.status >= 300 || !data.id) {
-      const message = data.error || 'STEM could not save this upload.';
-      $('#upload-stage').textContent = message;
-      $('#job-state').textContent = 'ERROR';
-      setMessage(message);
-      isUploading = false;
-      button.disabled = false;
-      button.innerHTML = 'Try again <span>→</span>';
-      return;
-    }
-    activeJob = data.id;
-    rememberCompletedJob(activeJob, file.name);
-    try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
-    jobPanel.hidden = false;
-    $('#upload-progress').hidden = true;
-    $('#job-title').textContent = 'Waiting for the free processor';
-    $('#job-state').textContent = 'QUEUED';
-    setProgress(5);
-    setMessage(data.workerDispatched
-      ? 'Your upload is safely stored. The free CPU separation worker has been started automatically.'
-      : 'Your upload is safely stored. It is queued for the automatic free CPU worker schedule.');
-    button.disabled = true;
-    button.textContent = 'Processing in queue…';
-    poll(activeJob);
-  });
-  xhr.addEventListener('error', () => {
+  try {
+    const sourceType = file.name.toLowerCase().endsWith('.zip') ? 'zip' : 'audio';
+    const initResponse = await apiFetch('/api/jobs/upload-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: file.name, sizeBytes: file.size, contentType: file.type || 'application/octet-stream', sourceType, outputFormat: $('#output-format').value })
+    });
+    const session = await initResponse.json();
+    if (!initResponse.ok) throw new Error(session.error || 'Could not prepare secure upload.');
+    const upload = new tus.Upload(file, {
+      endpoint: window.STEM_SUPABASE_URL + '/storage/v1/upload/resumable',
+      chunkSize: 6 * 1024 * 1024,
+      retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
+      storeFingerprintForResuming: false,
+      removeFingerprintOnSuccess: true,
+      headers: { apikey: window.STEM_SUPABASE_KEY, 'x-signature': session.upload.token },
+      metadata: { bucketName: session.upload.bucket, objectName: session.upload.path, contentType: file.type || 'application/octet-stream' },
+      onProgress: (sent, total) => {
+        const percent = Math.round(sent / total * 100);
+        setUploadProgress(percent);
+        $('#upload-stage').textContent = 'Resumable secure upload · ' + percent + '%';
+      },
+      onError: error => {
+        isUploading = false;
+        $('#upload-stage').textContent = 'Upload interrupted: ' + error.message;
+        $('#job-state').textContent = 'ERROR';
+        button.disabled = false;
+        button.innerHTML = 'Try again <span>→</span>';
+      },
+      onSuccess: async () => {
+        try {
+          const queued = await apiFetch('/api/jobs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: session.id, key: session.key, name: session.name, sizeBytes: session.sizeBytes, contentType: file.type || 'application/octet-stream', sourceType: session.sourceType, outputFormat: session.outputFormat })
+          });
+          const data = await queued.json();
+          if (!queued.ok || !data.id) throw new Error(data.error || 'Upload could not be added to the processing queue.');
+          activeJob = data.id;
+          rememberCompletedJob(activeJob, file.name);
+          try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
+          jobPanel.hidden = false;
+          $('#upload-progress').hidden = true;
+          $('#job-title').textContent = 'Waiting for the free processor';
+          $('#job-state').textContent = 'QUEUED';
+          setProgress(5);
+          setMessage('Your audio is stored privately in Supabase. It is queued for the free GitHub Actions CPU worker.');
+          button.disabled = true;
+          button.textContent = 'Processing in queue…';
+          poll(activeJob);
+        } catch (error) {
+          isUploading = false;
+          $('#upload-stage').textContent = error.message;
+          $('#job-state').textContent = 'ERROR';
+          button.disabled = false;
+          button.innerHTML = 'Try again <span>→</span>';
+        }
+      }
+    });
+    upload.start();
+  } catch (error) {
     isUploading = false;
-    $('#upload-stage').textContent = 'Connection lost while uploading. Your job may not have been created.';
+    $('#upload-stage').textContent = error.message;
     $('#job-state').textContent = 'ERROR';
-    isUploading = false;
     button.disabled = false;
     button.innerHTML = 'Try again <span>→</span>';
-  });
-  xhr.addEventListener('timeout', () => {
-    isUploading = false;
-    $('#upload-stage').textContent = 'Upload timed out. Please retry with a smaller file or a more stable connection.';
-    $('#job-state').textContent = 'ERROR';
-    button.disabled = false;
-    button.innerHTML = 'Try again <span>→</span>';
-  });
-  xhr.send(body);
+  }
 });
 
 function setUploadProgress(value) {
