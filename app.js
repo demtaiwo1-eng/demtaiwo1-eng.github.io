@@ -126,12 +126,12 @@ form.addEventListener('submit', async event => {
     const session = await initResponse.json();
     if (!initResponse.ok) throw new Error(session.error || 'Could not prepare secure upload.');
     const upload = new tus.Upload(file, {
-      endpoint: window.STEM_SUPABASE_URL + '/storage/v1/upload/resumable',
+      endpoint: window.STEM_STORAGE_URL + '/storage/v1/upload/resumable',
       chunkSize: 6 * 1024 * 1024,
       retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
       storeFingerprintForResuming: false,
       removeFingerprintOnSuccess: true,
-      headers: { apikey: window.STEM_SUPABASE_KEY, 'x-signature': session.upload.token },
+      headers: { apikey: window.STEM_SUPABASE_KEY, Authorization: 'Bearer ' + window.STEM_SUPABASE_KEY },
       metadata: { bucketName: session.upload.bucket, objectName: session.upload.path, contentType: file.type || 'application/octet-stream' },
       onProgress: (sent, total) => {
         const percent = Math.round(sent / total * 100);
