@@ -379,3 +379,30 @@
 #engineering-room-mount .studio-workflow-step{position:relative;z-index:11;cursor:pointer!important;touch-action:manipulation}
 #engineering-room-mount .studio-console-tab:focus-visible,
 #engineering-room-mount .studio-workflow-step:focus-visible{outline:3px solid var(--accent,#9bf2d0);outline-offset:3px}
+
+
+/* Direct microphone capture and cloud vocal-take workflow */
+.studio-recorder{margin:16px 0;padding:16px;border:1px solid #3b5872;border-radius:15px;background:linear-gradient(135deg,#152a40,#0c1828);color:var(--text)}
+.studio-recorder-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.studio-recorder-head h4{font-size:18px;margin:5px 0}
+.studio-recorder-head p{font-size:12px;line-height:1.55;color:var(--muted);margin:4px 0 12px}
+.studio-record-indicator{flex:0 0 auto;padding:7px 10px;border-radius:999px;border:1px solid #47627a;background:#0b1725;color:#b8d2e7;font-size:10px;font-weight:900;letter-spacing:.08em}
+.studio-record-indicator.is-recording{background:#541d2a;border-color:#ef6677;color:#fff}
+.studio-record-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.studio-record-steps label{display:grid;gap:6px;padding:10px;border:1px solid #30475e;border-radius:10px;background:#0c1929;color:#aebfd0;font-size:10px;font-weight:850;letter-spacing:.06em}
+.studio-record-steps label span{color:#9ce8cb}
+.studio-record-steps input,.studio-record-steps select{width:100%;min-width:0;min-height:42px;padding:9px 10px;border:1px solid #526b83;border-radius:8px;background:#081321;color:#f4f8fc;font:inherit;font-size:13px;letter-spacing:normal}
+.studio-record-checks{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #30475e;border-radius:10px;background:#0b1725}
+.studio-record-checks label{display:flex;align-items:flex-start;gap:9px;color:#d6e2ed;font-size:12px;line-height:1.4}
+.studio-record-checks input{margin:2px 0 0;accent-color:#83e5bf}
+.studio-record-actions{display:flex;flex-wrap:wrap;gap:9px}
+.studio-record-actions button{min-height:44px}
+.studio-record-status{margin:10px 0 0;color:#a9e8d0;font-size:12px;line-height:1.5}
+.studio-record-status.is-error{color:#ff9ba7}
+@media(max-width:650px){
+ .studio-recorder{padding:12px}
+ .studio-recorder-head{align-items:flex-start}
+ .studio-record-steps{grid-template-columns:1fr}
+ .studio-record-actions{display:grid;grid-template-columns:1fr}
+ .studio-record-actions button{width:100%;min-height:48px}
+}
