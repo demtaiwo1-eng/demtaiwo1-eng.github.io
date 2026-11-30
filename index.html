@@ -1,110 +1,21 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="STEM Audio Workbench — separate a song into six aligned audio stems.">
-  <title>STEM — Audio Workbench</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1422">
+<meta name="description" content="STEM Engineering Room — a focused, cloud-backed music production workflow.">
+<title>STEM — Engineering Room</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.stem-home{width:min(1040px,90vw);margin:0 auto}.stem-home-hero{padding:clamp(70px,12vw,140px) 0 70px;max-width:760px}.stem-home-hero .eyebrow{letter-spacing:.22em}.stem-home-hero h1{font-size:clamp(46px,8vw,82px);line-height:.99;letter-spacing:-.065em;margin:20px 0}.stem-home-hero h1 em{color:var(--accent);font-style:normal}.stem-home-hero p{max-width:620px;color:var(--muted);font-size:clamp(16px,2vw,19px)}.stem-enter{display:inline-flex;align-items:center;gap:34px;margin-top:26px;padding:17px 22px;border-radius:12px;background:var(--accent);color:#10231e;text-decoration:none;font-weight:900;min-height:56px}.stem-enter span{font-size:22px}.stem-home-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:15px 0 90px}.stem-home-step{padding:17px;border:1px solid var(--line);border-radius:14px;background:#101b2b}.stem-home-step b{display:block;color:var(--accent);font-size:11px;letter-spacing:.15em;margin-bottom:10px}.stem-home-step strong{display:block;font-size:14px}.stem-home-step small{display:block;color:var(--muted);margin-top:6px;font-size:11px}.stem-home-footer{border-top:1px solid #ffffff18;padding:24px 5vw;display:flex;justify-content:space-between;color:var(--muted);font-size:11px;gap:12px}@media(max-width:650px){.stem-home-flow{grid-template-columns:repeat(2,1fr);margin-bottom:55px}.stem-home-hero{padding-top:72px}.stem-home-footer{flex-direction:column}}
+</style>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#">
-      <span class="brand-mark">S</span>
-      <span>STEM<span class="brand-sub"> AUDIO WORKBENCH</span></span>
-    </a>
-    <span class="status-pill" id="service-pill"><i></i> Local studio</span>
-    <a href="upload.html" style="margin-left:auto;color:inherit;text-decoration:none;border:1px solid currentColor;border-radius:999px;padding:8px 13px;font-size:13px;font-weight:700">Upload files ↑</a>
-  </header>
-  <main>
-    <section class="hero">
-      <div class="eyebrow">AI-ASSISTED MUSIC PRODUCTION</div>
-      <h1>Separate songs. Build complete productions.<br><em>Engineer every track.</em></h1>
-      <p class="intro">Import a production ZIP, open its multitrack audio locally, build choir and chorus composites from supplied vocal takes, inspect engineering issues, and render review or final mixes. No paid cloud account is required for the local studio workflow.</p>
-    </section>
-
-    <section class="workspace">
-      <div class="section-head">
-        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Start a local production session</h2></div>
-        <span class="tag">MP3 · WAV · FLAC · M4A · AAC · OGG · ZIP</span>
-      </div>
-      <p class="server-help" id="server-status" role="status">Local studio mode is available below. Cloud AI source separation is optional and currently unavailable; ZIP multitrack editing, vocal composites and browser mix rendering run on this device.</p>
-      <section class="free-runner" aria-label="Free cloud processing">
-        <div><div class="eyebrow">FREE CLOUD PROCESSING</div><h2>Upload here. STEM does the rest.</h2><p>Your recording is stored privately and placed in the processing queue. A GitHub-hosted CPU runner uses the open-source Demucs model to create your stems, then saves the results to your private STEM job history. No local installation is required.</p><p class="note">Free runner availability and processing speed depend on GitHub Actions capacity and fair-use limits. Longer recordings can take time; keep this page open to follow your job.</p></div>
-        <a class="free-runner-link" href="https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml" target="_blank" rel="noopener">Processing service status <span>↗</span></a>
-      </section>
-      <form id="upload-form">
-        <label class="dropzone" id="dropzone" for="audio-file">
-          <span class="upload-icon">↑</span>
-          <strong>Drop your song or ZIP package here</strong>
-          <span>or browse audio or ZIP files from your device</span>
-          <small>Cloud upload is currently unavailable. For local production, import a ZIP inside the Instrument console below (up to 20 audio tracks / 250 MB). Name vocals clearly (Lead_Vox, BGV, Choir, Harmony).</small>
-          <input id="audio-file" name="audio" type="file" accept="audio/*,.flac,.m4a,.opus,.zip,application/zip" required>
-        </label>
-        <div class="selected-file" id="selected-file" hidden></div>
-        <section class="upload-progress-panel" id="upload-progress" hidden aria-live="polite">
-          <div class="upload-stage-head"><strong>1. File on this device</strong><span id="local-percent">Ready</span></div>
-          <div class="progress"><span id="local-progress-bar" style="width:100%"></span></div>
-          <div class="upload-stage-head server-stage"><strong>2. Transfer and secure server save</strong><span id="upload-percent">0%</span></div>
-          <div class="progress"><span id="upload-progress-bar"></span></div>
-          <p id="upload-stage">Preparing your attachment…</p>
-        </section>
-        <div class="format-row">
-          <label for="output-format">Stem export format</label>
-          <select id="output-format" name="outputFormat">
-            <option value="wav" selected>WAV · highest quality</option>
-            <option value="mp3">MP3 · smaller files</option>
-          </select>
-        </div>
-        <button class="primary" id="submit-btn" type="submit" disabled>Separate my audio <span>→</span></button>
-      </form>
-
-      <div class="job" id="job" hidden aria-live="polite">
-        <div class="job-top">
-          <div><div class="eyebrow">02 / PROCESSING</div><h3 id="job-title">Preparing your stems</h3></div>
-          <span class="job-state" id="job-state">WORKING</span>
-        </div>
-        <div class="progress"><span id="progress-bar"></span></div>
-        <p id="job-message">Your audio is being prepared…</p>
-        <a class="download" id="download-link" href="#" hidden>Download complete stem pack <span>↓</span></a>
-      </div>
-
-      <div id="results-panel" class="results-panel" hidden aria-live="polite">
-        <div class="eyebrow">03 / YOUR RESULTS</div>
-        <h2>Listen to your separated tracks</h2>
-        <div id="studio-qc-report" class="studio-report studio-server-report" hidden></div>
-
-        <section class="studio-mixer" id="studio-mixer" hidden aria-label="Synchronized multitrack stem mixer">
-          <div class="mixer-intro">
-            <div><div class="eyebrow">PRODUCER WORKSPACE</div><h3>Session mixer</h3><p>Aligned stem playback with channel faders, pan, mute and solo. Each ZIP track opens as its own session.</p></div>
-            <span class="mixer-badge">STEMS · SYNCED</span>
-          </div>
-          <div id="mixer-sessions" class="mixer-sessions"></div>
-          <p class="mixer-footnote">Playback is synchronised in your browser. Stem separation is AI-assisted; bleed and artefacts may remain. Use your DAW for final editing, automation and mastering.</p>
-        </section>
-        <div id="results-grid" class="results-grid"></div>
-      </div>
-    </section>
-
-    <section class="stem-section">
-      <div class="eyebrow">04 / SOURCE SEPARATION</div>
-      <h2>Six source groups for song separation</h2>
-      <div class="stem-grid">
-        <article><b>01</b><strong>Vocals</strong><span>Lead and backing vocal content (may remain blended)</span></article>
-        <article><b>02</b><strong>Drums</strong><span>Drum and percussion content</span></article>
-        <article><b>03</b><strong>Bass</strong><span>Bass-range musical content</span></article>
-        <article><b>04</b><strong>Guitar</strong><span>Guitar-like content</span></article>
-        <article><b>05</b><strong>Piano</strong><span>Piano-like content</span></article>
-        <article><b>06</b><strong>Other</strong><span>Remaining accompaniment and sounds</span></article>
-      </div>
-      <p class="note"><strong>Important:</strong> AI separation estimates broad source groups; it does not guarantee isolated lead/backing singers, ad-libs, individual drum pieces, every synth/string/brass part, or separate reverb and delay. Some sound may bleed between stems.</p>
-    </section>
-  </main>
-  <footer><span>STEM AUDIO WORKBENCH</span><span>Private job history · Open-source Demucs processing</span></footer>
-  <script src="api-config.js"></script>\n  <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
-  <script src="studio-engine.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>
+<header class="topbar"><a class="brand" href="./"><span class="brand-mark">S</span><span>STEM<span class="brand-sub"> AUDIO WORKBENCH</span></span></a><span class="status-pill"><i></i> Production studio</span></header>
+<main class="stem-home">
+<section class="stem-home-hero"><div class="eyebrow">STEM · PROFESSIONAL MUSIC PRODUCTION</div><h1>Make every track<br><em>earn its place.</em></h1><p>A focused engineering workflow for building your instrumental, shaping vocals, balancing the full mix and preparing a polished production master. Your work is saved to your private cloud project library.</p><a class="stem-enter" href="engineering-room.html">Enter Engineering Room <span>→</span></a></section>
+<section class="stem-home-flow" aria-label="Production workflow"><article class="stem-home-step"><b>01</b><strong>Instrumental</strong><small>Upload, classify and balance your music</small></article><article class="stem-home-step"><b>02</b><strong>Vocals</strong><small>Build lead, doubles, harmonies and choir</small></article><article class="stem-home-step"><b>03</b><strong>Mixdown</strong><small>Blend every channel and check headroom</small></article><article class="stem-home-step"><b>04</b><strong>Delivery</strong><small>Review, quality-check and export</small></article></section>
+</main>
+<footer class="stem-home-footer"><span>STEM AUDIO WORKBENCH</span><span>Private cloud projects · Non-destructive browser engineering</span></footer>
+</body></html>
