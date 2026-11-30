@@ -75,12 +75,12 @@
   async function continueWorkflow(next){
     if(!tracks.length){setStatus('Add your audio tracks before moving to the next production stage.',true);return;}
     if(next==='vocals'&&!tracks.some(t=>t.category!=='vocals')){setStatus('No instrumental tracks are loaded yet. Import your instrument stems before continuing.',true);return;}
-    if(next==='master'&&!tracks.some(t=>t.category==='vocals')){setStatus('No vocal tracks are loaded. You can still mix instrumentals, but add vocals first if this is a vocal production.',true);return;}
+    const vocalTracksPresent=tracks.some(t=>t.category==='vocals');
     const previous=workflowStep,prior={...completedStages};completedStages[previous]=true;workflowStep=next;updateWorkflowProgress();
     const saved=await saveSettings();
     if(!saved){workflowStep=previous;completedStages=prior;updateWorkflowProgress();return;}
     showConsole(next);
-    setStatus((previous==='instruments'?'Instrumental session saved. ':'Vocal production saved. ')+(next==='vocals'?'Your saved instrument tracks remain in the session. Add or load vocal recordings and process them here.':'All instrument and vocal tracks are carried into the mixdown. Balance the complete session, run QC, then render the review and final WAV.'));
+    setStatus((previous==='instruments'?'Instrumental session saved. ':'Vocal production saved. ')+(next==='vocals'?'Your saved instrument tracks remain in the session. Add or load vocal recordings and process them here.':(vocalTracksPresent?'All instrument and vocal tracks are carried into the mixdown. ':'Instrumental-only mixdown is ready; vocals can be added later. ')+'Balance the complete session, run QC, then render the review and final WAV.'));
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
   }
   function filterTrackLists(){const im=$('#studio-track-filter')?.value||'instruments',vm=$('#vocal-track-filter')?.value||'vocals',vf=$('#vocal-focus')?.value||'all',ip=$('[data-console-panel="instruments"]')?.classList.contains('is-active'),vp=$('[data-console-panel="vocals"]')?.classList.contains('is-active');tracks.forEach(t=>{if(!t.element)return;const vocal=t.category==='vocals',target=ip&&im==='all'?$('#studio-track-list'):vp&&vm==='all'?$('#studio-vocal-list'):(vocal?$('#studio-vocal-list'):$('#studio-track-list'));if(t.element.parentElement!==target)target.append(t.element);const vocalMatch=vf==='all'||(vf==='lead'&&t.role==='lead')||(vf==='backing'&&(t.role==='backing'||t.role==='harmony'))||(vf==='section'&&t.section!=='full');const show=ip?(im==='all'||!vocal):vp?(vm==='all'||vocal)&&vocalMatch:false;t.element.hidden=!show;});}
