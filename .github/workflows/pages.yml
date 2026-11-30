@@ -43,6 +43,10 @@ jobs:
           node --check app.js
           node --check studio-engine.js
           node --check api-config.js
+          grep -q 'id="studio-record-start"' studio-engine.js
+          grep -q 'id="studio-record-stop"' studio-engine.js
+          grep -q 'new MediaRecorder' studio-engine.js
+          grep -q 'audioinput' studio-engine.js
           python3 - <<'PY'
           from pathlib import Path
           import re
