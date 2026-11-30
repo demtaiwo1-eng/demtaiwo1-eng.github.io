@@ -56,6 +56,7 @@ let activeJob = null;
 let isUploading = false;
 let activeSessions = [];
 let mixerAudioContext = null;
+updateAccountUI();
 
 function rememberCompletedJob(id, name) {
   try {
