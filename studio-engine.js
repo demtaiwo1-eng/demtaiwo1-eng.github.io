@@ -89,12 +89,12 @@
     host.addEventListener('pointerdown',event=>{
       const clip=event.target.closest('.studio-timeline-clip');if(!clip)return;
       const track=tracks.find(t=>t.id===clip.dataset.track);if(!track)return;
-      selectedTimelineTrackId=track.id;host.querySelectorAll('.studio-timeline-clip.is-selected').forEach(x=>x.classList.remove('is-selected'));clip.classList.add('is-selected');updateTimelineSelection();const handle=event.target.closest('.studio-clip-trim-handle');timelineDrag={track,clip,mode:handle?.dataset.edge||'move',pointerId:event.pointerId,startX:event.clientX,startOffset:Number(track.offset)||0,startTrimStart:Number(track.trimStart)||0,startTrimEnd:effectiveTrimEnd(track),moved:false};
+      pushUndo();selectedTimelineTrackId=track.id;host.querySelectorAll('.studio-timeline-clip.is-selected').forEach(x=>x.classList.remove('is-selected'));clip.classList.add('is-selected');updateTimelineSelection();const handle=event.target.closest('.studio-clip-trim-handle');timelineDrag={track,clip,mode:handle?.dataset.edge||'move',pointerId:event.pointerId,startX:event.clientX,startOffset:Number(track.offset)||0,startTrimStart:Number(track.trimStart)||0,startTrimEnd:effectiveTrimEnd(track),moved:false};
       clip.setPointerCapture?.(event.pointerId);event.preventDefault();
     });
     host.addEventListener('pointermove',event=>{
       if(!timelineDrag||event.pointerId!==timelineDrag.pointerId)return;
-      let delta=(event.clientX-timelineDrag.startX)/timelineScale();if(Math.abs(event.clientX-timelineDrag.startX)>2)timelineDrag.moved=true;if(timelineSnap)delta=Math.round(delta*10)/10;const t=timelineDrag.track;
+      let delta=(event.clientX-timelineDrag.startX)/timelineScale();if(Math.abs(event.clientX-timelineDrag.startX)>2)timelineDrag.moved=true;if(timelineSnap){const grid=60/Math.max(40,Math.min(240,timelineBpm))/4;delta=Math.round(delta/grid)*grid;}const t=timelineDrag.track;
       if(timelineDrag.mode==='left'){const d=clamp(delta,-timelineDrag.startTrimStart,timelineDrag.startTrimEnd-timelineDrag.startTrimStart-.05);t.trimStart=Math.max(0,timelineDrag.startTrimStart+d);t.offset=Math.max(0,timelineDrag.startOffset+d);}
       else if(timelineDrag.mode==='right'){t.trimEnd=clamp(timelineDrag.startTrimEnd+delta,timelineDrag.startTrimStart+.05,Number.isFinite(t.audio.duration)?t.audio.duration:3600);}
       else t.offset=clamp(timelineDrag.startOffset+delta,0,3600);
