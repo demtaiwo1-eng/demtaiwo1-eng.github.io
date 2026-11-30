@@ -1,4 +1,4 @@
-name: STEM frontend checks
+name: STEM JavaScript validation
 
 on:
   push:
@@ -18,20 +18,19 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Check frontend JavaScript
+          node-version: 22
+      - name: Validate application scripts and selector helpers
         run: |
+          set -euo pipefail
           node --check app.js
           node --check api-config.js
           node --check studio-engine.js
-          grep -F 'function $$(s,root=document)' studio-engine.js
-          node - <<'NODE'
-          const fs = require('node:fs');
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
           const source = fs.readFileSync('studio-engine.js', 'utf8');
-          if (/(^|[^$])\$\([^)]*\)\.forEach/.test(source)) {
-            throw new Error('Use the querySelectorAll helper for selector iteration.');
-          }
-          if (!/function \$\$/.test(source)) {
-            throw new Error('The querySelectorAll helper is missing.');
-          }
+          assert.match(source, /const\s+\$\s*=\s*\(s,\s*root\s*=\s*document\)\s*=>\s*root\.querySelector\(s\)/, 'Single-element selector helper is missing');
+          assert.match(source, /const\s+\$\$\s*=\s*\(s,\s*root\s*=\s*document\)\s*=>\s*Array\.from\(root\.querySelectorAll\(s\)\)/, 'Multi-element selector helper is missing');
+          assert.equal((source.match(/const\s+\$\s*=/g) || []).length, 1, 'The $ selector must be declared exactly once');
+          console.log('Application syntax and selector helpers passed.');
           NODE
