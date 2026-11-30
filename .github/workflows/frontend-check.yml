@@ -22,9 +22,11 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const html = fs.readFileSync('upload.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
-          assert.equal(scripts.length, 1, 'Upload page must contain exactly one inline script');
-          fs.writeFileSync('/tmp/stem-upload-page.js', scripts[0][1]);
+          const start = html.indexOf('<script>');
+          const end = html.indexOf('</script>', start);
+          assert.ok(start >= 0 && end > start, 'Upload page inline script is missing');
+          assert.equal(html.indexOf('<script>', start + 1), -1, 'Unexpected second inline script');
+          fs.writeFileSync('/tmp/stem-upload-page.js', html.slice(start + 8, end));
           console.log('Extracted upload page script for syntax validation.');
           NODE
           node --check /tmp/stem-upload-page.js
