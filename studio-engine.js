@@ -425,7 +425,7 @@
     const button=event?.currentTarget||$('#studio-save');if(button){button.disabled=true;button.textContent='Uploading project…';}
     try{
       const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const ext=(track.file instanceof File?track.file.name.match(/\.[a-z0-9]{2,5}$/i)?.[0]:null)||'.wav';files.push({blob,name:(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext,type:blob.type||'audio/wav'});}
-      const data=settings(),body=new FormData();body.append('name',sessionName||'Untitled session');body.append('metadata',JSON.stringify(data));files.forEach(file=>body.append('assets',file.blob,file.name));
+      const data=settings(),body=new FormData();body.append('name',sessionName||'Untitled session');if(currentSessionId)body.append('projectId',currentSessionId);body.append('metadata',JSON.stringify(data));files.forEach(file=>body.append('assets',file.blob,file.name));
       const saved=await studioApi('/api/studio/projects',{method:'POST',body});const result=await saved.json();if(!saved.ok)throw new Error(result.error||'Project upload failed.');
       currentSessionId=result.id;await refreshProjectPickers();setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Available in Vocal and Mastering Consoles from any device after signing in.');
     }catch(error){setStatus('Could not save cloud project: '+error.message,true);}
