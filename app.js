@@ -805,12 +805,13 @@ async function loadResults(id) {
     const title = document.createElement('h3');
     title.textContent = String(item.stem || 'Audio stem').toUpperCase();
     const meta = document.createElement('p');
-    meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', String(data.outputFormat || 'audio').toUpperCase()].filter(Boolean).join(' · ');
+    const fileFormat = String(item.fileName || '').split('.').pop().toUpperCase() || String(data.outputFormat || 'AUDIO').toUpperCase();
+    meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', fileFormat].filter(Boolean).join(' · ');
     const download = document.createElement('a');
     download.className = 'secondary result-download';
     download.href = assetUrl(item.streamUrl) + '?download=1';
     download.download = item.fileName || (item.stem + '.' + data.outputFormat);
-    download.textContent = 'Download ' + String(data.outputFormat || '').toUpperCase();
+    download.textContent = 'Download ' + fileFormat;
     card.append(title, meta, download);
     grid.appendChild(card);
   }
