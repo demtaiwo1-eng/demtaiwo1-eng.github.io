@@ -2,7 +2,7 @@
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
   const tracks = [];
-  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0, currentSessionId = null;
+  let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0, currentSessionId = null, timelineZoom = 24, timelinePlayhead = 0, timelineDrag = null;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
@@ -19,6 +19,11 @@
       <div class="pro-studio-head"><div><div class="eyebrow">STEM · THREE-CONSOLE ENGINEERING SUITE</div><h2>Professional audio engineering</h2><p>Three focused workspaces. Keep instruments, vocals and final mastering duties separate while retaining one aligned session and non-destructive processing.</p></div><span class="pro-studio-tag">COMPACT · NON-DESTRUCTIVE</span></div>
       <div class="studio-workflow-progress" aria-label="Production workflow progress"><div class="studio-workflow-step is-current" data-workflow-step="instruments" role="button" tabindex="0" aria-label="Open Instrument console"><span>01</span><strong>Instrumentals</strong><small>Shape the music</small></div><div class="studio-workflow-connector"></div><div class="studio-workflow-step" data-workflow-step="vocals" role="button" tabindex="0" aria-label="Open Vocal console"><span>02</span><strong>Vocals</strong><small>Record & enhance</small></div><div class="studio-workflow-connector"></div><div class="studio-workflow-step" data-workflow-step="mix" role="button" tabindex="0" aria-label="Open Mixdown console"><span>03</span><strong>Mixdown</strong><small>Balance all tracks</small></div><div class="studio-workflow-connector"></div><div class="studio-workflow-step" data-workflow-step="master" role="button" tabindex="0" aria-label="Open Mastering console"><span>04</span><strong>Mastering</strong><small>Polish &amp; export</small></div></div>
       <nav class="studio-console-nav" aria-label="Engineering consoles"><button type="button" class="studio-console-tab is-active" data-console="instruments" aria-pressed="true"><span>01</span> Instrument console</button><button type="button" class="studio-console-tab" data-console="vocals" aria-pressed="false"><span>02</span> Vocal console</button><button type="button" class="studio-console-tab" data-console="mix" aria-pressed="false"><span>03</span> Mixdown</button><button type="button" class="studio-console-tab" data-console="master" aria-pressed="false"><span>04</span> Mastering</button></nav>
+      <section class="studio-timeline" aria-label="Multitrack arrangement timeline">
+        <div class="studio-timeline-head"><div><span class="studio-console-kicker">ARRANGEMENT · MULTITRACK TIMELINE</span><h3>Arrange your sounds</h3><p>Drag any audio clip left or right to place it wherever it belongs. All tracks stay independent.</p></div><div class="studio-timeline-zoom"><button type="button" id="studio-timeline-zoom-out" aria-label="Zoom out">−</button><span id="studio-timeline-zoom-label">1×</span><button type="button" id="studio-timeline-zoom-in" aria-label="Zoom in">＋</button><button type="button" id="studio-timeline-home">Fit session</button></div></div>
+        <div class="studio-timeline-scroll" id="studio-timeline-scroll"><div class="studio-timeline-grid" id="studio-timeline-grid"><div class="studio-timeline-ruler"><span>TRACK</span><div class="studio-timeline-ruler-track" id="studio-timeline-ruler"></div></div><div id="studio-timeline-lanes"><div class="studio-timeline-empty">Add audio tracks to create your arrangement.</div></div><div id="studio-timeline-playhead" class="studio-timeline-playhead" aria-hidden="true"></div></div></div>
+        <p class="studio-timeline-hint">Tip: drag a clip to reposition it. Use the time ruler to jump playback to any point. Your clip positions are saved with the project.</p>
+      </section>
       <div class="studio-vocal-tools studio-account-panel"><label>STEM TEST ACCOUNT USERNAME<input id="studio-login-user" autocomplete="username" value="Abcdefghij"></label><label>PASSWORD<input id="studio-login-pass" type="password" autocomplete="current-password" value=""></label><button type="button" class="mixer-transport-button is-primary" id="studio-login">Sign in to save projects</button><button type="button" class="mixer-transport-button" id="studio-logout" hidden>Sign out</button><span id="studio-account-status" role="status">Sign in to access your private cloud project library.</span></div>
       <section class="studio-console is-active" data-console-panel="instruments"><div class="studio-console-heading"><div><span class="studio-console-kicker">PHASE 1 · INSTRUMENTAL ENGINEERING</span><h3>Instrument &amp; sound design desk</h3><p>Shape drums, bass, guitars, keys, strings, synths and effects. Select a function to focus the controls you need.</p></div><label class="studio-function-select">PROCESSING FOCUS<select id="instrument-focus"><option value="all">Full channel controls</option><option value="tone">EQ &amp; filtering</option><option value="dynamics">Compression &amp; dynamics</option><option value="space">Stereo &amp; ambience</option><option value="cleanup">AI-stem cleanup review</option></select></label></div>
       <div class="studio-import"><label class="studio-file-label" for="studio-zip">Add a multitrack ZIP package</label><input id="studio-zip" type="file" accept=".zip,application/zip"><label class="studio-file-label" for="studio-files">Or add individual audio tracks</label><input id="studio-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add selected tracks</button><button type="button" id="studio-save" class="mixer-transport-button">Save session</button><button type="button" id="studio-restore" class="mixer-transport-button">Restore session</button></div>
@@ -54,6 +59,7 @@
       <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
     const mount=$('#engineering-room-mount'); const workspace=$('.workspace'); if(mount) mount.appendChild(host); else if(workspace) workspace.insertBefore(host, $('#upload-form')); else throw new Error('STEM Engineering Room mount is missing.');
+    drawTimeline();
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
     host.addEventListener('click',event=>{
@@ -72,7 +78,36 @@
       showConsole(control.dataset.workflowStep);
       $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
     });
-    $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
+    $('#studio-timeline-zoom-in').addEventListener('click',()=>setTimelineZoom(timelineZoom*1.25));
+    $('#studio-timeline-zoom-out').addEventListener('click',()=>setTimelineZoom(timelineZoom/1.25));
+    $('#studio-timeline-home').addEventListener('click',()=>{const scroll=$('#studio-timeline-scroll');setTimelineZoom(24);if(scroll)scroll.scrollLeft=0;});
+    $('#studio-timeline-ruler').addEventListener('click',e=>seekTimeline(e.clientX));
+    host.addEventListener('pointerdown',event=>{
+      const clip=event.target.closest('.studio-timeline-clip');if(!clip)return;
+      const track=tracks.find(t=>t.id===clip.dataset.track);if(!track)return;
+      timelineDrag={track,clip,pointerId:event.pointerId,startX:event.clientX,startOffset:Number(track.offset)||0,moved:false};
+      clip.setPointerCapture?.(event.pointerId);event.preventDefault();
+    });
+    host.addEventListener('pointermove',event=>{
+      if(!timelineDrag||event.pointerId!==timelineDrag.pointerId)return;
+      const delta=(event.clientX-timelineDrag.startX)/timelineScale();
+      if(Math.abs(event.clientX-timelineDrag.startX)>2)timelineDrag.moved=true;
+      const next=clamp(timelineDrag.startOffset+delta,0,3600);
+      timelineDrag.track.offset=Math.round(next*100)/100;
+      timelineDrag.clip.style.left=(timelineDrag.track.offset*timelineScale())+'px';
+      const label=timelineDrag.clip.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label small');
+      if(label)label.textContent=(timelineDrag.track.category||'other')+' · '+timelineDrag.track.offset.toFixed(2)+' s';
+      const slider=timelineDrag.track.element?.querySelector('[data-p="offset"]');
+      if(slider){slider.value=timelineDrag.track.offset;const output=slider.parentElement.querySelector('output');if(output)output.textContent=timelineDrag.track.offset.toFixed(2)+' s';}
+      updateCount();
+    });
+    const finishTimelineDrag=event=>{
+      if(!timelineDrag||event.pointerId!==timelineDrag.pointerId)return;
+      const moved=timelineDrag.moved;timelineDrag=null;
+      if(moved){invalidateMasterQC();drawTimeline();setStatus('Clip position updated. Save the session to keep this arrangement in your cloud project.');}
+    };
+    host.addEventListener('pointerup',finishTimelineDrag);host.addEventListener('pointercancel',finishTimelineDrag);
+        $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
     $('#studio-next-master').addEventListener('click',e=>continueWorkflow('mix',e.currentTarget));
     $('#studio-create-premaster').addEventListener('click',e=>renderMixdownAndContinue(e.currentTarget));
     $('#studio-back-vocals').addEventListener('click',()=>showConsole('vocals'));
@@ -332,6 +367,50 @@
     try{for(const id of selected)await restoreSettings(id,'vocals');showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();}
     catch(error){setStatus('Could not load cloud project: '+error.message,true);}
   }
+  function timelineScale(){return timelineZoom;}
+  function drawTimeline(){
+    const lanes=$('#studio-timeline-lanes'),grid=$('#studio-timeline-grid'),ruler=$('#studio-timeline-ruler');
+    if(!lanes||!grid||!ruler)return;
+    const longest=Math.max(60,...tracks.map(t=>(Number.isFinite(t.audio.duration)?t.audio.duration:30)+Math.max(0,t.offset||0)));
+    const width=Math.max(1200,Math.ceil(Math.min(3600,longest+10)*timelineScale()));
+    grid.style.width=(136+width)+'px';
+    ruler.style.width=width+'px';ruler.replaceChildren();
+    const tickStep=timelineScale()>=48?5:10;
+    for(let sec=0;sec<=Math.min(3600,longest+10);sec+=tickStep){
+      const tick=document.createElement('span');tick.className='studio-timeline-tick';tick.style.left=(sec*timelineScale())+'px';tick.textContent=fmt(sec);ruler.append(tick);
+    }
+    lanes.replaceChildren();
+    if(!tracks.length){const empty=document.createElement('div');empty.className='studio-timeline-empty';empty.textContent='Add audio tracks to create your arrangement.';lanes.append(empty);}
+    tracks.forEach(t=>{
+      const lane=document.createElement('div');lane.className='studio-timeline-lane';lane.dataset.track=t.id;
+      const label=document.createElement('div');label.className='studio-timeline-track-label';
+      const name=document.createElement('strong');name.textContent=t.name;
+      const kind=document.createElement('small');kind.textContent=(t.category||'other')+' · '+Number(t.offset||0).toFixed(2)+' s';
+      label.append(name,kind);
+      const area=document.createElement('div');area.className='studio-timeline-track-area';area.style.width=width+'px';
+      const clip=document.createElement('button');clip.type='button';clip.className='studio-timeline-clip';clip.dataset.track=t.id;
+      const seconds=Number.isFinite(t.audio.duration)?t.audio.duration:30;
+      clip.style.left=(Math.max(0,t.offset||0)*timelineScale())+'px';
+      clip.style.width=Math.max(30,seconds*timelineScale())+'px';
+      clip.title='Drag to move '+t.name+' along the timeline';
+      const wave=document.createElement('span');wave.className='studio-timeline-wave';
+      const caption=document.createElement('strong');caption.textContent=t.name;
+      clip.append(wave,caption);area.append(clip);lane.append(label,area);lanes.append(lane);
+    });
+    const playhead=$('#studio-timeline-playhead');if(playhead)playhead.style.left=(136+timelinePlayhead*timelineScale())+'px';
+    const zoomLabel=$('#studio-timeline-zoom-label');if(zoomLabel)zoomLabel.textContent=(timelineZoom/24).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'×';
+  }
+  function setTimelineZoom(next){
+    const scroll=$('#studio-timeline-scroll'),before=scroll?scroll.scrollLeft:0;
+    timelineZoom=clamp(next,8,96);drawTimeline();
+    if(scroll)scroll.scrollLeft=before*(timelineZoom/(timelineZoom===next?timelineZoom:timelineZoom));
+  }
+  function seekTimeline(clientX){
+    const ruler=$('#studio-timeline-ruler'),scroll=$('#studio-timeline-scroll');if(!ruler||!scroll)return;
+    const rect=ruler.getBoundingClientRect(),seconds=clamp((clientX-rect.left+scroll.scrollLeft)/timelineScale(),0,3600);
+    tracks.forEach(t=>{try{t.audio.currentTime=Math.min(Math.max(0,seconds-(t.offset||0)),t.audio.duration||seconds);}catch(_){}});
+    timelinePlayhead=seconds;updateStudioClock();
+  }
   function drawTrack(t){
     const root=t.category==='vocals'?$('#studio-vocal-list'):$('#studio-track-list'); $('.studio-empty',root)?.remove();
     const el=document.createElement('article'); el.className='studio-track'; el.dataset.track=t.id;
@@ -378,11 +457,12 @@
     $('.studio-mute',el).addEventListener('click',e=>{invalidateMasterQC();t.mute=!t.mute;e.currentTarget.classList.toggle('is-active',t.mute);e.currentTarget.setAttribute('aria-pressed',String(t.mute));updateGraph();});
     $('.studio-solo',el).addEventListener('click',e=>{invalidateMasterQC();t.solo=!t.solo;e.currentTarget.classList.toggle('is-active',t.solo);e.currentTarget.setAttribute('aria-pressed',String(t.solo));updateGraph();});
     $('.studio-phase',el).addEventListener('click',e=>{invalidateMasterQC();t.invert=!t.invert;e.currentTarget.classList.toggle('is-active',t.invert);e.currentTarget.setAttribute('aria-pressed',String(t.invert));updateGraph();});
-    $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{invalidateMasterQC();const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'||key==='lowFreq'||key==='midFreq'||key==='highFreq'?t[key]+' Hz':key==='midQ'?t.midQ.toFixed(1):key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='offset'?t.offset.toFixed(2)+' s':key==='level'?t.level.toFixed(2):key.startsWith('fx')?Math.round(t[key])+'%':t[key]+' dB';updateGraph();}));
+    $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{invalidateMasterQC();const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'||key==='lowFreq'||key==='midFreq'||key==='highFreq'?t[key]+' Hz':key==='midQ'?t.midQ.toFixed(1):key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='offset'?t.offset.toFixed(2)+' s':key==='level'?t.level.toFixed(2):key.startsWith('fx')?Math.round(t[key])+'%':t[key]+' dB';updateGraph();if(key==='offset')drawTimeline();}));
     $('#studio-track-list').append(el);
     t.element=el;
     filterTrackLists();
-    t.audio.addEventListener('loadedmetadata',()=>{$('.studio-track-time',el).textContent=fmt(t.audio.duration||0);});
+    t.audio.addEventListener('loadedmetadata',()=>{$('.studio-track-time',el).textContent=fmt(t.audio.duration||0);drawTimeline();});
+    drawTimeline();
   }
   function $$(s,root=document){return Array.from(root.querySelectorAll(s));}
   function removeTrack(id){const i=tracks.findIndex(t=>t.id===id);if(i<0)return;const [t]=tracks.splice(i,1);invalidateMasterQC();t.audio.pause();if(t.nodes){Object.values(t.nodes).forEach(node=>{try{node&&node.disconnect();}catch(_){}});t.nodes.fx?.voices?.forEach(v=>{try{v.lfo.stop();v.lfo.disconnect();}catch(_){}});Object.values(t.nodes.fx||{}).forEach(group=>{if(Array.isArray(group))group.forEach(item=>Object.values(item).forEach(node=>{try{node?.disconnect?.();}catch(_){}}));else if(group&&typeof group==='object')Object.values(group).forEach(node=>{try{node?.disconnect?.();}catch(_){}});});}if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element.remove();updateCount();if(!tracks.length)$('#studio-track-list').innerHTML='<div class="studio-empty">Add individual vocal, instrument or stem files to start a multitrack session.</div>';updateGraph();}
@@ -480,7 +560,7 @@
   async function playAll(){try{graph();const active=tracks.filter(t=>!t.mute&&(!tracks.some(x=>x.solo)||t.solo));if(!active.length)throw new Error('All tracks are muted.');const timeline=Math.max(0,...active.map(t=>Math.max(0,(t.audio.currentTime||0)-t.offset)));active.forEach(t=>{try{t.audio.currentTime=Math.min(t.offset+timeline,Math.max(0,t.audio.duration||t.offset+timeline));}catch(_){}});await Promise.all(active.map(t=>t.audio.play()));$('#studio-play').textContent='Ⅱ Playing';setStatus('Session playing. Use Pause to hold the timeline or Stop to return to each track start.');meterLoop();}catch(e){setStatus(e.message,true);}}
   function pauseAll(){tracks.forEach(t=>t.audio.pause());$('#studio-play').textContent='▶ Resume session';if(raf)cancelAnimationFrame(raf);updateStudioClock();setStatus('Session paused. Resume keeps the current alignment.');}
   function seekAll(){const duration=Math.max(0,...tracks.map(t=>(t.audio.duration||0)+t.offset)),timeline=Number($('#studio-seek').value)/1000*duration;tracks.forEach(t=>{try{t.audio.currentTime=Math.min(t.offset+timeline,t.audio.duration||t.offset+timeline);}catch(_){}});updateStudioClock();}
-  function updateStudioClock(){const duration=Math.max(0,...tracks.map(t=>(t.audio.duration||0)+t.offset)),timeline=Math.max(0,...tracks.map(t=>Math.max(0,(t.audio.currentTime||0)-t.offset)));$('#studio-clock').textContent=fmt(timeline)+' / '+fmt(duration);$('#studio-seek').value=duration?String(Math.round(timeline/duration*1000)):'0';}
+  function updateStudioClock(){const duration=Math.max(0,...tracks.map(t=>(t.audio.duration||0)+t.offset)),timeline=Math.max(0,...tracks.map(t=>Math.max(0,(t.audio.currentTime||0)-t.offset)));timelinePlayhead=timeline;$('#studio-clock').textContent=fmt(timeline)+' / '+fmt(duration);$('#studio-seek').value=duration?String(Math.round(timeline/duration*1000)):'0';const playhead=$('#studio-timeline-playhead');if(playhead)playhead.style.left=(136+timeline*timelineScale())+'px';}
   function stopAll(){tracks.forEach(t=>{t.audio.pause();try{t.audio.currentTime=t.offset;}catch(_){}});if(raf)cancelAnimationFrame(raf);$('#studio-play').textContent='▶ Play session';updateStudioClock();setStatus('Playback stopped.');}
   function meterLoop(){if(!analyser)return;const vocalTracks=tracks.filter(t=>t.category==='vocals'&&!t.mute&&t.nodes?.vocalSense&&(!tracks.some(x=>x.solo)||t.solo));let vocalRms=0;if(duckEnabled&&vocalTracks.length){for(const t of vocalTracks){const d=new Float32Array(t.nodes.vocalSense.fftSize);t.nodes.vocalSense.getFloatTimeDomainData(d);let sum=0;for(let i=0;i<d.length;i++)sum+=d[i]*d[i];vocalRms=Math.max(vocalRms,Math.sqrt(sum/d.length));}}const vocalDb=20*Math.log10(Math.max(vocalRms,1e-8));const reduction=duckEnabled?clamp((vocalDb-duckThreshold)/12,0,1)*duckAmount:0;const target= Math.pow(10,-reduction/20);liveDuckGain+=(target-liveDuckGain)*(target<liveDuckGain?clamp(1-Math.exp(-.016/(duckAttack/1000)),0,1):clamp(1-Math.exp(-.016/(duckRelease/1000)),0,1));tracks.filter(t=>t.category!=='vocals'&&t.nodes?.gain).forEach(t=>{const solo=tracks.some(x=>x.solo);const audible=!t.mute&&(!solo||t.solo)&&(!backingMuted)&&(!backingSolo||t.category!=='vocals');t.nodes.gain.gain.setTargetAtTime(audible?t.level*backingLevel*liveDuckGain*(t.invert?-1:1):0,ctx.currentTime,.012);});const duckStatus=$('#studio-duck-status');if(duckStatus)duckStatus.textContent=duckEnabled&&vocalTracks.length?'Vocal space active · '+reduction.toFixed(1)+' dB instrumental reduction':'Ready · add or play a vocal to activate automatic ducking.';const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);let peak=0,sum=0;data.forEach(v=>{peak=Math.max(peak,Math.abs(v));sum+=v*v;});const peakDb=20*Math.log10(Math.max(peak,1e-8)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/data.length),1e-8));$('#studio-master-meter').textContent='Peak '+peakDb.toFixed(1)+' dBFS · RMS '+rmsDb.toFixed(1)+' dBFS';const pct=clamp((peakDb+60)/60*100,0,100),fill=$('#studio-output-meter-fill'),meter=$('.studio-output-meter'),warning=$('#studio-clip-warning');if(fill)fill.style.width=pct+'%';if(meter)meter.setAttribute('aria-valuenow',String(Math.round(pct)));if(warning){warning.textContent=peakDb>=-1?'CLIP RISK · Output is at or above −1 dBFS. Reduce track or master gain.':peakDb>=-6?'HEADROOM LOW · Peaks are approaching the ceiling. Check transients.':peakDb>=-12?'Healthy peak margin · Continue checking the mix by ear.':'Low output level · Raise gain only if the source needs it.';warning.classList.toggle('is-danger',peakDb>=-1);warning.classList.toggle('is-warning',peakDb>=-6&&peakDb< -1);}updateStudioClock();raf=requestAnimationFrame(meterLoop);}
   function encodeWav(buffer,bitDepth=24){const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length,bytes=bitDepth===16?2:3,view=new DataView(new ArrayBuffer(44+frames*channels*bytes));const str=(o,s)=>{for(let i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i));};str(0,'RIFF');view.setUint32(4,36+frames*channels*bytes,true);str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,rate,true);view.setUint32(28,rate*channels*bytes,true);view.setUint16(32,channels*bytes,true);view.setUint16(34,bitDepth,true);str(36,'data');view.setUint32(40,frames*channels*bytes,true);let off=44;for(let i=0;i<frames;i++)for(let c=0;c<channels;c++){const x=clamp(buffer.getChannelData(c)[i],-1,1);if(bitDepth===16){view.setInt16(off,Math.round(x<0?x*32768:x*32767),true);off+=2;}else{const v=Math.round(x<0?x*8388608:x*8388607);view.setUint8(off,v&255);view.setUint8(off+1,(v>>8)&255);view.setUint8(off+2,(v>>16)&255);off+=3;}}return new Blob([view],{type:'audio/wav'});}
