@@ -1,7 +1,6 @@
 (function () {
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
-  const $$ = (s, root=document) => Array.from(root.querySelectorAll(s));
   const tracks = [];
   let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0, currentSessionId = null;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
