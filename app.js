@@ -131,7 +131,7 @@ form.addEventListener('submit', async event => {
       retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
       storeFingerprintForResuming: false,
       removeFingerprintOnSuccess: true,
-      headers: { apikey: window.STEM_SUPABASE_KEY, Authorization: 'Bearer ' + window.STEM_SUPABASE_KEY },
+      headers: { apikey: window.STEM_SUPABASE_KEY, Authorization: 'Bearer ' + session.upload.accessToken },
       metadata: { bucketName: session.upload.bucket, objectName: session.upload.path, contentType: file.type || 'application/octet-stream' },
       onProgress: (sent, total) => {
         const percent = Math.round(sent / total * 100);
@@ -139,6 +139,7 @@ form.addEventListener('submit', async event => {
         $('#upload-stage').textContent = 'Resumable secure upload · ' + percent + '%';
       },
       onError: error => {
+        fetch(window.STEM_API_BASE + '/api/jobs/' + session.id + '/abort', { method: 'POST', headers: { apikey: window.STEM_SUPABASE_KEY } }).catch(() => {});
         isUploading = false;
         $('#upload-stage').textContent = 'Upload interrupted: ' + error.message;
         $('#job-state').textContent = 'ERROR';
