@@ -609,8 +609,9 @@
         const gain=off.createGain();gain.gain.value=track.level*(track.invert?-1:1);
         const pan=off.createStereoPanner();pan.pan.value=track.pan;
         source.connect(gain);
+        const rackOutput=off.createGain();createPluginRack(off,gain,rackOutput,track.plugins||[]);
         const enhanced={...track,category:'vocals',fxChoir:Math.max(Number(track.fxChoir)||0,kind==='choir'?84:syntheticChorus?78:55),fxDouble:Math.max(Number(track.fxDouble)||0,kind==='choir'?58:syntheticChorus?54:38),fxWidth:Math.max(Number(track.fxWidth)||0,kind==='choir'?82:syntheticChorus?78:55),fxDelay:Math.max(Number(track.fxDelay)||0,syntheticChorus?10:6)};
-        makeVocalFxChain(off,gain,pan,enhanced);pan.connect(bus);
+        makeVocalFxChain(off,rackOutput,pan,enhanced);pan.connect(bus);
         source.start(Math.max(0,track.offset));
       });
       const rendered=await off.startRendering();
