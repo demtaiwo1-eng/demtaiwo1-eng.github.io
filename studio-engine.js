@@ -532,7 +532,7 @@
       }
       const saved=await studioApi('/api/studio/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,name:sessionName||'Untitled session',metadata:data,assets})});
       const result=await saved.json();if(!saved.ok)throw new Error(result.error||'Project upload failed.');
-      currentSessionId=result.id;await refreshProjectPickers();setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Available in every production stage from any device after signing in.');return true;
+      currentSessionId=result.id;try{await refreshProjectPickers();}catch(refreshError){setStatus('Project saved successfully. The saved-project lists could not refresh yet: '+refreshError.message,true);}setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Available in every production stage from any device after signing in.');return true;
     }catch(error){setStatus('Could not save cloud project: '+error.message,true);return false;}
     finally{if(button){button.disabled=false;button.textContent=buttonLabel;}}
   }
