@@ -239,16 +239,9 @@ async function downloadZip(event) {
   event.preventDefault();
   try {
     const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/download');
-    if (!response.ok) throw new Error('Could not download the completed stem pack.');
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'STEM-results.zip';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const data = await response.json();
+    if (!response.ok || !data.downloadUrl) throw new Error(data.error || 'Could not prepare the completed stem pack.');
+    window.location.assign(data.downloadUrl);
   } catch (error) {
     setMessage(error.message);
   }
@@ -520,7 +513,7 @@ async function loadResults(id) {
       channel.audio.controls = true;
       channel.audio.className = 'mixer-native-audio';
       channel.audio.crossOrigin = 'anonymous';
-      channel.audio.src = apiBase + item.streamUrl;
+      channel.audio.src = String(item.streamUrl).startsWith('http') ? item.streamUrl : apiBase + item.streamUrl;
       channel.audio.setAttribute('aria-label', item.stem + ' stem for ' + trackName);
       channel.audio.addEventListener('loadedmetadata', () => {
         updateSessionClock(session);
@@ -654,7 +647,7 @@ async function loadResults(id) {
       const footer = document.createElement('div');
       footer.className = 'mixer-channel-footer';
       const download = document.createElement('a');
-      download.href = apiBase + item.streamUrl + '?download=1';
+      download.href = (String(item.streamUrl).startsWith('http') ? item.streamUrl : apiBase + item.streamUrl) + '?download=1';
       download.download = item.fileName || (item.stem + '.' + data.outputFormat);
       download.textContent = 'Download stem ↓';
       footer.append(download);
@@ -686,7 +679,7 @@ async function loadResults(id) {
   }
 
   if (window.STEMStudio && typeof window.STEMStudio.addStemTracks === 'function') {
-    window.STEMStudio.addStemTracks(data.files || [], apiBase);
+    window.STEMStudio.addStemTracks(data.files || [], '');
     const studioTracks=(data.studioAssets||[]).filter(item=>item.streamUrl||item.downloadUrl).map(item=>({
       ...item,
       stem:'vocals',
