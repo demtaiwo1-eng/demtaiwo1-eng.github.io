@@ -873,9 +873,13 @@ function showMessage(value) {
 checkService();
 setInterval(checkService, 30000);
 try {
-  const savedJob = localStorage.getItem('stemActiveJob');
+  const requestedJob = new URLSearchParams(window.location.search).get('job');
+  const savedJob = requestedJob && /^[0-9a-f-]{36}$/i.test(requestedJob)
+    ? requestedJob
+    : localStorage.getItem('stemActiveJob');
   if (savedJob && /^[0-9a-f-]{36}$/i.test(savedJob)) {
-    rememberCompletedJob(savedJob, 'Previous STEM job');
+    rememberCompletedJob(savedJob, requestedJob ? 'QC reworked recording' : 'Previous STEM job');
+    if (requestedJob) localStorage.setItem('stemActiveJob', requestedJob);
     activeJob = savedJob;
     jobPanel.hidden = false;
     $('#job-title').textContent = 'Restoring your STEM session';
