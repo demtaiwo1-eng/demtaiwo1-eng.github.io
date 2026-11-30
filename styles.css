@@ -490,3 +490,10 @@
 #engineering-room-mount .studio-clip-fade-out{right:0;clip-path:polygon(0 100%,100% 0,0 0);border-right:0;border-left:1px solid #effff0aa}
 #engineering-room-mount .studio-timeline-clip .studio-timeline-wave{z-index:0}
 #engineering-room-mount .studio-timeline-clip strong{z-index:2}
+
+/* Advanced engineering controls */
+#engineering-room-mount .studio-timeline-editbar>label{color:#c9d8e7;font-size:10px}
+#engineering-room-mount .studio-timeline-editbar input[type=number]{width:70px;min-width:58px;min-height:34px;padding:5px 7px;border:1px solid #526b83;border-radius:7px;background:#091a2a;color:#f4f8fc;font:inherit;font-variant-numeric:tabular-nums}
+#engineering-room-mount #studio-undo:disabled,#engineering-room-mount #studio-redo:disabled{opacity:.4;cursor:not-allowed}
+#engineering-room-mount #studio-crossfade{border-color:#7bbaaa;background:#174f4a}
+@media(max-width:650px){#engineering-room-mount .studio-timeline-editbar>label{min-height:38px}#engineering-room-mount .studio-timeline-editbar input[type=number]{width:80px}}
