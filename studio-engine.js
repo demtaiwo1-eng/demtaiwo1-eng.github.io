@@ -7,7 +7,7 @@
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
   let studioToken = null;
-  const studioApi = (path, options={}) => fetch(apiBaseForStudio()+path,{...options,headers:{...(options.headers||{}),...(studioToken?{Authorization:'Bearer '+studioToken}:{})}});
+  const studioApi = (path, options={}) => fetch(apiBaseForStudio()+path,{...options,headers:{apikey:window.STEM_SUPABASE_KEY,...(options.headers||{}),...(studioToken?{Authorization:'Bearer '+studioToken}:{})}});
   function makeId(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2);}
   function buildShell(){
     const host=document.createElement('section'); host.className='pro-studio'; host.id='pro-studio';
