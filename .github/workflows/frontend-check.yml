@@ -38,7 +38,7 @@ jobs:
           const studio = fs.readFileSync('studio-engine.js', 'utf8');
           const app = fs.readFileSync('app.js', 'utf8');
           const css = fs.readFileSync('styles.css', 'utf8');
-          const html = fs.readFileSync('index.html', 'utf8');
+          const html = fs.readFileSync('engineering-room.html', 'utf8');
           for (const marker of [
             'studio-category', 'studio-role', 'studio-section',
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
