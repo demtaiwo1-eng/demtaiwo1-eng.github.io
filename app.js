@@ -2,6 +2,47 @@ const $ = selector => document.querySelector(selector);
 const apiBase = String(window.STEM_SEPARATION_API_BASE || 'https://stem-api-o0ij.onrender.com').replace(/\/$/, '');
 
 let jobServiceOnline = false;
+let stemAccessToken = '';
+let stemAccount = null;
+const loginForm = $('#separation-login');
+const accountStatus = $('#separation-account-status');
+const loginButton = $('#separation-login-button');
+const logoutButton = $('#separation-logout');
+try { stemAccessToken = sessionStorage.getItem('stemSeparationToken') || ''; stemAccount = JSON.parse(sessionStorage.getItem('stemSeparationAccount') || 'null'); } catch (_) {}
+function updateAccountUI() {
+  const signedIn = !!stemAccessToken && !!stemAccount;
+  if (accountStatus) accountStatus.textContent = signedIn ? 'Signed in as ' + stemAccount.username + ' · uploads and results are private to this account.' : 'Sign in to enable secure uploads and your private job library.';
+  if (loginButton) loginButton.hidden = signedIn;
+  if (logoutButton) logoutButton.hidden = !signedIn;
+  if (loginForm) loginForm.querySelectorAll('label').forEach(label => label.hidden = signedIn);
+  if (button) button.disabled = !jobServiceOnline || !signedIn || isUploading;
+}
+if (loginForm) loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const username = $('#separation-username').value.trim();
+  const password = $('#separation-password').value;
+  if (!username || !password) return;
+  loginButton.disabled = true; loginButton.textContent = 'Signing in…';
+  try {
+    const response = await fetch(apiBase + '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username,password}) });
+    const data = await response.json();
+    if (!response.ok || !data.token || !data.user) throw new Error(data.error || 'Sign-in failed.');
+    stemAccessToken = data.token; stemAccount = data.user;
+    sessionStorage.setItem('stemSeparationToken', stemAccessToken);
+    sessionStorage.setItem('stemSeparationAccount', JSON.stringify(stemAccount));
+    $('#separation-password').value = '';
+    updateAccountUI();
+    await loadAccountJobs();
+  } catch (error) { accountStatus.textContent = error.message; }
+  finally { loginButton.disabled = false; loginButton.textContent = 'Sign in to STEM storage →'; }
+});
+if (logoutButton) logoutButton.addEventListener('click', async () => {
+  try { await fetch(apiBase + '/api/auth/logout', {method:'POST',headers:{Authorization:'Bearer '+stemAccessToken}}); } catch (_) {}
+  stemAccessToken=''; stemAccount=null;
+  try { sessionStorage.removeItem('stemSeparationToken'); sessionStorage.removeItem('stemSeparationAccount'); } catch (_) {}
+  updateAccountUI();
+});
+updateAccountUI();
 const form = $('#upload-form');
 const fileInput = $('#audio-file');
 const selected = $('#selected-file');
@@ -28,14 +69,14 @@ function setServiceState(online, message) {
   serverStatus.textContent = message;
   servicePill.classList.toggle('is-online', online);
   servicePill.classList.toggle('is-offline', !online);
-  button.disabled = !online || isUploading;
+  button.disabled = !online || !stemAccessToken || isUploading;
 }
 
 async function apiFetch(path, options = {}) {
   if (!apiBase) throw new Error('The secure processing service has not been connected yet.');
   return fetch(apiBase + path, {
     ...options,
-    headers: { ...(options.headers || {}) }
+    headers: { ...(options.headers || {}), ...(stemAccessToken ? { Authorization: 'Bearer ' + stemAccessToken } : {}) }
   });
 }
 
@@ -97,6 +138,7 @@ drop.addEventListener('drop', event => {
 form.addEventListener('submit', event => {
   event.preventDefault();
   const file = fileInput.files[0];
+  if (!stemAccessToken) return showMessage('Sign in to your STEM account before uploading.');
   if (!file) return showMessage('Choose an audio file first.');
   const extension = (file.name.split('.').pop() || '').toLowerCase();
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
@@ -118,6 +160,7 @@ form.addEventListener('submit', event => {
   setUploadProgress(0);
   const request = new XMLHttpRequest();
   request.open('POST', apiBase + '/api/jobs');
+  request.setRequestHeader('Authorization', 'Bearer ' + stemAccessToken);
   request.upload.onprogress = event => {
     if (!event.lengthComputable) return;
     const percent = Math.round(event.loaded / event.total * 100);
@@ -166,6 +209,16 @@ function failUpload(message) {
   $('#job-state').textContent = 'ERROR';
   button.disabled = false;
   button.innerHTML = 'Try again <span>→</span>';
+}
+
+async function loadAccountJobs() {
+  if (!stemAccessToken) return;
+  try {
+    const response = await apiFetch('/api/jobs'); const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load your private job history.');
+    const history = data.jobs || [];
+    if (history.length) accountStatus.textContent = 'Signed in as ' + stemAccount.username + ' · ' + history.length + ' saved separation job(s) in your private library.';
+  } catch (error) { accountStatus.textContent = error.message; }
 }
 
 function poll(id) {
