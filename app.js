@@ -57,6 +57,7 @@ let isUploading = false;
 let activeSessions = [];
 let mixerAudioContext = null;
 updateAccountUI();
+if (stemAccessToken) loadAccountJobs();
 
 function rememberCompletedJob(id, name) {
   try {
