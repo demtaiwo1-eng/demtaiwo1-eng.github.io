@@ -58,7 +58,7 @@
     $('#studio-login').addEventListener('click',loginStudio);
     $('#studio-logout').addEventListener('click',logoutStudio);
     $('#studio-master-restore').addEventListener('click',()=>restoreSettings($('#studio-master-session').value,'master').catch(error=>setStatus('Could not load project for mastering: '+error.message,true)));
-    $('#studio-files').addEventListener('change', addFiles);
+    $('#studio-files').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);if(files.length)setStatus(files.length+' audio file(s) selected. Press “Add selected tracks” to load them into the instrumental desk.');});
     $('#studio-play').addEventListener('click',()=>tracks.some(t=>!t.audio.paused)?pauseAll():playAll());
     $('#studio-pause').addEventListener('click',pauseAll);
     $('#studio-seek').addEventListener('input',seekAll);
