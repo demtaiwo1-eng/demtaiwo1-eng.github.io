@@ -266,3 +266,41 @@
 .studio-vocal-fx .studio-dynamics{margin-top:12px}
 .studio-vocal-fx [data-vocal-preset]{min-height:40px}
 .studio-export-dry{border-color:color-mix(in srgb,var(--accent) 50%,var(--border))}
+
+
+/* Guided production workflow */
+.studio-workflow-progress{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1.15fr);align-items:center;gap:8px;margin:18px 0 12px;padding:13px;border:1px solid #344b62;border-radius:14px;background:linear-gradient(115deg,#10243a,#122d38)}
+.studio-workflow-step{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;align-items:center;min-width:0;color:#c7d4e3}
+.studio-workflow-step>span{grid-row:1/3;display:grid;place-items:center;width:32px;height:32px;border:1px solid #536b81;border-radius:50%;font-size:11px;font-weight:900;color:#dce9f5}
+.studio-workflow-step strong{min-width:0;font-size:12px;line-height:1.25;color:#e5eef8}
+.studio-workflow-step small{font-size:10px;line-height:1.35;color:#aebed0}
+.studio-workflow-step.is-current>span{background:#9bf2d0;color:#0c2630;border-color:#9bf2d0}
+.studio-workflow-step.is-current strong{color:#aaf3d5}
+.studio-workflow-step.is-complete>span{background:#1c6a58;border-color:#65d8b3;color:#fff}
+.studio-workflow-step.is-complete strong{color:#baf4dc}
+.studio-workflow-connector{height:2px;background:#52687d;border-radius:9px}
+.studio-stage-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 2px;padding:13px 14px;border:1px solid #3d665f;border-radius:12px;background:linear-gradient(110deg,#102a32,#14243a)}
+.studio-stage-actions>span{font-size:10px;line-height:1.45;font-weight:850;letter-spacing:.1em;color:#a9e8d0}
+.studio-stage-actions button{min-height:44px;white-space:normal}
+.studio-master-stage-actions{margin-top:14px}
+.studio-master-stage-actions>span{margin-left:auto;text-align:right}
+.studio-console-tab{transition:background .16s ease,border-color .16s ease}
+.studio-console-tab:active,.studio-stage-actions button:active{transform:translateY(1px)}
+@media(max-width:680px){
+  .studio-workflow-progress{grid-template-columns:1fr;gap:7px;padding:11px}
+  .studio-workflow-step{grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto;column-gap:9px;padding:6px 4px}
+  .studio-workflow-step>span{grid-row:auto;width:28px;height:28px}
+  .studio-workflow-step small{grid-column:2}
+  .studio-workflow-connector{width:2px;height:8px;margin-left:17px}
+  .studio-stage-actions{display:grid;grid-template-columns:1fr;gap:9px;padding:12px}
+  .studio-stage-actions>span{font-size:10px}
+  .studio-stage-actions button{width:100%;min-height:48px}
+  .studio-master-stage-actions>span{margin:0;text-align:left}
+  .studio-master-stage-actions button{order:2}
+  .studio-console-nav{position:sticky;top:6px;z-index:5;box-shadow:0 5px 18px #0005}
+}
+@media(max-width:380px){
+  .studio-workflow-step strong{font-size:11px}
+  .studio-workflow-step small{font-size:9px}
+  .studio-stage-actions{margin-top:12px}
+}
