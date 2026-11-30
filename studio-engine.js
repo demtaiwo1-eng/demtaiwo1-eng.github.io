@@ -317,12 +317,10 @@
     button.disabled=true;button.textContent='Building WAV…';
     try{
       const vocalTracks=tracks.filter(t=>t.category==='vocals'&&t.source!=='generated'&&!/(choir|chorus)[ _-]*composite/i.test(t.name)&&!t.mute);
-      const selected=kind==='choir'
-        ? vocalTracks
-        : vocalTracks.filter(t=>t.role==='backing'||t.role==='harmony'||t.role==='adlib'||t.section==='chorus'||t.section==='finalchorus');
-      if(!selected.length)throw new Error(kind==='choir'
-        ? 'No vocal tracks are loaded. Import vocal recordings or separated vocal stems first.'
-        : 'No chorus/backing vocals found. Label vocal tracks as Backing, Harmony, Ad-libs or Chorus / Final chorus, then try again.');
+      const labelledBacking=vocalTracks.filter(t=>t.role==='backing'||t.role==='harmony'||t.role==='adlib'||t.section==='chorus'||t.section==='finalchorus');
+      const selected=kind==='choir'?vocalTracks:(labelledBacking.length?labelledBacking:vocalTracks);
+      const syntheticChorus=kind==='chorus'&&!labelledBacking.length;
+      if(!selected.length)throw new Error('No vocal audio is loaded. Load a completed vocal stem or upload one or more vocal recordings first.');
       const decoded=await Promise.all(selected.map(async t=>{
         const response=await fetch(t.url);
         if(!response.ok)throw new Error('Could not read vocal track '+t.name+'.');
@@ -344,7 +342,9 @@
         const source=off.createBufferSource();source.buffer=decoded[index];
         const gain=off.createGain();gain.gain.value=track.level*(track.invert?-1:1);
         const pan=off.createStereoPanner();pan.pan.value=track.pan;
-        source.connect(gain);gain.connect(pan);pan.connect(bus);
+        source.connect(gain);
+        const enhanced={...track,category:'vocals',fxChoir:Math.max(Number(track.fxChoir)||0,kind==='choir'?84:syntheticChorus?78:55),fxDouble:Math.max(Number(track.fxDouble)||0,kind==='choir'?58:syntheticChorus?54:38),fxWidth:Math.max(Number(track.fxWidth)||0,kind==='choir'?82:syntheticChorus?78:55),fxDelay:Math.max(Number(track.fxDelay)||0,syntheticChorus?10:6)};
+        makeVocalFxChain(off,gain,pan,enhanced);pan.connect(bus);
         source.start(Math.max(0,track.offset));
       });
       const rendered=await off.startRendering();
@@ -362,13 +362,13 @@
       }
       const blob=encodeWav(rendered,24);
       const label=kind==='choir'?'choir':'chorus';
-      const filename='STEM_'+label+'_composite_24bit.wav';
+      const filename='STEM_'+(syntheticChorus?'chorus_enhancement_layer':label+'_composite')+'_24bit.wav';
       download(blob,filename);
       const url=URL.createObjectURL(blob);
       const generated=makeTrack({name:filename},url,'generated');
       generated.category='vocals';generated.role=kind==='chorus'?'backing':'full';generated.section=kind==='chorus'?'chorus':'full';
       $('.studio-category',generated.element).value='vocals';$('.studio-role',generated.element).value=generated.role;$('.studio-section',generated.element).value=generated.section;
-      setStatus((kind==='choir'?'Choir':'Chorus')+' composite created from '+selected.length+' vocal track(s), exported as 48 kHz-or-higher 24-bit WAV. Sample peaks are conservatively attenuated to about −1 dBFS; measure true peak and audition timing, phase, pitch and balance before use.');
+      setStatus((kind==='choir'?'Choir':'Chorus')+' '+(syntheticChorus?'enhancement layer':'composite')+' created from '+selected.length+' vocal track(s), with modulation, stereo doubles and controlled width. '+(syntheticChorus?'No backing tracks were labelled, so this is an effect-generated chorus layer from the available vocal stem; it does not isolate or invent separate singers.':'Labelled backing and harmony tracks were used.')+' Exported as 24-bit WAV. Check timing, phase, pitch and balance before mixing.');
     }catch(error){setStatus('Could not create '+kind+' composite: '+error.message,true);}
     finally{button.disabled=false;button.textContent=original;}
   }
@@ -387,6 +387,21 @@
     const solo=tracks.some(t=>t.solo);
     tracks.forEach((t,i)=>{if(t.mute||(solo&&!t.solo))return;const src=off.createBufferSource();src.buffer=decoded[i];const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=t.lowFreq;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=t.midQ;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=t.highFreq;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level*(t.invert?-1:1);pa.pan.value=t.pan;src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);makeVocalFxChain(off,co,ga,t);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(t.offset);});
     return await off.startRendering();
+  }
+  async function exportDryTrack(t,button){
+    button.disabled=true;const label=button.textContent;button.textContent='Preparing dry WAV…';
+    try{
+      const response=await fetch(t.url);if(!response.ok)throw new Error('Could not read the source vocal.');
+      const decoded=await audioContext().decodeAudioData(await response.arrayBuffer());
+      if(decoded.length*decoded.numberOfChannels>120000000)throw new Error('This vocal is too large for browser export. Split it into shorter sections.');
+      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      const frames=Math.ceil((decoded.duration+Math.max(0,t.offset))*decoded.sampleRate);
+      const off=new Offline(2,frames,decoded.sampleRate),source=off.createBufferSource();source.buffer=decoded;source.connect(off.destination);source.start(Math.max(0,t.offset));
+      const dry=await off.startRendering();
+      download(encodeWav(dry,24),(t.name||'STEM-vocal').replace(/[^a-z0-9_-]+/gi,'_')+'_DRY_FOR_FL_STUDIO_24bit.wav');
+      setStatus('Dry, unprocessed 24-bit vocal exported for FL Studio. Import the WAV into FL Studio, add your licensed VST effects, then export the processed WAV and upload it back into STEM.');
+    }catch(error){setStatus('Dry vocal export failed: '+error.message,true);}
+    finally{button.disabled=false;button.textContent=label;}
   }
   async function exportTrack(t,button){
     button.disabled=true;const label=button.textContent;button.textContent='Rendering…';
