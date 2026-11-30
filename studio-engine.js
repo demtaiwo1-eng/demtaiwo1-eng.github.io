@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
-  const tracks = [];\n  const importedSeparationJobs = new Set();
+  const tracks = [];
+  const importedSeparationJobs = new Set();
   let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0, currentSessionId = null, timelineZoom = 24, timelinePlayhead = 0, timelineDrag = null, previewTrackId = null, playbackMode = 'stopped', playbackStartCtxTime = 0, playbackStartTimeline = 0, selectedTimelineTrackId = null, timelineSnap = true;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
