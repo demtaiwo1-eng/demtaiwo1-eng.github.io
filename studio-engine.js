@@ -38,7 +38,7 @@
     const mount=$('#engineering-room-mount'); const workspace=$('.workspace'); if(mount) mount.appendChild(host); else if(workspace) workspace.insertBefore(host, $('#upload-form')); else throw new Error('STEM Engineering Room mount is missing.');
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
-    $('.studio-console-tab').forEach(tab=>tab.addEventListener('click',()=>{const target=tab.dataset.console;showConsole(target);$('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});}));
+    $('.studio-console-tab').forEach(tab=>tab.addEventListener('click',()=>{const target=tab.dataset.console;if(!target)return;showConsole(target);$('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});}));
     $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
     $('#studio-next-master').addEventListener('click',e=>continueWorkflow('mix',e.currentTarget));
     $('#studio-create-premaster').addEventListener('click',e=>renderMixdownAndContinue(e.currentTarget));
