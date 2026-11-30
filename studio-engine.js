@@ -888,7 +888,7 @@
       return;
     }
     const allFiles=(payload.files||[]).filter(file=>file&&file.streamUrl&&file.stem);
-    const wavFiles=allFiles.filter(file=>/\\.wav$/i.test(String(file.fileName||'')));
+    const wavFiles=allFiles.filter(file=>/\.wav$/i.test(String(file.fileName||'')));
     const usable=wavFiles.length?wavFiles:allFiles;
     if(!usable.length){setStatus('The separation machine returned no importable stem files.',true);return;}
     addStemTracks(usable,payload.apiBase||'https://stem-api-o0ij.onrender.com');
