@@ -18,6 +18,16 @@ jobs:
         run: |
           node --check app.js
           node --check studio-engine.js
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html = fs.readFileSync('upload.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+          assert.equal(scripts.length, 1, 'Upload page must contain exactly one inline script');
+          fs.writeFileSync('/tmp/stem-upload-page.js', scripts[0][1]);
+          console.log('Extracted upload page script for syntax validation.');
+          NODE
+          node --check /tmp/stem-upload-page.js
       - name: Verify studio production gates
         run: |
           node --input-type=module <<'NODE'
