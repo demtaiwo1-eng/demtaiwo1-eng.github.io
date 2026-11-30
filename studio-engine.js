@@ -674,12 +674,23 @@
           : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
   function settings(){return {version:5,name:$('#studio-name').value,workflowStep,completedStages:{...completedStages},masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,backingLevel,backingMuted,backingSolo,duckEnabled,duckAmount,duckThreshold,duckAttack,duckRelease,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,preMixMute:t.preMixMute,preMixSolo:t.preMixSolo,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0}))};}
+  function storageAudioMime(blobType,fileName){
+    const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
+    const ext=String(fileName||'').match(/\.([a-z0-9]{2,8})$/i)?.[1]?.toLowerCase()||'';
+    // Supabase Storage rejects the DLNA ADTS alias some browsers assign to AAC files.
+    if(raw==='audio/vnd.dlna.adts'||raw==='audio/x-aac'||raw==='audio/aacp'||(ext==='aac'&&(!raw||raw==='application/octet-stream')))return 'audio/aac';
+    if(raw==='audio/mp3'||raw==='audio/x-mpeg'||raw==='audio/mpeg3')return 'audio/mpeg';
+    if(raw==='audio/x-wav'||raw==='audio/wave')return 'audio/wav';
+    if(raw==='audio/x-m4a')return 'audio/mp4';
+    if(raw==='application/ogg')return 'audio/ogg';
+    return raw||'application/octet-stream';
+  }
   async function saveSettings(event){
     if(!studioToken){setStatus('Sign in to your STEM account before saving. Your work cannot move to the next stage until the cloud save succeeds.',true);return false;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
     const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';if(button){button.disabled=true;button.textContent='Uploading project…';}
     try{
-      const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const ext=(track.file instanceof File?track.file.name.match(/\.[a-z0-9]{2,5}$/i)?.[0]:null)||'.wav';files.push({blob,name:(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext,type:blob.type||'audio/wav'});}
+      const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const ext=(track.file instanceof File?track.file.name.match(/\.[a-z0-9]{2,5}$/i)?.[0]:null)||'.wav';const fileName=(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext;files.push({blob,name:fileName,type:storageAudioMime(blob.type||track.file?.type,fileName)});}
       const data=settings(),projectId=currentSessionId||makeId(),assets=[];
       for(let i=0;i<files.length;i++){
         const file=files[i];setStatus('Uploading private project audio '+(i+1)+' of '+files.length+': '+file.name);
