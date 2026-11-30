@@ -406,3 +406,33 @@
  .studio-record-actions{display:grid;grid-template-columns:1fr}
  .studio-record-actions button{width:100%;min-height:48px}
 }
+
+
+/* STEM movable multitrack arrangement timeline */
+#engineering-room-mount .studio-timeline{margin:16px 0 20px;padding:15px;border:1px solid #405a72;border-radius:15px;background:linear-gradient(135deg,#0d1b2b,#13263a);color:#edf5fb;overflow:hidden}
+.studio-timeline-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
+.studio-timeline-head h3{font-size:18px;margin:4px 0}
+.studio-timeline-head p{font-size:12px;line-height:1.5;color:#b9c9d9;margin:4px 0}
+.studio-timeline-zoom{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.studio-timeline-zoom button{min-width:38px;min-height:38px;padding:6px 10px;border:1px solid #526b83;border-radius:8px;background:#1a3047;color:#f4f8fc;font-weight:800;cursor:pointer}
+.studio-timeline-zoom span{min-width:40px;text-align:center;color:#a8f0d0;font-size:11px;font-weight:800}
+.studio-timeline-scroll{max-width:100%;overflow:auto;border:1px solid #354d65;border-radius:10px;background:#091523;overscroll-behavior-x:contain}
+.studio-timeline-grid{position:relative;min-height:86px;padding-bottom:5px}
+.studio-timeline-ruler{height:34px;display:grid;grid-template-columns:136px auto;position:sticky;top:0;z-index:4;background:#152940;border-bottom:1px solid #526a81}
+.studio-timeline-ruler>span{display:flex;align-items:center;padding:0 12px;color:#b9cadd;font-size:9px;font-weight:900;letter-spacing:.12em;border-right:1px solid #354d65}
+.studio-timeline-ruler-track{height:34px;position:relative;cursor:crosshair}
+.studio-timeline-tick{position:absolute;top:0;height:34px;padding:5px 0 0 5px;border-left:1px solid #52677c;color:#b6c7d8;font-size:9px;white-space:nowrap;pointer-events:none}
+.studio-timeline-lane{height:55px;display:grid;grid-template-columns:136px auto;border-bottom:1px solid #263b50}
+.studio-timeline-track-label{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:5px 9px;border-right:1px solid #354d65;background:#102238}
+.studio-timeline-track-label strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#eff7ff}
+.studio-timeline-track-label small{font-size:9px;color:#9db2c6}
+.studio-timeline-track-area{height:54px;position:relative;background-image:linear-gradient(to right,#31465a 1px,transparent 1px);background-size:24px 100%}
+.studio-timeline-clip{position:absolute;top:8px;height:38px;min-width:30px;overflow:hidden;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #65cfae;border-radius:7px;background:linear-gradient(100deg,#1b8d78,#235c79);color:#fff;text-align:left;cursor:grab;touch-action:none;box-shadow:0 3px 9px #0005}
+.studio-timeline-clip:active{cursor:grabbing;border-color:#d5ffef;box-shadow:0 0 0 2px #91e9c855}
+.studio-timeline-clip strong{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;text-shadow:0 1px 2px #0008}
+.studio-timeline-wave{position:absolute;inset:4px 7px;opacity:.35;background:repeating-linear-gradient(90deg,transparent 0 4px,#d9fff1 4px 5px,transparent 5px 8px);clip-path:polygon(0 44%,3% 22%,6% 58%,9% 12%,12% 72%,15% 30%,18% 60%,21% 10%,24% 85%,27% 35%,30% 65%,33% 15%,36% 76%,39% 25%,42% 55%,45% 8%,48% 78%,51% 30%,54% 65%,57% 14%,60% 82%,63% 34%,66% 58%,69% 12%,72% 76%,75% 24%,78% 62%,81% 16%,84% 82%,87% 34%,90% 60%,93% 18%,96% 72%,100% 40%,100% 60%,96% 88%,93% 58%,90% 82%,87% 66%,84% 94%,81% 48%,78% 90%,75% 58%,72% 96%,69% 46%,66% 92%,63% 62%,60% 100%,57% 42%,54% 92%,51% 62%,48% 100%,45% 38%,42% 86%,39% 56%,36% 100%,33% 45%,30% 95%,27% 65%,24% 100%,21% 42%,18% 94%,15% 66%,12% 100%,9% 42%,6% 90%,3% 55%,0 65%)}
+.studio-timeline-playhead{position:absolute;top:34px;bottom:5px;left:136px;width:2px;z-index:3;background:#ffd66e;box-shadow:0 0 7px #ffd66e;pointer-events:none}
+.studio-timeline-playhead:before{content:"";position:absolute;top:-5px;left:-4px;width:10px;height:10px;background:#ffd66e;transform:rotate(45deg);border-radius:2px}
+.studio-timeline-empty{padding:18px;color:#aebfd0;font-size:11px}
+.studio-timeline-hint{margin:9px 0 0;color:#aebfd0;font-size:10px;line-height:1.5}
+@media(max-width:650px){#engineering-room-mount .studio-timeline{padding:10px}.studio-timeline-head{display:grid}.studio-timeline-zoom{justify-content:flex-start}.studio-timeline-zoom button{min-height:42px}.studio-timeline-ruler,.studio-timeline-lane{grid-template-columns:112px auto}.studio-timeline-ruler>span{padding:0 8px}.studio-timeline-track-label{padding:5px 7px}.studio-timeline-playhead{left:112px}}
