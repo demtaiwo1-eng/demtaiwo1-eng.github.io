@@ -1,5 +1,5 @@
 const $ = selector => document.querySelector(selector);
-const apiBase = String(window.STEM_API_BASE || '').replace(/\/$/, '');
+const apiBase = String(window.STEM_SEPARATION_API_BASE || 'https://stem-api-o0ij.onrender.com').replace(/\/$/, '');
 
 let jobServiceOnline = false;
 const form = $('#upload-form');
@@ -35,7 +35,7 @@ async function apiFetch(path, options = {}) {
   if (!apiBase) throw new Error('The secure processing service has not been connected yet.');
   return fetch(apiBase + path, {
     ...options,
-    headers: { apikey: window.STEM_SUPABASE_KEY, ...(options.headers || {}) }
+    headers: { ...(options.headers || {}) }
   });
 }
 
@@ -94,14 +94,14 @@ drop.addEventListener('drop', event => {
   showFile(file);
 });
 
-form.addEventListener('submit', async event => {
+form.addEventListener('submit', event => {
   event.preventDefault();
   const file = fileInput.files[0];
   if (!file) return showMessage('Choose an audio file first.');
   const extension = (file.name.split('.').pop() || '').toLowerCase();
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
   if (file.size > 50 * 1024 * 1024) return showMessage('Choose a file 50 MB or smaller.');
-  if (!apiBase) return showMessage('The STEM API is not connected.');
+  if (!apiBase) return showMessage('The STEM separation API is not connected.');
   isUploading = true;
   try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
   activeJob = null;
@@ -110,80 +110,49 @@ form.addEventListener('submit', async event => {
   jobPanel.hidden = true;
   $('#results-panel').hidden = true;
   $('#download-link').hidden = true;
+  $('#send-to-engineering').hidden = true;
   $('#upload-progress').hidden = false;
   $('#job-title').textContent = 'Uploading your audio';
   $('#job-state').textContent = 'UPLOADING';
   $('#upload-stage').textContent = 'Sending your audio to private STEM storage…';
   setUploadProgress(0);
-
-  try {
-    const sourceType = file.name.toLowerCase().endsWith('.zip') ? 'zip' : 'audio';
-    const initResponse = await apiFetch('/api/jobs/upload-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: file.name, sizeBytes: file.size, contentType: file.type || 'application/octet-stream', sourceType, outputFormat: $('#output-format').value })
-    });
-    const session = await initResponse.json();
-    if (!initResponse.ok) throw new Error(session.error || 'Could not prepare secure upload.');
-    const upload = new tus.Upload(file, {
-      endpoint: window.STEM_STORAGE_URL + '/storage/v1/upload/resumable',
-      chunkSize: 6 * 1024 * 1024,
-      retryDelays: [0, 1000, 3000, 5000, 10000, 20000],
-      storeFingerprintForResuming: false,
-      removeFingerprintOnSuccess: true,
-      headers: { apikey: window.STEM_SUPABASE_KEY, Authorization: 'Bearer ' + session.upload.accessToken },
-      metadata: { bucketName: session.upload.bucket, objectName: session.upload.path, contentType: file.type || 'application/octet-stream' },
-      onProgress: (sent, total) => {
-        const percent = Math.round(sent / total * 100);
-        setUploadProgress(percent);
-        $('#upload-stage').textContent = 'Resumable secure upload · ' + percent + '%';
-      },
-      onError: error => {
-        fetch(window.STEM_API_BASE + '/api/jobs/' + session.id + '/abort', { method: 'POST', headers: { apikey: window.STEM_SUPABASE_KEY } }).catch(() => {});
-        isUploading = false;
-        $('#upload-stage').textContent = 'Upload interrupted: ' + error.message;
-        $('#job-state').textContent = 'ERROR';
-        button.disabled = false;
-        button.innerHTML = 'Try again <span>→</span>';
-      },
-      onSuccess: async () => {
-        try {
-          const queued = await apiFetch('/api/jobs', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: session.id, key: session.key, name: session.name, sizeBytes: session.sizeBytes, contentType: file.type || 'application/octet-stream', sourceType: session.sourceType, outputFormat: session.outputFormat })
-          });
-          const data = await queued.json();
-          if (!queued.ok || !data.id) throw new Error(data.error || 'Upload could not be added to the processing queue.');
-          activeJob = data.id;
-          rememberCompletedJob(activeJob, file.name);
-          try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
-          jobPanel.hidden = false;
-          $('#upload-progress').hidden = true;
-          $('#job-title').textContent = 'Waiting for the free processor';
-          $('#job-state').textContent = 'QUEUED';
-          setProgress(5);
-          setMessage('Your audio is stored privately in Supabase. It is queued for the free GitHub Actions CPU worker.');
-          button.disabled = true;
-          button.textContent = 'Processing in queue…';
-          poll(activeJob);
-        } catch (error) {
-          isUploading = false;
-          $('#upload-stage').textContent = error.message;
-          $('#job-state').textContent = 'ERROR';
-          button.disabled = false;
-          button.innerHTML = 'Try again <span>→</span>';
-        }
-      }
-    });
-    upload.start();
-  } catch (error) {
-    isUploading = false;
-    $('#upload-stage').textContent = error.message;
-    $('#job-state').textContent = 'ERROR';
-    button.disabled = false;
-    button.innerHTML = 'Try again <span>→</span>';
-  }
+  const request = new XMLHttpRequest();
+  request.open('POST', apiBase + '/api/jobs');
+  request.upload.onprogress = event => {
+    if (!event.lengthComputable) return;
+    const percent = Math.round(event.loaded / event.total * 100);
+    setUploadProgress(percent);
+    $('#upload-stage').textContent = percent >= 100 ? 'Upload received — preparing the Demucs job…' : 'Secure transfer · ' + percent + '%';
+  };
+  request.onerror = () => { isUploading = false; failUpload('Network error while uploading. Check your connection and try again.'); };
+  request.onload = () => {
+    try {
+      const data = JSON.parse(request.responseText || '{}');
+      if (request.status < 200 || request.status >= 300 || !data.id) throw new Error(data.error || 'Upload could not be added to the processing queue.');
+      activeJob = data.id;
+      rememberCompletedJob(activeJob, file.name);
+      try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
+      jobPanel.hidden = false;
+      $('#upload-progress').hidden = true;
+      $('#job-title').textContent = 'Waiting for the free processor';
+      $('#job-state').textContent = 'QUEUED';
+      setProgress(5);
+      setMessage(data.message || 'Your audio is stored privately and queued for the free GitHub Actions CPU worker.');
+      button.disabled = true;
+      button.textContent = 'Processing in queue…';
+      poll(activeJob);
+    } catch (error) {
+      isUploading = false;
+      $('#upload-stage').textContent = error.message;
+      $('#job-state').textContent = 'ERROR';
+      button.disabled = false;
+      button.innerHTML = 'Try again <span>→</span>';
+    }
+  };
+  const body = new FormData();
+  body.append('audio', file, file.name);
+  body.append('outputFormat', $('#output-format').value);
+  request.send(body);
 });
 
 function setUploadProgress(value) {
@@ -223,6 +192,7 @@ function poll(id) {
         link.onclick = downloadZip;
         try { await loadResults(id); }
         catch (error) { setMessage('Your stems completed, but the mixer could not load them yet: ' + error.message + ' Refresh the page to retry.'); }
+        $('#send-to-engineering').hidden = false;
       } else if (data.status === 'failed') {
         clearInterval(pollHandle);
         isUploading = false;
@@ -241,20 +211,44 @@ function poll(id) {
   pollHandle = setInterval(check, 3000);
 }
 
+async function sendStemsToEngineering() {
+  const id = activeJob;
+  if (!id) return showMessage('No completed separation job is selected.');
+  const sendButton = $('#send-to-engineering');
+  sendButton.disabled = true;
+  sendButton.textContent = 'Preparing stem handoff…';
+  try {
+    const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not retrieve the separated stems.');
+    const files = (data.files || []).filter(file => file && file.streamUrl && file.stem);
+    if (!files.length) throw new Error('No importable separated stem files were found.');
+    if (!window.opener || window.opener.closed) throw new Error('Open this separation machine from the Engineering Room first so it has a window to send your stems back to.');
+    window.opener.postMessage({ type: 'STEM_SEPARATION_RESULTS', jobId: id, apiBase, files }, window.location.origin);
+    sendButton.textContent = 'Stems sent to Engineering Room ✓';
+    $('#job-message').textContent = files.length + ' separated stems sent to your Engineering Room. Switch back to that tab to edit them.';
+  } catch (error) {
+    sendButton.disabled = false;
+    sendButton.textContent = 'Send stems to Engineering Room →';
+    showMessage(error.message);
+  }
+}
+$('#send-to-engineering')?.addEventListener('click', sendStemsToEngineering);
+
 async function downloadZip(event) {
   event.preventDefault();
   try {
     const statusResponse = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob));
     const status = await statusResponse.json();
     if (!statusResponse.ok) throw new Error(status.error || 'Could not read the completed job.');
-    if (status.downloadUrl) { window.location.assign(status.downloadUrl); return; }
+    if (status.downloadUrl) { window.location.assign(assetUrl(status.downloadUrl)); return; }
     const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/results');
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not load the completed stems.');
     if (!window.JSZip) throw new Error('ZIP packaging is unavailable. Download the individual stems below instead.');
     const zip = new JSZip();
     for (const file of (data.files || [])) {
-      const audio = await fetch(file.streamUrl);
+      const audio = await fetch(assetUrl(file.streamUrl));
       if (!audio.ok) throw new Error('Could not retrieve ' + file.fileName + ' for the ZIP.');
       zip.file(file.fileName || (file.stem + '.wav'), await audio.blob());
     }
