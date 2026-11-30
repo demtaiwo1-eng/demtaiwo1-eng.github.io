@@ -90,7 +90,7 @@
     return 'full';
   }
   function makeTrack(file, url, source='multitrack'){
-    const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:inferVocalRole(file.name),section:inferVocalSection(file.name),level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,audio:new Audio(),nodes:null};
+    const track={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name:file.name.replace(/\.[^.]+$/,''),file,url,source,category:inferCategory(file.name),role:inferVocalRole(file.name),section:inferVocalSection(file.name),level:.85,pan:0,offset:0,invert:false,mute:false,solo:false,hpf:25,low:0,mid:0,high:0,lowFreq:120,midFreq:1200,midQ:1,highFreq:8000,threshold:0,ratio:1,attack:12,release:180,reverb:0,fxChoir:0,fxDouble:0,fxWidth:0,fxDelay:0,fxDeEss:0,fxWarmth:0,audio:new Audio(),nodes:null};
     track.audio.src=url; track.audio.preload='auto'; track.audio.crossOrigin='anonymous';
     track.audio.addEventListener('loadedmetadata', updateCount);
     track.audio.addEventListener('ended',()=>{const active=tracks.filter(x=>!x.mute&&(!tracks.some(y=>y.solo)||y.solo));if(sessionLoop&&active.length&&active.every(x=>x.audio.ended)){stopAll();playAll();}});
@@ -164,7 +164,15 @@
     const el=document.createElement('article'); el.className='studio-track'; el.dataset.track=t.id;
     el.innerHTML=`
       <div class="studio-track-top"><strong></strong><span class="studio-track-time">Loading audio…</span><button type="button" class="studio-remove" aria-label="Remove track">×</button></div>
-      <div class="studio-track-actions"><button type="button" class="mixer-mini-button studio-preview">▶ Preview</button><button type="button" class="mixer-toggle studio-mute" aria-pressed="false">MUTE</button><button type="button" class="mixer-toggle studio-solo" aria-pressed="false">SOLO</button><button type="button" class="mixer-toggle studio-phase" aria-pressed="false" title="Invert polarity">Ø PHASE</button><span class="studio-source"></span><button type="button" class="mixer-transport-button studio-export-track">Export processed WAV</button></div>
+      <div class="studio-track-actions"><button type="button" class="mixer-mini-button studio-preview">▶ Preview</button><button type="button" class="mixer-toggle studio-mute" aria-pressed="false">MUTE</button><button type="button" class="mixer-toggle studio-solo" aria-pressed="false">SOLO</button><button type="button" class="mixer-toggle studio-phase" aria-pressed="false" title="Invert polarity">Ø PHASE</button><span class="studio-source"></span><button type="button" class="mixer-transport-button studio-export-track">Export processed WAV</button><button type="button" class="mixer-transport-button studio-export-dry">Send dry vocal to FL Studio</button></div>
+      <details class="studio-advanced-panel studio-track-tools studio-vocal-fx"><summary>Vocal plug-in rack · FL-style enhancement</summary><div class="studio-classification"><label>VOCAL PRESET<select data-vocal-preset><option value="custom">Manual settings</option><option value="studio">Studio polish</option><option value="choir">Choir / ensemble</option><option value="wide">Wide doubles</option><option value="airy">Airy harmony</option><option value="intimate">Intimate lead</option></select></label><p class="studio-classification-note">Built-in real-time and exportable DSP: modulated chorus, stereo doubles, delay, warmth and sibilance softening. These are native STEM effects, not third-party VST plug-ins.</p></div><div class="studio-dynamics">
+        <label>CHOIR THICKNESS <input data-p="fxChoir" type="range" min="0" max="100" step="1" value="0"><output>0%</output></label>
+        <label>DOUBLE / HARMONY <input data-p="fxDouble" type="range" min="0" max="100" step="1" value="0"><output>0%</output></label>
+        <label>STEREO WIDTH <input data-p="fxWidth" type="range" min="0" max="100" step="1" value="0"><output>0%</output></label>
+        <label>SLAP / TEMPO DELAY <input data-p="fxDelay" type="range" min="0" max="100" step="1" value="0"><output>0%</output></label>
+        <label>SIBILANCE SOFTENING <input data-p="fxDeEss" type="range" min="0" max="100" step="1" value="0"><output>0%</output></label>
+        <label>ANALOG WARMTH <input data-p="fxWarmth" type="range" min="0" max="100" step="1" value="0"><output>0%</output></label>
+      </div></details>
       <details class="studio-advanced-panel studio-track-tools"><summary>Track identity · role · song section</summary><div class="studio-classification"><label>INSTRUMENT / VOCAL GROUP<select class="studio-category"><option value="vocals">Vocals</option><option value="drums">Drums &amp; percussion</option><option value="bass">Bass</option><option value="guitar">Guitar</option><option value="keys">Piano &amp; keys</option><option value="strings">Strings</option><option value="brass">Brass &amp; winds</option><option value="synth">Synths &amp; electronic</option><option value="other">Other / mixed</option></select></label><label>PART / ROLE<select class="studio-role"><option value="full">Full stem / not separated</option><option value="lead">Lead / main part</option><option value="backing">Backing part</option><option value="harmony">Harmony / doubles</option><option value="adlib">Ad-libs / fills</option><option value="rhythm">Rhythm part</option><option value="solo">Solo / featured part</option><option value="fx">Effects / texture</option></select></label><label>SONG SECTION<select class="studio-section"><option value="full">Full song / entire recording</option><option value="intro">Intro</option><option value="verse1">Verse 1</option><option value="prechorus">Pre-chorus</option><option value="chorus">Chorus</option><option value="verse2">Verse 2</option><option value="bridge">Bridge</option><option value="finalchorus">Final chorus</option><option value="outro">Outro</option><option value="custom">Other / custom section</option></select></label><p class="studio-classification-note">These labels organise and name tracks; they do not split audio into isolated lead, backing, chorus or bridge recordings. The six-stem vocal output remains one combined vocal stem unless separate vocal files are supplied or created.</p></div></details>
       <label class="studio-param">LEVEL <input data-p="level" type="range" min="0" max="1.5" step=".01" value=".85"><output>0.85</output></label>
       <label class="studio-param">PAN <input data-p="pan" type="range" min="-1" max="1" step=".01" value="0"><output>C</output></label><label class="studio-param">OFFSET <input data-p="offset" type="range" min="0" max="15" step=".01" value="0"><output>0.00 s</output></label>
@@ -184,16 +192,20 @@
     $('.studio-track-top strong',el).textContent=t.name;
     $('.studio-source',el).textContent=t.source==='separated'?'AI-separated source':'Multitrack input';
     $('.studio-category',el).value=t.category||'other';$('.studio-role',el).value=t.role||'full';$('.studio-section',el).value=t.section||'full';
-    $('.studio-category',el).addEventListener('change',e=>{t.category=e.target.value;filterTrackLists();});
+    $('.studio-category',el).addEventListener('change',e=>{t.category=e.target.value;$('.studio-vocal-fx',el).hidden=t.category!=='vocals';$('.studio-export-dry',el).hidden=t.category!=='vocals';if(t.category!=='vocals')Object.assign(t,{fxChoir:0,fxDouble:0,fxWidth:0,fxDelay:0,fxDeEss:0,fxWarmth:0});updateGraph();filterTrackLists();});
     $('.studio-role',el).addEventListener('change',e=>{t.role=e.target.value;});
     $('.studio-section',el).addEventListener('change',e=>{t.section=e.target.value;});
     $('.studio-track-top button',el).addEventListener('click',()=>removeTrack(t.id));
     $('.studio-preview',el).addEventListener('click',()=>previewTrack(t));
     $('.studio-export-track',el).addEventListener('click',e=>exportTrack(t,e.currentTarget));
+    $('.studio-export-dry',el).hidden=t.category!=='vocals';
+    $('.studio-export-dry',el).addEventListener('click',e=>exportDryTrack(t,e.currentTarget));
+    $('.studio-vocal-fx',el).hidden=t.category!=='vocals';
+    $('[data-vocal-preset]',el).addEventListener('change',e=>applyVocalPreset(t,e.target.value,el));
     $('.studio-mute',el).addEventListener('click',e=>{invalidateMasterQC();t.mute=!t.mute;e.currentTarget.classList.toggle('is-active',t.mute);e.currentTarget.setAttribute('aria-pressed',String(t.mute));updateGraph();});
     $('.studio-solo',el).addEventListener('click',e=>{invalidateMasterQC();t.solo=!t.solo;e.currentTarget.classList.toggle('is-active',t.solo);e.currentTarget.setAttribute('aria-pressed',String(t.solo));updateGraph();});
     $('.studio-phase',el).addEventListener('click',e=>{invalidateMasterQC();t.invert=!t.invert;e.currentTarget.classList.toggle('is-active',t.invert);e.currentTarget.setAttribute('aria-pressed',String(t.invert));updateGraph();});
-    $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{invalidateMasterQC();const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'||key==='lowFreq'||key==='midFreq'||key==='highFreq'?t[key]+' Hz':key==='midQ'?t.midQ.toFixed(1):key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='offset'?t.offset.toFixed(2)+' s':key==='level'?t.level.toFixed(2):t[key]+' dB';updateGraph();}));
+    $$('[data-p]',el).forEach(input=>input.addEventListener('input',()=>{invalidateMasterQC();const key=input.dataset.p;t[key]=Number(input.value);const out=input.parentElement.querySelector('output');out.textContent=key==='pan'?(t.pan===0?'C':t.pan<0?'L '+Math.round(-t.pan*100):'R '+Math.round(t.pan*100)):key==='hpf'||key==='lowFreq'||key==='midFreq'||key==='highFreq'?t[key]+' Hz':key==='midQ'?t.midQ.toFixed(1):key==='threshold'?'−'+Math.abs(t.threshold)+' dB':key==='ratio'?t.ratio.toFixed(1)+':1':key==='attack'||key==='release'?t[key]+' ms':key==='reverb'?Math.round(t.reverb*100)+'%':key==='offset'?t.offset.toFixed(2)+' s':key==='level'?t.level.toFixed(2):key.startsWith('fx')?Math.round(t[key])+'%':t[key]+' dB';updateGraph();}));
     $('#studio-track-list').append(el);
     t.element=el;
     filterTrackLists();
@@ -202,6 +214,55 @@
   function $$(s,root=document){return Array.from(root.querySelectorAll(s));}
   function removeTrack(id){const i=tracks.findIndex(t=>t.id===id);if(i<0)return;const [t]=tracks.splice(i,1);invalidateMasterQC();t.audio.pause();if(t.nodes)Object.values(t.nodes).forEach(node=>{try{node&&node.disconnect();}catch(_){}});if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element.remove();updateCount();if(!tracks.length)$('#studio-track-list').innerHTML='<div class="studio-empty">Add individual vocal, instrument or stem files to start a multitrack session.</div>';updateGraph();}
   function updateCount(){const n=tracks.length, duration=Math.max(0,...tracks.map(t=>Number.isFinite(t.audio.duration)?t.audio.duration+t.offset:0));$('#studio-count').textContent=n+' tracks · '+(duration?fmt(duration)+' longest':'loading durations');}
+  function vocalFxCurve(amount){
+    const n=256,curve=new Float32Array(n),drive=1+Math.max(0,amount)/100*5;
+    for(let i=0;i<n;i++){const x=(i*2)/(n-1)-1;curve[i]=Math.tanh(x*drive)/Math.tanh(drive);}
+    return curve;
+  }
+  function makeVocalFxChain(audioCtx,input,output,t){
+    if(t.category!=='vocals'){input.connect(output);return null;}
+    const nodes={};
+    const deEss=audioCtx.createBiquadFilter();deEss.type='highshelf';deEss.frequency.value=6800;deEss.gain.value=0;input.connect(deEss);
+    const warmth=audioCtx.createWaveShaper();warmth.oversample='2x';warmth.curve=vocalFxCurve(0);deEss.connect(warmth);
+    const dry=audioCtx.createGain();dry.gain.value=1;warmth.connect(dry);dry.connect(output);
+    nodes.deEss=deEss;nodes.warmth=warmth;nodes.dry=dry;nodes.voices=[];
+    for(let i=0;i<3;i++){
+      const delay=audioCtx.createDelay(.08),lfo=audioCtx.createOscillator(),depth=audioCtx.createGain(),voiceGain=audioCtx.createGain(),pan=audioCtx.createStereoPanner();
+      delay.delayTime.value=.018+i*.007;lfo.type='sine';lfo.frequency.value=.13+i*.08;depth.gain.value=.003;
+      lfo.connect(depth);depth.connect(delay.delayTime);warmth.connect(delay);delay.connect(voiceGain);voiceGain.connect(pan);pan.connect(output);lfo.start();
+      nodes.voices.push({delay,lfo,depth,voiceGain,pan});
+    }
+    nodes.doubleDelays=[];
+    for(const side of [-1,1]){
+      const delay=audioCtx.createDelay(.06),gain=audioCtx.createGain(),pan=audioCtx.createStereoPanner();
+      delay.delayTime.value=side<0?.014:.023;warmth.connect(delay);delay.connect(gain);gain.connect(pan);pan.connect(output);
+      pan.pan.value=side*.75;nodes.doubleDelays.push({delay,gain,pan,side});
+    }
+    const echo=audioCtx.createDelay(1),feedback=audioCtx.createGain(),echoWet=audioCtx.createGain();
+    echo.delayTime.value=.24;feedback.gain.value=.18;warmth.connect(echo);echo.connect(echoWet);echo.connect(feedback);feedback.connect(echo);echoWet.connect(output);
+    nodes.echo={echo,feedback,echoWet};
+    nodes.update=(track)=>{
+      const choir=Math.max(0,Math.min(100,Number(track.fxChoir)||0))/100;
+      const doubler=Math.max(0,Math.min(100,Number(track.fxDouble)||0))/100;
+      const width=Math.max(0,Math.min(100,Number(track.fxWidth)||0))/100;
+      const delay=Math.max(0,Math.min(100,Number(track.fxDelay)||0))/100;
+      const deess=Math.max(0,Math.min(100,Number(track.fxDeEss)||0))/100;
+      const warm=Math.max(0,Math.min(100,Number(track.fxWarmth)||0))/100;
+      const now=audioCtx.currentTime||0;
+      deEss.gain.setTargetAtTime(-7*deess,now,.02);warmth.curve=vocalFxCurve(warm*55);
+      nodes.voices.forEach((v,i)=>{v.depth.gain.setTargetAtTime(.001+choir*.008,now,.02);v.voiceGain.gain.setTargetAtTime(choir*(.12+i*.015),now,.02);v.pan.pan.setTargetAtTime((i-1)*(.45+width*.5),now,.02);});
+      nodes.doubleDelays.forEach(v=>{v.gain.gain.setTargetAtTime(doubler*(.12+width*.04),now,.02);v.pan.pan.setTargetAtTime(v.side*(.35+width*.6),now,.02);});
+      echoWet.gain.setTargetAtTime(delay*.2,now,.02);feedback.gain.setTargetAtTime(.12+delay*.2,now,.02);
+    };
+    nodes.update(t);return nodes;
+  }
+  function applyVocalPreset(track,preset,element){
+    const presets={custom:{},studio:{fxChoir:8,fxDouble:18,fxWidth:22,fxDelay:8,fxDeEss:35,fxWarmth:18},choir:{fxChoir:88,fxDouble:58,fxWidth:82,fxDelay:12,fxDeEss:20,fxWarmth:12},wide:{fxChoir:38,fxDouble:82,fxWidth:95,fxDelay:8,fxDeEss:22,fxWarmth:8},airy:{fxChoir:58,fxDouble:38,fxWidth:88,fxDelay:16,fxDeEss:32,fxWarmth:8},intimate:{fxChoir:0,fxDouble:8,fxWidth:8,fxDelay:5,fxDeEss:42,fxWarmth:24}};
+    if(preset==='custom')return;
+    const values=presets[preset]||presets.studio;Object.assign(track,values);
+    Object.entries(values).forEach(([key,value])=>{const input=$('[data-p="'+key+'"]',element);if(input){input.value=value;input.dispatchEvent(new Event('input'));}});
+    updateGraph();setStatus('Applied '+preset+' vocal rack preset to '+track.name+'. Audition and adjust to suit the recording.');
+  }
   function chainFor(t, audioCtx, destination, convolver, masterBus){
     const source=audioCtx.createMediaElementSource(t.audio), hp=audioCtx.createBiquadFilter(), low=audioCtx.createBiquadFilter(), mid=audioCtx.createBiquadFilter(), high=audioCtx.createBiquadFilter(), comp=audioCtx.createDynamicsCompressor(), gain=audioCtx.createGain(), pan=audioCtx.createStereoPanner();
     hp.type='highpass';hp.frequency.value=t.hpf;hp.Q.value=.707;
@@ -210,9 +271,10 @@
     high.type='highshelf';high.frequency.value=t.highFreq;high.gain.value=t.high;
     comp.threshold.value=t.threshold;comp.knee.value=12;comp.ratio.value=t.ratio;comp.attack.value=t.attack/1000;comp.release.value=t.release/1000;
     gain.gain.value=t.level;pan.pan.value=t.pan;
-    source.connect(hp);hp.connect(low);low.connect(mid);mid.connect(high);high.connect(comp);comp.connect(gain);gain.connect(pan);pan.connect(destination);
+    source.connect(hp);hp.connect(low);low.connect(mid);mid.connect(high);high.connect(comp);
+    const fx=makeVocalFxChain(audioCtx,comp,gain,t);gain.connect(pan);pan.connect(destination);
     let send=null;if(convolver&&t.reverb>0){send=audioCtx.createGain();send.gain.value=t.reverb;pan.connect(send);send.connect(convolver);}
-    t.nodes={source,hp,low,mid,high,comp,gain,pan,send};return t.nodes;
+    t.nodes={source,hp,low,mid,high,comp,gain,pan,send,fx};return t.nodes;
   }
   function makeImpulse(audioCtx){const len=Math.floor(audioCtx.sampleRate*1.8), b=audioCtx.createBuffer(2,len,audioCtx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++){const seed=Math.sin((i+1)*(c+1)*12.9898)*43758.5453;d[i]=(seed-Math.floor(seed))*2-1;d[i]*=Math.pow(1-i/len,2.7);}}return b;}
   function graph(){
@@ -236,7 +298,7 @@
   }
   function updateGraph(){
     const solo=tracks.some(t=>t.solo);
-    tracks.forEach(t=>{if(!t.nodes)return;const audible=!t.mute&&(!solo||t.solo);t.nodes.gain.gain.setTargetAtTime(audible?t.level*(t.invert?-1:1):0,ctx.currentTime,.015);t.nodes.pan.pan.setTargetAtTime(t.pan,ctx.currentTime,.015);t.nodes.hp.frequency.setTargetAtTime(t.hpf,ctx.currentTime,.015);t.nodes.low.frequency.setTargetAtTime(t.lowFreq,ctx.currentTime,.015);t.nodes.low.gain.setTargetAtTime(t.low,ctx.currentTime,.015);t.nodes.mid.frequency.setTargetAtTime(t.midFreq,ctx.currentTime,.015);t.nodes.mid.Q.setTargetAtTime(t.midQ,ctx.currentTime,.015);t.nodes.mid.gain.setTargetAtTime(t.mid,ctx.currentTime,.015);t.nodes.high.frequency.setTargetAtTime(t.highFreq,ctx.currentTime,.015);t.nodes.high.gain.setTargetAtTime(t.high,ctx.currentTime,.015);t.nodes.comp.threshold.setTargetAtTime(t.threshold,ctx.currentTime,.015);t.nodes.comp.ratio.setTargetAtTime(t.ratio,ctx.currentTime,.015);t.nodes.comp.attack.setTargetAtTime(t.attack/1000,ctx.currentTime,.015);t.nodes.comp.release.setTargetAtTime(t.release/1000,ctx.currentTime,.015);if(t.nodes.send)t.nodes.send.gain.setTargetAtTime(t.reverb,ctx.currentTime,.015);});
+    tracks.forEach(t=>{if(!t.nodes)return;const audible=!t.mute&&(!solo||t.solo);t.nodes.gain.gain.setTargetAtTime(audible?t.level*(t.invert?-1:1):0,ctx.currentTime,.015);t.nodes.pan.pan.setTargetAtTime(t.pan,ctx.currentTime,.015);t.nodes.hp.frequency.setTargetAtTime(t.hpf,ctx.currentTime,.015);t.nodes.low.frequency.setTargetAtTime(t.lowFreq,ctx.currentTime,.015);t.nodes.low.gain.setTargetAtTime(t.low,ctx.currentTime,.015);t.nodes.mid.frequency.setTargetAtTime(t.midFreq,ctx.currentTime,.015);t.nodes.mid.Q.setTargetAtTime(t.midQ,ctx.currentTime,.015);t.nodes.mid.gain.setTargetAtTime(t.mid,ctx.currentTime,.015);t.nodes.high.frequency.setTargetAtTime(t.highFreq,ctx.currentTime,.015);t.nodes.high.gain.setTargetAtTime(t.high,ctx.currentTime,.015);t.nodes.comp.threshold.setTargetAtTime(t.threshold,ctx.currentTime,.015);t.nodes.comp.ratio.setTargetAtTime(t.ratio,ctx.currentTime,.015);t.nodes.comp.attack.setTargetAtTime(t.attack/1000,ctx.currentTime,.015);t.nodes.comp.release.setTargetAtTime(t.release/1000,ctx.currentTime,.015);if(t.nodes.send)t.nodes.send.gain.setTargetAtTime(t.reverb,ctx.currentTime,.015);if(t.nodes.fx?.update)t.nodes.fx.update(t);});
     if(master)master.gain.setTargetAtTime(Number($('#studio-master-level').value),ctx.currentTime,.015);
   }
   function updateLimiter(){if(!masterLimiter)return;const on=$('#studio-limiter').checked;masterLimiter.threshold.setTargetAtTime(on?-1:0,ctx.currentTime,.015);masterLimiter.knee.setTargetAtTime(on?0:20,ctx.currentTime,.015);masterLimiter.ratio.setTargetAtTime(on?20:1,ctx.currentTime,.015);}
@@ -323,7 +385,7 @@
     const limit=off.createDynamicsCompressor(),enabled=$('#studio-limiter').checked;limit.threshold.value=enabled?-1:0;limit.knee.value=enabled?0:20;limit.ratio.value=enabled?20:1;limit.attack.value=.003;limit.release.value=.15;bus.connect(ml);ml.connect(mm);mm.connect(mh);mh.connect(glue);glue.connect(limit);limit.connect(off.destination);
     const rev=off.createConvolver();rev.buffer=makeImpulse(off);const ret=off.createGain();ret.gain.value=.18;rev.connect(ret);ret.connect(bus);
     const solo=tracks.some(t=>t.solo);
-    tracks.forEach((t,i)=>{if(t.mute||(solo&&!t.solo))return;const src=off.createBufferSource();src.buffer=decoded[i];const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=t.lowFreq;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=t.midQ;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=t.highFreq;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level*(t.invert?-1:1);pa.pan.value=t.pan;src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);co.connect(ga);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(t.offset);});
+    tracks.forEach((t,i)=>{if(t.mute||(solo&&!t.solo))return;const src=off.createBufferSource();src.buffer=decoded[i];const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=t.lowFreq;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=t.midQ;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=t.highFreq;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level*(t.invert?-1:1);pa.pan.value=t.pan;src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);makeVocalFxChain(off,co,ga,t);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(t.offset);});
     return await off.startRendering();
   }
   async function exportTrack(t,button){
@@ -338,7 +400,7 @@
       const lim=off.createDynamicsCompressor(),enabled=$('#studio-limiter').checked;lim.threshold.value=enabled?-1:0;lim.knee.value=enabled?0:20;lim.ratio.value=enabled?20:1;lim.attack.value=.003;lim.release.value=.15;bus.connect(lim);lim.connect(off.destination);
       const src=off.createBufferSource();src.buffer=decoded;const hp=off.createBiquadFilter(),lo=off.createBiquadFilter(),mi=off.createBiquadFilter(),hi=off.createBiquadFilter(),co=off.createDynamicsCompressor(),ga=off.createGain(),pa=off.createStereoPanner();
       hp.type='highpass';hp.frequency.value=t.hpf;lo.type='lowshelf';lo.frequency.value=t.lowFreq;lo.gain.value=t.low;mi.type='peaking';mi.frequency.value=t.midFreq;mi.Q.value=t.midQ;mi.gain.value=t.mid;hi.type='highshelf';hi.frequency.value=t.highFreq;hi.gain.value=t.high;co.threshold.value=t.threshold;co.knee.value=12;co.ratio.value=t.ratio;co.attack.value=t.attack/1000;co.release.value=t.release/1000;ga.gain.value=t.level*(t.invert?-1:1);pa.pan.value=t.pan;
-      src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);co.connect(ga);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(t.offset);
+      src.connect(hp);hp.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(co);makeVocalFxChain(off,co,ga,t);ga.connect(pa);pa.connect(bus);if(t.reverb>0){const send=off.createGain();send.gain.value=t.reverb;pa.connect(send);send.connect(rev);}src.start(t.offset);
       const rendered=await off.startRendering();download(encodeWav(rendered,24),(t.name||'STEM-track').replace(/[^a-z0-9_-]+/gi,'_')+'_'+(t.category||'other')+'_'+(t.role||'full')+'_'+(t.section||'full')+'_processed_24bit.wav');setStatus('Processed 24-bit WAV exported: '+t.name+' · '+t.category+' · '+t.role+' · '+t.section);
     }catch(error){setStatus('Track export failed: '+error.message,true);}finally{button.disabled=false;button.textContent=label;}
   }
@@ -418,7 +480,7 @@
           ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
           : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
-  function settings(){return {version:3,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb}))};}
+  function settings(){return {version:3,name:$('#studio-name').value,masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0}))};}
   async function saveSettings(event){
     if(!studioToken){setStatus('Sign in to the STEM test account before saving cloud projects.',true);return;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return;}
