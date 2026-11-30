@@ -457,3 +457,19 @@
 .studio-plugin-card output{color:#a8efd1;font-variant-numeric:tabular-nums}
 .studio-plugin-empty{grid-column:1/-1;margin:0;padding:11px;border:1px dashed #49637a;border-radius:8px;color:#aebfd0;font-size:10px}
 @media(max-width:600px){.studio-plugin-insert,.studio-plugin-quick{display:grid;grid-template-columns:1fr}.studio-plugin-insert select,.studio-plugin-quick select{width:100%}.studio-plugin-add,.studio-plugin-quick-add{width:100%;min-height:44px}.studio-plugin-list{grid-template-columns:1fr 1fr}}
+
+
+/* STEM timeline clip editing tools */
+#engineering-room-mount .studio-timeline-editbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 10px;padding:9px;border:1px solid #354d65;border-radius:10px;background:#102238}
+#engineering-room-mount .studio-timeline-editbar>span{flex:1 1 180px;min-width:130px;color:#c9d8e7;font-size:11px;font-weight:750}
+#engineering-room-mount .studio-timeline-editbar button{min-height:36px;padding:6px 10px;border:1px solid #526b83;border-radius:8px;background:#1a3047;color:#f4f8fc;font-size:10px;font-weight:750;cursor:pointer}
+#engineering-room-mount .studio-timeline-editbar button:disabled{opacity:.4;cursor:not-allowed}
+#engineering-room-mount .studio-timeline-editbar label{display:flex;align-items:center;gap:5px;color:#c9d8e7;font-size:10px;white-space:nowrap}
+#engineering-room-mount .studio-timeline-clip{padding:0 13px}
+#engineering-room-mount .studio-timeline-clip.is-selected{outline:2px solid #ffe08a;outline-offset:2px}
+#engineering-room-mount .studio-clip-trim-handle{position:absolute;z-index:3;top:0;bottom:0;width:12px;background:#d9fff1aa;cursor:ew-resize;touch-action:none}
+#engineering-room-mount .studio-clip-trim-handle:after{content:"";position:absolute;top:10px;bottom:10px;left:5px;width:2px;border-radius:2px;background:#082d32}
+#engineering-room-mount .studio-clip-trim-handle.is-left{left:0;border-radius:6px 0 0 6px}
+#engineering-room-mount .studio-clip-trim-handle.is-right{right:0;border-radius:0 6px 6px 0}
+#engineering-room-mount .studio-timeline-clip strong{pointer-events:none}
+@media(max-width:650px){#engineering-room-mount .studio-timeline-editbar{gap:6px}#engineering-room-mount .studio-timeline-editbar>span{flex-basis:100%}#engineering-room-mount .studio-timeline-editbar button{min-height:42px;flex:1 1 auto}}
