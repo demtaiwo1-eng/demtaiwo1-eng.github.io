@@ -190,9 +190,8 @@ function poll(id) {
         const link = $('#download-link');
         link.hidden = false;
         link.onclick = downloadZip;
-        try { await loadResults(id); }
-        catch (error) { setMessage('Your stems completed, but the mixer could not load them yet: ' + error.message + ' Refresh the page to retry.'); }
-        $('#send-to-engineering').hidden = false;
+        try { await loadResults(id); $('#send-to-engineering').hidden = false; if (window.opener && !window.opener.closed) await sendStemsToEngineering(); }
+        catch (error) { setMessage('Your stems completed, but the mixer or Engineering Room handoff could not finish: ' + error.message + ' Use Send stems to Engineering Room to retry.'); $('#send-to-engineering').hidden = false; }
       } else if (data.status === 'failed') {
         clearInterval(pollHandle);
         isUploading = false;
