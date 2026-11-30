@@ -425,8 +425,16 @@
     const button=event?.currentTarget||$('#studio-save');if(button){button.disabled=true;button.textContent='Uploading project…';}
     try{
       const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const ext=(track.file instanceof File?track.file.name.match(/\.[a-z0-9]{2,5}$/i)?.[0]:null)||'.wav';files.push({blob,name:(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext,type:blob.type||'audio/wav'});}
-      const data=settings(),body=new FormData();body.append('name',sessionName||'Untitled session');if(currentSessionId)body.append('projectId',currentSessionId);body.append('metadata',JSON.stringify(data));files.forEach(file=>body.append('assets',file.blob,file.name));
-      const saved=await studioApi('/api/studio/projects',{method:'POST',body});const result=await saved.json();if(!saved.ok)throw new Error(result.error||'Project upload failed.');
+      const data=settings(),projectId=currentSessionId||makeId(),assets=[];
+      for(let i=0;i<files.length;i++){
+        const file=files[i];setStatus('Uploading private project audio '+(i+1)+' of '+files.length+': '+file.name);
+        const signedResponse=await studioApi('/api/studio/projects/upload-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,index:i,fileName:file.name,contentType:file.type})});
+        const signed=await signedResponse.json();if(!signedResponse.ok)throw new Error(signed.error||'Could not prepare project upload.');
+        await new Promise((resolve,reject)=>{const upload=new tus.Upload(file.blob,{endpoint:window.STEM_SUPABASE_URL+'/storage/v1/upload/resumable',chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000,10000,20000],storeFingerprintForResuming:false,removeFingerprintOnSuccess:true,headers:{'apikey':window.STEM_SUPABASE_KEY,'x-signature':signed.token},metadata:{bucketName:signed.bucket,objectName:signed.path,contentType:file.type||'audio/wav'},onError:reject,onSuccess:resolve});upload.start();});
+        assets.push({path:signed.path,fileName:file.name,contentType:file.type||'audio/wav',sizeBytes:file.blob.size});
+      }
+      const saved=await studioApi('/api/studio/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,name:sessionName||'Untitled session',metadata:data,assets})});
+      const result=await saved.json();if(!saved.ok)throw new Error(result.error||'Project upload failed.');
       currentSessionId=result.id;await refreshProjectPickers();setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Available in Vocal and Mastering Consoles from any device after signing in.');
     }catch(error){setStatus('Could not save cloud project: '+error.message,true);}
     finally{if(button){button.disabled=false;button.textContent=button.id==='studio-vocal-save'?'Save this work':'Save session';}}
