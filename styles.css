@@ -304,3 +304,13 @@
   .studio-workflow-step small{font-size:9px}
   .studio-stage-actions{margin-top:12px}
 }
+
+.studio-master-channels{margin:14px 0;padding:13px;border:1px solid #40566e;border-radius:12px;background:#0d1a2b}
+.studio-master-channels>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.studio-master-channels>div:first-child strong{font-size:11px;letter-spacing:.1em;color:#eaf2fb}
+.studio-master-channels>div:first-child span{font-size:11px;color:#b9c9d9}
+.studio-master-channels .studio-track-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.studio-master-channels .studio-track{min-width:0;padding:10px;background:#14243a;border-color:#40566e}
+.studio-master-channels .studio-track-top strong{font-size:12px}
+.studio-master-channels .studio-track-actions button{min-height:36px}
+@media(max-width:680px){.studio-master-channels{padding:9px}.studio-master-channels>div:first-child{align-items:flex-start;flex-direction:column}.studio-master-channels .studio-track-list{grid-template-columns:minmax(0,1fr)}}
