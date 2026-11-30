@@ -6,4 +6,4 @@ window.STEM_STORAGE_BUCKET = 'stem-audio-private';
 window.STEM_STORAGE_URL = 'https://eixzrtqqosbyyxxbpvjp.storage.supabase.co';
 
 // Free Demucs separation API (separate from the Engineering Room project API).
-window.STEM_SEPARATION_API_BASE = 'https://stem-api-o0ij.onrender.com';
+window.STEM_SEPARATION_API_BASE = window.STEM_API_BASE;
