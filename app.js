@@ -24,7 +24,7 @@ if (loginForm) loginForm.addEventListener('submit', async event => {
   if (!username || !password) return;
   loginButton.disabled = true; loginButton.textContent = 'Signing in…';
   try {
-    const response = await fetch(apiBase + '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username,password}) });
+    const response = await fetch(apiBase + '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json','apikey':String(window.STEM_SUPABASE_KEY||'')}, body:JSON.stringify({username,password}) });
     const data = await response.json();
     if (!response.ok || !data.token || !data.user) throw new Error(data.error || 'Sign-in failed.');
     stemAccessToken = data.token; stemAccount = data.user;
