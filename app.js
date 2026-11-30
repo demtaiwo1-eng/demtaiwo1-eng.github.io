@@ -294,7 +294,7 @@ async function downloadZip(event) {
     const statusResponse = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob));
     const status = await statusResponse.json();
     if (!statusResponse.ok) throw new Error(status.error || 'Could not read the completed job.');
-    if (status.downloadUrl) { window.location.assign(assetUrl(status.downloadUrl)); return; }
+    if (status.downloadUrl) { const archive = await apiFetch(status.downloadUrl); if (!archive.ok) throw new Error('Could not download your private stem archive.'); const blob = await archive.blob(); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'STEM-results.zip'; document.body.appendChild(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return; }
     const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/results');
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not load the completed stems.');
