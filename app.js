@@ -322,12 +322,21 @@ async function sendStemsToEngineering() {
     const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not retrieve the separated stems.');
-    const files = (data.files || []).filter(file => file && file.streamUrl && file.stem);
+    const allFiles = (data.files || []).filter(file => file && file.streamUrl && file.stem);
+    const wavFiles = allFiles.filter(file => /\\.wav$/i.test(String(file.fileName || '')));
+    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\\.mp3$/i.test(String(file.fileName || '')));
     if (!files.length) throw new Error('No importable separated stem files were found.');
-    if (!window.opener || window.opener.closed) throw new Error('Open this separation machine from the Engineering Room first so it has a window to send your stems back to.');
-    window.opener.postMessage({ type: 'STEM_SEPARATION_RESULTS', jobId: id, apiBase, files }, window.location.origin);
-    sendButton.textContent = 'Stems sent to Engineering Room ✓';
-    $('#job-message').textContent = files.length + ' separated stems sent to your Engineering Room. Switch back to that tab to edit them.';
+    if (!window.opener || window.opener.closed) throw new Error('Open this Separation Machine using “Yes, separate audio first” inside the Engineering Room so the completed stems can return automatically.');
+    window.opener.postMessage({
+      type: 'STEM_SEPARATION_RESULTS',
+      jobId: id,
+      apiBase,
+      files,
+      studioReport: data.studioReport || null
+    }, window.location.origin);
+    try { window.opener.focus(); } catch (_) {}
+    sendButton.textContent = 'Engineering Room received the stems ✓';
+    $('#job-message').textContent = files.length + ' engineering-quality stem file(s) and the QC report were sent to the Engineering Room. Switch to that tab to continue.';
   } catch (error) {
     sendButton.disabled = false;
     sendButton.textContent = 'Send stems to Engineering Room →';
@@ -477,6 +486,13 @@ function renderStudioQc(data){
   const status=report?.quality_gate?.status||'HOLD_FOR_ENGINEER_REVIEW';
   gate.textContent='Final gate: '+status.replaceAll('_',' ')+' · Every listed rework item and mandatory engineering check must be reviewed before final export.';
   panel.append(gate);
+  const stemQc=report?.stem_qc;
+  if(stemQc){
+    const sub=document.createElement('h4');sub.textContent='Separated-stem signal check';panel.append(sub);
+    const summary=document.createElement('p');summary.className='studio-report-note';
+    summary.textContent=String(stemQc.stem_count||0)+' stems checked · '+String(stemQc.pass_count||0)+' passed · '+String(stemQc.review_count||0)+' need review. Possible silent/dropout regions are flagged for listening; no audio has been invented or silently filled.';
+    panel.append(summary);
+  }
   if(assets.length){
     const sub=document.createElement('h4');sub.textContent='Vocal composites';panel.append(sub);
     const list=document.createElement('div');list.className='studio-server-assets';
@@ -530,7 +546,10 @@ async function loadResults(id) {
   activeSessions = [];
 
   const grouped = new Map();
-  for (const item of data.files || []) {
+  const resultFiles = data.files || [];
+  const wavFiles = resultFiles.filter(item => /\\.wav$/i.test(String(item.fileName || '')));
+  const playbackFiles = wavFiles.length ? wavFiles : resultFiles;
+  for (const item of playbackFiles) {
     const trackName = String(item.track || 'Main recording');
     if (!grouped.has(trackName)) grouped.set(trackName, []);
     grouped.get(trackName).push(item);
