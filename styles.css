@@ -473,3 +473,14 @@
 #engineering-room-mount .studio-clip-trim-handle.is-right{right:0;border-radius:0 6px 6px 0}
 #engineering-room-mount .studio-timeline-clip strong{pointer-events:none}
 @media(max-width:650px){#engineering-room-mount .studio-timeline-editbar{gap:6px}#engineering-room-mount .studio-timeline-editbar>span{flex-basis:100%}#engineering-room-mount .studio-timeline-editbar button{min-height:42px;flex:1 1 auto}}
+
+/* Expanded STEM clip-editing workspace */
+#engineering-room-mount .studio-fade-control{display:grid!important;grid-template-columns:auto minmax(74px,110px) auto;align-items:center;gap:6px!important;min-width:160px}
+#engineering-room-mount .studio-fade-control input{width:100%;min-width:60px;accent-color:#75e0bd}
+#engineering-room-mount .studio-fade-control output{min-width:38px;color:#e5f1fa;font-variant-numeric:tabular-nums}
+#engineering-room-mount .studio-timeline-clip{overflow:hidden}
+#engineering-room-mount .studio-timeline-clip.is-selected{box-shadow:0 0 0 2px #ffe08a,0 0 18px #ffe08a55}
+#engineering-room-mount .studio-clip-trim-handle{width:14px;background:linear-gradient(90deg,#d9fff1dd,#7de2c5aa)}
+#engineering-room-mount .studio-clip-trim-handle.is-right{background:linear-gradient(270deg,#d9fff1dd,#7de2c5aa)}
+#engineering-room-mount .studio-timeline-editbar button:not(:disabled):hover{border-color:#82e6c5;background:#244660;transform:translateY(-1px)}
+@media(max-width:650px){#engineering-room-mount .studio-fade-control{flex:1 1 100%;grid-template-columns:60px minmax(70px,1fr) 42px}.studio-timeline-head{align-items:flex-start;gap:10px}}
