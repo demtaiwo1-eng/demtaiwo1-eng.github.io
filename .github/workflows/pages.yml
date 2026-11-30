@@ -1,34 +1,122 @@
 name: Deploy STEM Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
-  actions: read
   pages: write
   id-token: write
+
 concurrency:
-  group: pages
+  group: github-pages-production
   cancel-in-progress: false
+
 jobs:
   deploy:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout exact main commit
         uses: actions/checkout@v4
-      - name: Configure Pages
+        with:
+          fetch-depth: 1
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload site artifact
+
+      - name: Validate site files and JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f index.html
+          test -f engineering-room.html
+          test -f styles.css
+          test -f studio-engine.js
+          test -f api-config.js
+          node --check app.js
+          node --check studio-engine.js
+          node --check api-config.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          pages = list(Path('.').glob('*.html'))
+          assert pages, 'No HTML pages found'
+          missing = []
+          for page in pages:
+              html = page.read_text(encoding='utf-8')
+              for ref in re.findall(r'(?:src|href)=[\\"\\']([^\\"\\']+)[\\"\\']', html):
+                  if ref.startswith(('http://','https://','data:','#','mailto:','tel:','javascript:')):
+                      continue
+                  local = ref.split('?',1)[0].split('#',1)[0]
+                  if local and not (page.parent / local).exists():
+                      missing.append(f'{page}: {ref}')
+          if missing:
+              raise SystemExit('Missing local assets:\\n' + '\\n'.join(missing))
+          print(f'Validated {len(pages)} HTML pages and their local assets.')
+          PY
+
+      - name: Stamp every local CSS and JavaScript URL with this commit
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          version = os.environ['GITHUB_SHA'][:12]
+          attr = re.compile(r'(?P<prefix>\\b(?:src|href)=[\\\"\\'])(?P<url>[^\\\"\\']+)(?P<suffix>[\\\"\\'])')
+          for page in Path('.').glob('*.html'):
+              text = page.read_text(encoding='utf-8')
+              def stamp(match):
+                  url = match.group('url')
+                  if url.startswith(('http://','https://','data:','#','mailto:','tel:','javascript:')):
+                      return match.group(0)
+                  path = url.split('?',1)[0].split('#',1)[0]
+                  if not path.lower().endswith(('.css','.js')):
+                      return match.group(0)
+                  clean = re.sub(r'([?&])v=[^&]*&?', r'\\1', url).rstrip('?&')
+                  join = '&' if '?' in clean else '?'
+                  return match.group('prefix') + clean + join + 'v=' + version + match.group('suffix')
+              updated = attr.sub(stamp, text)
+              page.write_text(updated, encoding='utf-8')
+          Path('.nojekyll').touch()
+          print('Stamped local assets with release ' + version)
+          PY
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+
+      - name: Upload exact production site
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
           retention-days: 1
-      - name: Deploy
+
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify the published page serves this exact commit
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          RELEASE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          short="${RELEASE:0:12}"
+          for attempt in $(seq 1 24); do
+            if curl --fail --silent --show-error "${PAGE_URL}?release=${short}" -o /tmp/stem-live.html; then
+              if grep -q "v=${short}" /tmp/stem-live.html; then
+                echo "Live GitHub Pages HTML is serving release ${short}."
+                exit 0
+              fi
+            fi
+            echo "Waiting for Pages cache propagation (${attempt}/24)..."
+            sleep 5
+          done
+          echo "Published page did not expose expected release ${short}."
+          exit 1
