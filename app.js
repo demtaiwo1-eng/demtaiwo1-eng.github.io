@@ -736,6 +736,7 @@ setInterval(checkService, 30000);
 try {
   const savedJob = localStorage.getItem('stemActiveJob');
   if (savedJob && /^[0-9a-f-]{36}$/i.test(savedJob)) {
+    rememberCompletedJob(savedJob, 'Previous STEM job');
     activeJob = savedJob;
     jobPanel.hidden = false;
     $('#job-title').textContent = 'Restoring your STEM session';
