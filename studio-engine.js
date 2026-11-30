@@ -216,7 +216,7 @@
   function updateCount(){const n=tracks.length, duration=Math.max(0,...tracks.map(t=>Number.isFinite(t.audio.duration)?t.audio.duration+t.offset:0));$('#studio-count').textContent=n+' tracks · '+(duration?fmt(duration)+' longest':'loading durations');}
   function vocalFxCurve(amount){
     const n=256,curve=new Float32Array(n),drive=1+Math.max(0,amount)/100*5;
-    for(let i=0;i<n;i++){const x=(i*2)/(n-1)-1;curve[i]=Math.tanh(x*drive)/Math.tanh(drive);}
+    for(let i=0;i<n;i++){const x=(i*2)/(n-1)-1;curve[i]=amount>0?Math.tanh(x*drive)/Math.tanh(drive):x;}
     return curve;
   }
   function makeVocalFxChain(audioCtx,input,output,t){
