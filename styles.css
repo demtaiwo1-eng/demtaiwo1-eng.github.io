@@ -484,3 +484,9 @@
 #engineering-room-mount .studio-clip-trim-handle.is-right{background:linear-gradient(270deg,#d9fff1dd,#7de2c5aa)}
 #engineering-room-mount .studio-timeline-editbar button:not(:disabled):hover{border-color:#82e6c5;background:#244660;transform:translateY(-1px)}
 @media(max-width:650px){#engineering-room-mount .studio-fade-control{flex:1 1 100%;grid-template-columns:60px minmax(70px,1fr) 42px}.studio-timeline-head{align-items:flex-start;gap:10px}}
+
+#engineering-room-mount .studio-clip-fade-in,#engineering-room-mount .studio-clip-fade-out{position:absolute;z-index:1;top:0;bottom:0;pointer-events:none;background:linear-gradient(90deg,#e7fff0aa,#e7fff022);border-right:1px solid #effff0aa}
+#engineering-room-mount .studio-clip-fade-in{left:0;clip-path:polygon(0 100%,100% 0,100% 100%)}
+#engineering-room-mount .studio-clip-fade-out{right:0;clip-path:polygon(0 100%,100% 0,0 0);border-right:0;border-left:1px solid #effff0aa}
+#engineering-room-mount .studio-timeline-clip .studio-timeline-wave{z-index:0}
+#engineering-room-mount .studio-timeline-clip strong{z-index:2}
