@@ -42,7 +42,7 @@ if (logoutButton) logoutButton.addEventListener('click', async () => {
   try { sessionStorage.removeItem('stemSeparationToken'); sessionStorage.removeItem('stemSeparationAccount'); } catch (_) {}
   updateAccountUI();
 });
-updateAccountUI();
+
 const form = $('#upload-form');
 const fileInput = $('#audio-file');
 const selected = $('#selected-file');
