@@ -799,6 +799,12 @@
           : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
   function settings(){return {version:6,timelineBpm,loopRegion:{...loopRegion},name:$('#studio-name').value,workflowStep,completedStages:{...completedStages},masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,backingLevel,backingMuted,backingSolo,duckEnabled,duckAmount,duckThreshold,duckAttack,duckRelease,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,preMixMute:t.preMixMute,preMixSolo:t.preMixSolo,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0,trimStart:Number(t.trimStart)||0,trimEnd:t.trimEnd!==null&&t.trimEnd!==undefined&&Number.isFinite(Number(t.trimEnd))?Number(t.trimEnd):null,fadeIn:Number(t.fadeIn)||0,fadeOut:Number(t.fadeOut)||0,plugins:(t.plugins||[]).map(p=>({...p}))}))};}
+  function audioExtensionForMime(blobType,fileName){
+    const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
+    const known={'audio/webm':'.webm','audio/ogg':'.ogg','application/ogg':'.ogg','audio/mp4':'.m4a','audio/x-m4a':'.m4a','audio/mpeg':'.mp3','audio/mp3':'.mp3','audio/wav':'.wav','audio/x-wav':'.wav','audio/wave':'.wav','audio/flac':'.flac','audio/aac':'.aac','audio/x-aac':'.aac','audio/vnd.dlna.adts':'.aac'};
+    if(known[raw])return known[raw];
+    return String(fileName||'').match(/\\.[a-z0-9]{2,8}$/i)?.[0]?.toLowerCase()||'.wav';
+  }
   function storageAudioMime(blobType,fileName){
     const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
     const ext=String(fileName||'').match(/\.([a-z0-9]{2,8})$/i)?.[1]?.toLowerCase()||'';
@@ -815,7 +821,7 @@
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
     const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';if(button){button.disabled=true;button.textContent='Uploading project…';}
     try{
-      const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const ext=(track.file instanceof File?track.file.name.match(/\.[a-z0-9]{2,5}$/i)?.[0]:null)||'.wav';const fileName=(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext;files.push({blob,name:fileName,type:storageAudioMime(blob.type||track.file?.type,fileName)});}
+      const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const sourceName=track.file instanceof File?track.file.name:'';const mime=storageAudioMime(blob.type||track.file?.type,sourceName);const ext=audioExtensionForMime(mime,sourceName);const fileName=(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext;files.push({blob,name:fileName,type:mime});}
       const data=settings(),projectId=currentSessionId||makeId(),assets=[];
       for(let i=0;i<files.length;i++){
         const file=files[i];setStatus('Uploading private project audio '+(i+1)+' of '+files.length+': '+file.name);
