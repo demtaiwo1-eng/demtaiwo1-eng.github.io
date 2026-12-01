@@ -803,7 +803,7 @@
     const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
     const known={'audio/webm':'.webm','audio/ogg':'.ogg','application/ogg':'.ogg','audio/mp4':'.m4a','audio/x-m4a':'.m4a','audio/mpeg':'.mp3','audio/mp3':'.mp3','audio/wav':'.wav','audio/x-wav':'.wav','audio/wave':'.wav','audio/flac':'.flac','audio/aac':'.aac','audio/x-aac':'.aac','audio/vnd.dlna.adts':'.aac'};
     if(known[raw])return known[raw];
-    return String(fileName||'').match(/\\.[a-z0-9]{2,8}$/i)?.[0]?.toLowerCase()||'.wav';
+    return String(fileName||'').match(/\.[a-z0-9]{2,8}$/i)?.[0]?.toLowerCase()||'.wav';
   }
   function storageAudioMime(blobType,fileName){
     const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
