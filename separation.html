@@ -20,31 +20,31 @@
   <main>
     <section class="hero">
       <div class="eyebrow">AI-ASSISTED MUSIC PRODUCTION</div>
-      <h1>Separate your audio.<br><em>Build your stems.</em></h1>
+      <h1>Split your song into parts.<br><em>Keep every part in sync.</em></h1>
       <p class="intro">Upload a recording for private cloud processing, then bring the separated stems into your Engineering Room for detailed production.</p>
     </section>
 
     <section class="separation-account" aria-label="STEM account sign in">
-      <div class="account-copy"><div class="eyebrow">PRIVATE STEM LIBRARY</div><h2>Sign in before you upload</h2><p>Your uploads and separated stems will be stored in your STEM account, so you can return to them from another device and continue editing in the Engineering Room.</p></div>
+      <div class="account-copy"><div class="eyebrow">PRIVATE STEM LIBRARY</div><h2>Sign in to save your work</h2><p>Your song and its separate parts will be saved to your STEM account. You can come back later and keep working.</p></div>
       <form id="separation-login" class="separation-login">
         <label for="separation-username">Username<input id="separation-username" name="username" autocomplete="username" value="Abcdefghij" required></label>
         <label for="separation-password">Password<input id="separation-password" name="password" type="password" autocomplete="current-password" required></label>
-        <button class="primary" id="separation-login-button" type="submit">Sign in to STEM storage →</button>
+        <button class="primary" id="separation-login-button" type="submit">Sign in</button>
         <p id="separation-account-status" role="status" aria-live="polite">Sign in to enable secure uploads and your private job library.</p>
         <button id="separation-logout" type="button" class="account-logout" hidden>Sign out</button>
       </form>
     </section>
 
-    <section class="separation-library-panel" aria-label="Your saved separations"><div><div class="eyebrow">YOUR PRIVATE LIBRARY</div><h2>Saved separation jobs</h2><p>Completed and in-progress jobs saved to your account storage.</p></div><div id="separation-library" class="separation-library-list"><span>Sign in to load your saved jobs.</span></div></section>
+    <section class="separation-library-panel" aria-label="Your saved separations"><div><div class="eyebrow">YOUR PRIVATE LIBRARY</div><h2>Your saved songs</h2><p>Songs you have already uploaded or split.</p></div><div id="separation-library" class="separation-library-list"><span>Sign in to load your saved jobs.</span></div></section>
 
     <section class="workspace">
       <div class="section-head">
-        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Upload a recording for cloud separation</h2></div>
+        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Choose the song you want to split</h2></div>
         <span class="tag">MP3 · WAV · FLAC · M4A · AAC · OGG · ZIP</span>
       </div>
       <p class="server-help" id="server-status" role="status">Local studio mode is available below. Cloud AI source separation is optional and currently unavailable; ZIP multitrack editing, vocal composites and browser mix rendering run on this device.</p>
       <section class="free-runner" aria-label="Free cloud processing">
-        <div><div class="eyebrow">FREE CLOUD PROCESSING</div><h2>Upload here. STEM does the rest.</h2><p>Your recording is stored privately and placed in the processing queue. A GitHub-hosted CPU runner uses the open-source Demucs model to create your stems, then saves the results to your private STEM job history. No local installation is required.</p><p class="note">Free runner availability and processing speed depend on GitHub Actions capacity and fair-use limits. Longer recordings can take time; keep this page open to follow your job.</p></div>
+        <div><div class="eyebrow">FREE CLOUD PROCESSING</div><h2>Choose a song. We’ll split it for you.</h2><p>Your recording is stored privately and placed in the processing queue. A GitHub-hosted CPU runner uses the open-source Demucs model to create your stems, then saves the results to your private STEM job history. No local installation is required.</p><p class="note">Free runner availability and processing speed depend on GitHub Actions capacity and fair-use limits. Longer recordings can take time; keep this page open to follow your job.</p></div>
         <a class="free-runner-link" href="https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml" target="_blank" rel="noopener">Processing service status <span>↗</span></a>
       </section>
       <form id="upload-form">
@@ -103,7 +103,7 @@
 
     <section class="stem-section">
       <div class="eyebrow">04 / SOURCE SEPARATION</div>
-      <h2>Six source groups for song separation</h2>
+      <h2>The six parts of your song</h2>
       <div class="stem-grid">
         <article><b>01</b><strong>Vocals</strong><span>Lead and backing vocal content (may remain blended)</span></article>
         <article><b>02</b><strong>Drums</strong><span>Drum and percussion content</span></article>
