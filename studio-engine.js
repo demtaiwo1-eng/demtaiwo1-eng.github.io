@@ -920,24 +920,42 @@
   async function saveSettings(event){
     if(!studioToken){setStatus('Sign in to your STEM account before saving. Your work cannot move to the next stage until the cloud save succeeds.',true);return false;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
-    const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';if(button){button.disabled=true;button.textContent='Uploading project…';}
+    const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';
+    if(button){button.disabled=true;button.textContent='Saving project online…';}
     try{
-      const files=[];for(let i=0;i<tracks.length;i++){const track=tracks[i];setStatus('Preparing cloud upload '+(i+1)+' of '+tracks.length+': '+track.name);const response=await fetch(track.url);if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');const blob=await response.blob();if(!blob.size)throw new Error('Audio file is empty: '+track.name);const sourceName=track.file instanceof File?track.file.name:'';const mime=storageAudioMime(blob.type||track.file?.type,sourceName);const ext=audioExtensionForMime(mime,sourceName);const fileName=(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext;files.push({blob,name:fileName,type:mime});}
-      const data=settings(),projectId=currentSessionId||makeId(),assets=[];
-      for(let i=0;i<files.length;i++){
-        const file=files[i];setStatus('Uploading private project audio '+(i+1)+' of '+files.length+': '+file.name);
-        const signedResponse=await studioApi('/api/studio/projects/upload-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,index:i,fileName:file.name,contentType:file.type})});
-        const signed=await signedResponse.json();if(!signedResponse.ok)throw new Error(signed.error||'Could not prepare project upload.');
-        await new Promise((resolve,reject)=>{const upload=new tus.Upload(file.blob,{endpoint:window.STEM_STORAGE_URL+'/storage/v1/upload/resumable',chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000,10000,20000],storeFingerprintForResuming:false,removeFingerprintOnSuccess:true,headers:{'apikey':window.STEM_SUPABASE_KEY,'Authorization':'Bearer '+signed.accessToken},metadata:{bucketName:signed.bucket,objectName:signed.path,contentType:file.type||'audio/wav'},onError:error=>{studioApi('/api/studio/projects/asset-abort',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:signed.path})}).finally(()=>reject(error));},onSuccess:resolve});upload.start();});
-        const confirmed=await studioApi('/api/studio/projects/asset-uploaded',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:signed.path})});
-        if(!confirmed.ok)throw new Error('The project upload could not be confirmed in STEM storage.');
-        assets.push({path:signed.path,fileName:file.name,contentType:file.type||'audio/wav',sizeBytes:file.blob.size});
+      const form=new FormData();
+      const projectId=currentSessionId||makeId();
+      form.append('projectId',projectId);
+      form.append('name',sessionName||'Untitled session');
+      form.append('metadata',JSON.stringify(settings()));
+      for(let i=0;i<tracks.length;i++){
+        const track=tracks[i];
+        setStatus('Preparing audio '+(i+1)+' of '+tracks.length+': '+track.name);
+        const response=await fetch(track.url);
+        if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');
+        const blob=await response.blob();
+        if(!blob.size)throw new Error('Audio file is empty: '+track.name);
+        const sourceName=track.file instanceof File?track.file.name:'';
+        const mime=storageAudioMime(blob.type||track.file?.type,sourceName);
+        const ext=audioExtensionForMime(mime,sourceName);
+        const fileName=(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext;
+        setStatus('Uploading private project audio '+(i+1)+' of '+tracks.length+': '+fileName);
+        form.append('assets',new File([blob],fileName,{type:mime}),fileName);
       }
-      const saved=await studioApi('/api/studio/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,name:sessionName||'Untitled session',metadata:data,assets})});
-      const result=await saved.json();if(!saved.ok)throw new Error(result.error||'Project upload failed.');
-      currentSessionId=result.id;try{await refreshProjectPickers();}catch(refreshError){setStatus('Project saved successfully. The saved-project lists could not refresh yet: '+refreshError.message,true);}setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Available in every production stage from any device after signing in.');return true;
-    }catch(error){setStatus('Could not save cloud project: '+error.message,true);return false;}
-    finally{if(button){button.disabled=false;button.textContent=buttonLabel;}}
+      const saved=await studioApi('/api/studio/projects',{method:'POST',body:form});
+      const result=await saved.json();
+      if(!saved.ok)throw new Error(result.error||'Project upload failed.');
+      currentSessionId=result.id;
+      try{await refreshProjectPickers();}
+      catch(refreshError){setStatus('Project saved successfully. The saved-project lists could not refresh yet: '+refreshError.message,true);}
+      setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Your project can now be reopened from your private STEM library.');
+      return true;
+    }catch(error){
+      setStatus('Could not save cloud project: '+error.message,true);
+      return false;
+    }finally{
+      if(button){button.disabled=false;button.textContent=buttonLabel;}
+    }
   }
   async function restoreSettings(sessionId,destination){
     if(!studioToken)throw new Error('Sign in to your STEM account first.');
