@@ -27,7 +27,7 @@
     <section class="separation-account" aria-label="STEM account sign in">
       <div class="account-copy"><div class="eyebrow">PRIVATE STEM LIBRARY</div><h2>Sign in to save your work</h2><p>Your song and its separate parts will be saved to your STEM account. You can come back later and keep working.</p></div>
       <form id="separation-login" class="separation-login">
-        <label for="separation-username">Username<input id="separation-username" name="username" autocomplete="username" value="Abcdefghij" required></label>
+        <label for="separation-username">Username<input id="separation-username" name="username" autocomplete="username" value="" placeholder="Enter your STEM username" required></label>
         <label for="separation-password">Password<input id="separation-password" name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" id="separation-login-button" type="submit">Sign in</button>
         <p id="separation-account-status" role="status" aria-live="polite">Sign in to enable secure uploads and your private job library.</p>
@@ -42,7 +42,7 @@
         <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Choose the song you want to split</h2></div>
         <span class="tag">MP3 · WAV · FLAC · M4A · AAC · OGG · ZIP</span>
       </div>
-      <p class="server-help" id="server-status" role="status">Local studio mode is available below. Cloud AI source separation is optional and currently unavailable; ZIP multitrack editing, vocal composites and browser mix rendering run on this device.</p>
+      <p class="server-help" id="server-status" role="status">Checking the secure processing service… You can also open the Engineering Room to work with audio already on your device.</p>
       <section class="free-runner" aria-label="Free cloud processing">
         <div><div class="eyebrow">FREE CLOUD PROCESSING</div><h2>Choose a song. We’ll split it for you.</h2><p>Your recording is stored privately and placed in the processing queue. A GitHub-hosted CPU runner uses the open-source Demucs model to create your stems, then saves the results to your private STEM job history. No local installation is required.</p><p class="note">Free runner availability and processing speed depend on GitHub Actions capacity and fair-use limits. Longer recordings can take time; keep this page open to follow your job.</p></div>
         <a class="free-runner-link" href="https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml" target="_blank" rel="noopener">Processing service status <span>↗</span></a>
