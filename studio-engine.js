@@ -60,6 +60,29 @@
       <div class="studio-actions"><button type="button" class="mixer-transport-button" id="studio-rewind" aria-label="Rewind five seconds">↶ 5s</button><button type="button" class="mixer-transport-button is-primary" id="studio-play">▶ Play session</button><button type="button" class="mixer-transport-button" id="studio-pause">Ⅱ Pause</button><button type="button" class="mixer-transport-button" id="studio-stop">■ Stop</button><button type="button" class="mixer-transport-button" id="studio-forward" aria-label="Forward five seconds">5s ↷</button><input id="studio-seek" class="mixer-master-seek" type="range" min="0" max="1000" value="0" aria-label="Seek studio session"><span id="studio-clock" class="mixer-clock">0:00 / 0:00</span><label class="mixer-loop"><input id="studio-loop" type="checkbox"> Loop</label><button type="button" class="mixer-transport-button" id="studio-analyze">Analyze sources</button><button type="button" class="mixer-transport-button" id="studio-report">Run mastering QC</button></div>      <p id="studio-status" class="studio-status" role="status">Add instrument files, choose each track type, then save to your private cloud library.</p>
       <div id="studio-source-report" class="studio-report" hidden></div><div id="studio-report-panel" class="studio-report" hidden></div>
       <p class="studio-disclaimer">Engineering note: browser rendering is a useful production preview, not a substitute for critical monitoring in an acoustically controlled room. The QC report measures the rendered signal; it does not certify broadcast or streaming compliance.</p>`;
+    // Keep the Mixdown step focused on balancing and premaster creation.
+    // Put all mastering controls, QC and final delivery inside the actual Mastering step.
+    const mixPanel=host.querySelector('[data-console-panel="mix"]');
+    const masterPanel=host.querySelector('[data-console-panel="master"]');
+    const masterNote=masterPanel?.querySelector('.studio-console-note');
+    const masterBus=mixPanel?.querySelector('.studio-master');
+    const delivery=mixPanel?.querySelector('.studio-mixdown-phase');
+    const masterActions=mixPanel?.querySelector('.studio-master-stage-actions');
+    const qcButton=host.querySelector('#studio-report');
+    const deliveryControls=delivery?.querySelector('.studio-mixdown-controls');
+    if(masterPanel&&masterNote&&masterBus&&delivery&&deliveryControls){
+      masterNote.textContent='Your saved premaster is ready. Adjust the final output, run QC, render a review WAV, then save the approved master to your private cloud project.';
+      masterNote.after(masterBus,delivery);
+      if(qcButton)deliveryControls.prepend(qcButton);
+      if(masterActions){
+        const back=masterActions.querySelector('#studio-back-vocals');
+        if(back){back.id='studio-back-mix';back.textContent='← Back to mixdown';}
+        masterActions.querySelector('span').textContent='STEP 4 · MASTER, CHECK & EXPORT';
+        masterPanel.append(masterActions);
+      }
+      const saveButton=masterPanel.querySelector('#studio-master-save');
+      if(saveButton)saveButton.textContent='Save project to cloud';
+    }
     const mount=$('#engineering-room-mount'); const workspace=$('.workspace'); if(mount) mount.appendChild(host); else if(workspace) workspace.insertBefore(host, $('#upload-form')); else throw new Error('STEM Engineering Room mount is missing.');
     const startGate=document.createElement('div');startGate.className='studio-separation-gate';startGate.innerHTML=`<div class="studio-separation-card" role="dialog" aria-modal="true" aria-labelledby="studio-separation-title"><span class="studio-console-kicker">BEFORE YOU START</span><h3 id="studio-separation-title">Would you like to separate your audio first?</h3><p>Use the STEM separation machine to create six aligned stems — vocals, drums, bass, guitar, piano and other — then send them straight into this Engineering Room timeline for editing.</p><div class="studio-separation-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-start-separation">Yes, separate audio first</button><button type="button" class="mixer-transport-button" id="studio-skip-separation">No, continue to the current workspace</button></div><small>Choose No if you already have stems or individual tracks ready to edit.</small></div>`;
     host.prepend(startGate);
