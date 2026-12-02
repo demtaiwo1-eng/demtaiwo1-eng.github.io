@@ -139,6 +139,10 @@
     host.addEventListener('input',event=>{if(event.target.closest('.studio-track'))scheduleCloudAutosave();});
     host.addEventListener('change',event=>{if(event.target.closest('.studio-track'))scheduleCloudAutosave();});
     host.addEventListener('click',event=>{if(event.target.closest('.studio-track button'))scheduleCloudAutosave();});
+    const autosaveControls='#studio-backing-level,#studio-duck-enabled,#studio-duck-amount,#studio-duck-threshold,#studio-duck-attack,#studio-duck-release,#studio-master-level,#studio-limiter,#master-eq-low,#master-eq-mid,#master-eq-high,#master-comp-threshold,#master-comp-ratio,#studio-grid-bpm,#studio-loop-a,#studio-loop-b,#studio-loop-enabled';
+    host.addEventListener('input',event=>{if(event.target.matches(autosaveControls))scheduleCloudAutosave();});
+    host.addEventListener('change',event=>{if(event.target.matches(autosaveControls))scheduleCloudAutosave();});
+    host.addEventListener('click',event=>{if(event.target.closest('#studio-backing-mute,#studio-backing-solo,#studio-loop-set-a,#studio-loop-set-b,#studio-crossfade,#studio-clip-trim-reset,#studio-clip-split,#studio-clip-duplicate,#studio-clip-delete,#studio-clip-nudge-left,#studio-clip-nudge-right'))scheduleCloudAutosave();});
     $('#studio-timeline-snap').addEventListener('change',e=>{timelineSnap=e.target.checked;});$('#studio-grid-bpm').addEventListener('change',e=>{timelineBpm=clamp(Number(e.target.value)||120,40,240);e.target.value=timelineBpm;});$('#studio-undo').addEventListener('click',undoEdit);$('#studio-redo').addEventListener('click',redoEdit);$('#studio-loop-a').addEventListener('change',e=>setLoopRegion('start',e.target.value));$('#studio-loop-b').addEventListener('change',e=>setLoopRegion('end',e.target.value));$('#studio-loop-set-a').addEventListener('click',()=>setLoopRegion('start',timelinePlayhead));$('#studio-loop-set-b').addEventListener('click',()=>setLoopRegion('end',timelinePlayhead));$('#studio-loop-enabled').addEventListener('change',e=>{loopRegion.enabled=e.target.checked;setStatus(loopRegion.enabled?'Loop A–B enabled.':'Loop A–B disabled.');});$('#studio-crossfade').addEventListener('click',applyCrossfade);$('#studio-clip-split').addEventListener('click',splitSelectedClip);$('#studio-clip-duplicate').addEventListener('click',duplicateSelectedClip);$('#studio-clip-delete').addEventListener('click',deleteSelectedClip);$('#studio-fade-in').addEventListener('input',e=>setSelectedFade('fadeIn',e.target.value));$('#studio-fade-out').addEventListener('input',e=>setSelectedFade('fadeOut',e.target.value));$('#studio-trim-left').addEventListener('click',()=>trimSelectedAtPlayhead('left'));$('#studio-trim-right').addEventListener('click',()=>trimSelectedAtPlayhead('right'));$('#studio-trim-reset').addEventListener('click',resetSelectedCrop);$('#studio-clip-nudge-left').addEventListener('click',()=>nudgeSelectedClip(-.1));$('#studio-clip-nudge-right').addEventListener('click',()=>nudgeSelectedClip(.1));
         $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
     $('#studio-next-master').addEventListener('click',e=>continueWorkflow('mix',e.currentTarget));
@@ -972,8 +976,8 @@
     }
   }
   async function restoreSettings(sessionId,destination){
-    restoringProject=true;
     if(!studioToken)throw new Error('Sign in to your STEM account first.');
+    restoringProject=true;
     const response=await studioApi('/api/studio/projects/'+encodeURIComponent(sessionId));const project=await response.json();if(!response.ok)throw new Error(project.error||'Could not retrieve project.');
     const data=project.metadata||{},assets=project.assets||[];if(!assets.length)throw new Error('This cloud project contains no audio assets.');
     tracks.splice(0).forEach(t=>{t.audio.pause();if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element?.remove();});
