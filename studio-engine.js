@@ -74,14 +74,11 @@
       masterNote.textContent='Your saved premaster is ready. Adjust the final output, run QC, render a review WAV, then save the approved master to your private cloud project.';
       masterNote.after(masterBus,delivery);
       if(qcButton)deliveryControls.prepend(qcButton);
-      if(masterActions){
-        const back=masterActions.querySelector('#studio-back-vocals');
-        if(back){back.id='studio-back-mix';back.textContent='← Back to mixdown';}
-        masterActions.querySelector('span').textContent='STEP 4 · MASTER, CHECK & EXPORT';
-        masterPanel.append(masterActions);
-      }
+      if(masterActions)masterActions.querySelector('span').textContent='PREMASTER READY · CONTINUE TO MASTERING';
       const saveButton=masterPanel.querySelector('#studio-master-save');
       if(saveButton)saveButton.textContent='Save project to cloud';
+      const masterBack=masterPanel.querySelector('.studio-stage-actions');
+      if(masterBack){const label=masterBack.querySelector('span');if(label)label.textContent='STEP 4 · MASTER, CHECK & EXPORT';}
     }
     const mount=$('#engineering-room-mount'); const workspace=$('.workspace'); if(mount) mount.appendChild(host); else if(workspace) workspace.insertBefore(host, $('#upload-form')); else throw new Error('STEM Engineering Room mount is missing.');
     const startGate=document.createElement('div');startGate.className='studio-separation-gate';startGate.innerHTML=`<div class="studio-separation-card" role="dialog" aria-modal="true" aria-labelledby="studio-separation-title"><span class="studio-console-kicker">BEFORE YOU START</span><h3 id="studio-separation-title">Would you like to separate your audio first?</h3><p>Use the STEM separation machine to create six aligned stems — vocals, drums, bass, guitar, piano and other — then send them straight into this Engineering Room timeline for editing.</p><div class="studio-separation-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-start-separation">Yes, separate audio first</button><button type="button" class="mixer-transport-button" id="studio-skip-separation">No, continue to the current workspace</button></div><small>Choose No if you already have stems or individual tracks ready to edit.</small></div>`;
