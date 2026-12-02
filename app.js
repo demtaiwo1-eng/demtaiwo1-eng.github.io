@@ -28,11 +28,13 @@ if (loginForm) loginForm.addEventListener('submit', async event => {
     const data = await response.json();
     if (!response.ok || !data.token || !data.user) throw new Error(data.error || 'Sign-in failed.');
     stemAccessToken = data.token; stemAccount = data.user;
+    try { sessionStorage.setItem('stemSeparationToken', stemAccessToken); sessionStorage.setItem('stemSeparationAccount', JSON.stringify(stemAccount)); } catch (_) {}
     sessionStorage.setItem('stemSeparationToken', stemAccessToken);
     sessionStorage.setItem('stemSeparationAccount', JSON.stringify(stemAccount));
     $('#separation-password').value = '';
     updateAccountUI();
     await loadAccountJobs();
+    await offerResumeTask();
   } catch (error) { accountStatus.textContent = error.message; }
   finally { loginButton.disabled = false; loginButton.textContent = 'Sign in to STEM storage →'; }
 });
@@ -40,6 +42,7 @@ if (logoutButton) logoutButton.addEventListener('click', async () => {
   try { await apiFetch('/api/auth/logout', {method:'POST'}); } catch (_) {}
   stemAccessToken=''; stemAccount=null;
   try { sessionStorage.removeItem('stemSeparationToken'); sessionStorage.removeItem('stemSeparationAccount'); } catch (_) {}
+  const resumePanel=$('#resume-task'); if(resumePanel)resumePanel.hidden=true;
   updateAccountUI();
 });
 
@@ -55,9 +58,10 @@ let pollHandle = null;
 let activeJob = null;
 let isUploading = false;
 let activeSessions = [];
+let resumeCandidate = null;
 let mixerAudioContext = null;
 updateAccountUI();
-if (stemAccessToken) loadAccountJobs();
+if (stemAccessToken) { loadAccountJobs().then(offerResumeTask); }
 
 function rememberCompletedJob(id, name) {
   try {
@@ -249,7 +253,7 @@ async function loadAccountJobs() {
         const item=document.createElement('button'); item.type='button'; item.className='separation-library-item';
         const name=document.createElement('strong'); name.textContent=job.name || 'Untitled recording';
         const meta=document.createElement('small'); meta.textContent=String(job.status||'queued').toUpperCase()+' · '+new Date(job.createdAt).toLocaleString();
-        item.append(name,meta);
+        item.dataset.jobId=job.id; item.append(name,meta);
         item.addEventListener('click', async () => {
           activeJob=job.id; jobPanel.hidden=false; $('#results-panel').hidden=true;
           $('#job-title').textContent=job.status==='completed'?'Your saved stems are ready':'Saved separation job';
@@ -269,6 +273,44 @@ async function loadAccountJobs() {
     if (history.length) accountStatus.textContent = 'Signed in as ' + stemAccount.username + ' · ' + history.length + ' saved separation job(s) in your private library.';
   } catch (error) { accountStatus.textContent = error.message; }
 }
+
+async function offerResumeTask() {
+  if (!stemAccessToken) return;
+  const panel=$('#resume-task');
+  if(!panel || panel.dataset.checked==='true') return;
+  panel.dataset.checked='true';
+  try {
+    const [jobsResponse,projectsResponse]=await Promise.all([apiFetch('/api/jobs'),apiFetch('/api/studio/projects')]);
+    const jobsData=await jobsResponse.json(), projectsData=await projectsResponse.json();
+    if(!jobsResponse.ok)throw new Error(jobsData.error||'Could not check saved separation tasks.');
+    if(!projectsResponse.ok)throw new Error(projectsData.error||'Could not check saved studio projects.');
+    const jobs=(jobsData.jobs||[]).map(item=>({...item,kind:'job',when:new Date(item.createdAt||0).getTime()}));
+    const projects=(projectsData.projects||[]).map(item=>({...item,kind:'project',when:new Date(item.updatedAt||item.createdAt||0).getTime()}));
+    const latest=[...jobs,...projects].filter(item=>Number.isFinite(item.when)).sort((a,b)=>b.when-a.when)[0];
+    if(!latest)return;
+    resumeCandidate=latest;
+    $('#resume-task-title').textContent='Would you like to continue where you stopped?';
+    $('#resume-task-description').textContent=latest.kind==='project'
+      ? 'Your latest studio project is “'+(latest.name||'Untitled project')+'”. We’ll reopen it at its last saved step.'
+      : 'Your latest separation task is “'+(latest.name||'Untitled song')+'” · '+String(latest.status||'saved').toUpperCase()+'. We’ll reopen its saved processing progress or completed stems.';
+    $('#resume-task-yes').textContent=latest.kind==='project'?'Yes, reopen my last studio project →':'Yes, continue my last separation →';
+    panel.hidden=false;
+  } catch(error) {
+    const status=$('#separation-account-status');
+    if(status)status.textContent='Signed in, but saved-work recovery could not be checked: '+error.message;
+  }
+}
+$('#resume-task-yes')?.addEventListener('click',()=>{
+  if(!resumeCandidate)return;
+  if(resumeCandidate.kind==='project'){location.href='engineering-room.html?resumeProject='+encodeURIComponent(resumeCandidate.id);return;}
+  const item=$('#separation-library [data-job-id="'+CSS.escape(resumeCandidate.id)+'"]');
+  if(item)item.click();
+});
+$('#resume-task-no')?.addEventListener('click',()=>{
+  const panel=$('#resume-task');if(panel)panel.hidden=true;
+  $('#audio-file')?.focus();
+  $('.workspace')?.scrollIntoView({behavior:'smooth',block:'start'});
+});
 
 function poll(id) {
   if (pollHandle) clearInterval(pollHandle);
