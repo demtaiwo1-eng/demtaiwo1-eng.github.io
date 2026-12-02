@@ -725,3 +725,18 @@
  .studio-record-actions button{width:100%}
  .studio-console-heading>details{max-width:none;width:100%}
 }
+
+
+/* Simple finish-and-save guide */
+.studio-finish-steps{list-style:none;counter-reset:finish;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0;padding:0}
+.studio-finish-steps li{counter-increment:finish;display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:9px;padding:12px;border:1px solid var(--line,#52657c);border-radius:12px;min-width:0}
+.studio-finish-steps li:before{content:counter(finish);grid-row:span 2;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent,#3a9d86);color:#fff;font-weight:800}
+.studio-finish-steps strong{font-size:13px}
+.studio-finish-steps span{font-size:12px;line-height:1.4;opacity:.85}
+.studio-final-gate{margin-top:14px}
+.studio-final-gate>label{display:flex;align-items:flex-start;gap:10px;line-height:1.5}
+.studio-final-gate input{margin-top:4px;min-width:18px;min-height:18px}
+.studio-mixdown-phase .studio-mixdown-controls{grid-template-columns:minmax(180px,240px) minmax(0,1fr);align-items:center}
+.studio-mixdown-phase .studio-mixdown-controls>button{min-height:48px}
+@media(max-width:700px){.studio-finish-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.studio-finish-steps{grid-template-columns:1fr}}
