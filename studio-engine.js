@@ -978,18 +978,99 @@
   async function restoreSettings(sessionId,destination){
     if(!studioToken)throw new Error('Sign in to your STEM account first.');
     restoringProject=true;
+    let restorePhase='requesting the saved project';
     try{
-    const response=await studioApi('/api/studio/projects/'+encodeURIComponent(sessionId));const project=await response.json();if(!response.ok)throw new Error(project.error||'Could not retrieve project.');
-    if(!project||typeof project!=='object')throw new Error('The saved project response was empty or invalid.');
-    const data=project.metadata&&typeof project.metadata==='object'?project.metadata:{},assets=Array.isArray(project.assets)?project.assets.filter(asset=>asset&&typeof asset==='object'):[];if(!assets.length)throw new Error('This cloud project contains no audio assets.');
-    const savedTracks=Array.isArray(data.tracks)?data.tracks:[];
-    tracks.splice(0).forEach(t=>{t.audio.pause();if(t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element?.remove();});
-    $('#studio-track-list').innerHTML='<div class="studio-empty">Restoring cloud project…</div>';$('#studio-vocal-list').innerHTML='<div class="studio-empty">Restoring cloud project…</div>';
-    currentSessionId=project.id;sessionName=project.name||data.name||'Untitled session';$('#studio-name').value=sessionName;workflowStep=data.workflowStep||destination||'instruments';completedStages=Object.assign({instruments:false,vocals:false,mix:false},data.completedStages||{});updateWorkflowProgress();
-    timelineBpm=clamp(Number(data.timelineBpm)||120,40,240);loopRegion=Object.assign({start:0,end:8,enabled:false},data.loopRegion||{});$('#studio-grid-bpm').value=timelineBpm;$('#studio-loop-a').value=loopRegion.start;$('#studio-loop-b').value=loopRegion.end;$('#studio-loop-enabled').checked=!!loopRegion.enabled;undoStack=[];redoStack=[];updateHistoryButtons();$('#studio-master-level').value=data.masterLevel??.85;$('#studio-limiter').checked=data.limiter!==false;$('#master-eq-low').value=data.masterEqLow??0;$('#master-eq-mid').value=data.masterEqMid??0;$('#master-eq-high').value=data.masterEqHigh??0;$('#master-comp-threshold').value=data.masterCompThreshold??0;$('#master-comp-ratio').value=data.masterCompRatio??1;backingLevel=data.backingLevel??1;backingMuted=!!data.backingMuted;backingSolo=!!data.backingSolo;duckEnabled=data.duckEnabled!==false;duckAmount=data.duckAmount??4;duckThreshold=data.duckThreshold??-32;duckAttack=data.duckAttack??25;duckRelease=data.duckRelease??260;
-    for(const asset of assets){const download=await fetch(asset.downloadurl||asset.downloadUrl);if(!download.ok)throw new Error('Could not download '+asset.file_name+' from private storage.');const blob=await download.blob(),meta=(savedTracks[Number(asset.track_index)]&&typeof savedTracks[Number(asset.track_index)]==='object'?savedTracks[Number(asset.track_index)]:{}),name=asset.file_name||'restored-audio.wav';const file=new File([blob],name,{type:asset.content_type||blob.type||'audio/wav'}),track=makeTrack(file,URL.createObjectURL(blob),'saved-cloud');Object.assign(track,meta);track.plugins=Array.isArray(meta.plugins)?meta.plugins:[];renderPluginRack(track,track.element);track.category=meta.category||inferCategory(name);track.role=meta.role||inferVocalRole(name);track.section=meta.section||inferVocalSection(name);$('.studio-category',track.element).value=track.category;$('.studio-role',track.element).value=track.role;$('.studio-section',track.element).value=track.section;$('.studio-vocal-fx',track.element).hidden=track.category!=='vocals';$('.studio-export-dry',track.element).hidden=track.category!=='vocals';$$('[data-p]',track.element).forEach(input=>{if(Number.isFinite(Number(track[input.dataset.p]))){input.value=track[input.dataset.p];input.dispatchEvent(new Event('input'));}});$('.studio-mute',track.element).classList.toggle('is-active',!!track.mute);$('.studio-solo',track.element).classList.toggle('is-active',!!track.solo);$('.studio-phase',track.element).classList.toggle('is-active',!!track.invert);}
-    updateGraph();updateMaster();updateLimiter();invalidateMasterQC();drawTimeline();updateSavedMasterButton();await refreshProjectPickers();restoringProject=false;showConsole(destination||'master');if(destination==='vocals')refreshBackingBridge();setStatus('Restored '+assets.length+' audio track(s) from private cloud project '+sessionName+'. Run fresh QC before final export.');
-    }catch(error){restoringProject=false;throw error;}
+      const response=await studioApi('/api/studio/projects/'+encodeURIComponent(sessionId));
+      const project=await response.json();
+      if(!response.ok)throw new Error(project.error||'Could not retrieve project.');
+      restorePhase='checking saved project data';
+      if(!project||typeof project!=='object')throw new Error('The saved project response was empty or invalid.');
+      const data=project.metadata&&typeof project.metadata==='object'?project.metadata:{};
+      const assets=Array.isArray(project.assets)?project.assets.filter(asset=>asset&&typeof asset==='object'):[];
+      if(!assets.length)throw new Error('This cloud project contains no audio assets.');
+      const savedTracks=Array.isArray(data.tracks)?data.tracks:[];
+      restorePhase='clearing the previous screen';
+      tracks.splice(0).forEach(t=>{t.audio?.pause?.();if(typeof t.url==='string'&&t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element?.remove?.();});
+      $('#studio-track-list').innerHTML='<div class="studio-empty">Restoring cloud project…</div>';
+      $('#studio-vocal-list').innerHTML='<div class="studio-empty">Restoring cloud project…</div>';
+      currentSessionId=project.id;
+      sessionName=project.name||data.name||'Untitled session';
+      $('#studio-name').value=sessionName;
+      workflowStep=data.workflowStep||destination||'instruments';
+      completedStages=Object.assign({instruments:false,vocals:false,mix:false},data.completedStages&&typeof data.completedStages==='object'?data.completedStages:{});
+      updateWorkflowProgress();
+      timelineBpm=clamp(Number(data.timelineBpm)||120,40,240);
+      loopRegion=Object.assign({start:0,end:8,enabled:false},data.loopRegion&&typeof data.loopRegion==='object'?data.loopRegion:{});
+      $('#studio-grid-bpm').value=timelineBpm;
+      $('#studio-loop-a').value=loopRegion.start;
+      $('#studio-loop-b').value=loopRegion.end;
+      $('#studio-loop-enabled').checked=!!loopRegion.enabled;
+      undoStack=[];redoStack=[];updateHistoryButtons();
+      $('#studio-master-level').value=data.masterLevel??.85;
+      $('#studio-limiter').checked=data.limiter!==false;
+      $('#master-eq-low').value=data.masterEqLow??0;
+      $('#master-eq-mid').value=data.masterEqMid??0;
+      $('#master-eq-high').value=data.masterEqHigh??0;
+      $('#master-comp-threshold').value=data.masterCompThreshold??0;
+      $('#master-comp-ratio').value=data.masterCompRatio??1;
+      backingLevel=data.backingLevel??1;
+      backingMuted=!!data.backingMuted;
+      backingSolo=!!data.backingSolo;
+      duckEnabled=data.duckEnabled!==false;
+      duckAmount=data.duckAmount??4;
+      duckThreshold=data.duckThreshold??-32;
+      duckAttack=data.duckAttack??25;
+      duckRelease=data.duckRelease??260;
+      for(let assetIndex=0;assetIndex<assets.length;assetIndex++){
+        const asset=assets[assetIndex];
+        restorePhase='downloading audio asset '+(assetIndex+1)+' of '+assets.length;
+        const downloadUrl=asset.downloadurl||asset.downloadUrl;
+        if(!downloadUrl)throw new Error('Audio asset '+(asset.file_name||assetIndex+1)+' has no download link.');
+        const download=await fetch(downloadUrl);
+        if(!download.ok)throw new Error('Could not download '+(asset.file_name||'audio asset '+(assetIndex+1))+' from private storage.');
+        const blob=await download.blob();
+        if(!blob.size)throw new Error('Downloaded audio asset is empty: '+(asset.file_name||assetIndex+1)+'.');
+        const rawIndex=Number(asset.track_index);
+        const meta=Number.isInteger(rawIndex)&&rawIndex>=0&&savedTracks[rawIndex]&&typeof savedTracks[rawIndex]==='object'?savedTracks[rawIndex]:{};
+        const name=asset.file_name||'restored-audio.wav';
+        restorePhase='rebuilding track '+(assetIndex+1)+' of '+assets.length+' ('+name+')';
+        const file=new File([blob],name,{type:asset.content_type||blob.type||'audio/wav'});
+        const track=makeTrack(file,URL.createObjectURL(blob),'saved-cloud');
+        Object.assign(track,meta);
+        track.plugins=Array.isArray(meta.plugins)?meta.plugins:[];
+        renderPluginRack(track,track.element);
+        track.category=meta.category||inferCategory(name);
+        track.role=meta.role||inferVocalRole(name);
+        track.section=meta.section||inferVocalSection(name);
+        $('.studio-category',track.element).value=track.category;
+        $('.studio-role',track.element).value=track.role;
+        $('.studio-section',track.element).value=track.section;
+        $('.studio-vocal-fx',track.element).hidden=track.category!=='vocals';
+        $('.studio-export-dry',track.element).hidden=track.category!=='vocals';
+        $$('[data-p]',track.element).forEach(input=>{
+          if(Number.isFinite(Number(track[input.dataset.p]))){
+            input.value=track[input.dataset.p];
+            input.dispatchEvent(new Event('input'));
+          }
+        });
+        $('.studio-mute',track.element).classList.toggle('is-active',!!track.mute);
+        $('.studio-solo',track.element).classList.toggle('is-active',!!track.solo);
+        $('.studio-phase',track.element).classList.toggle('is-active',!!track.invert);
+      }
+      restorePhase='rebuilding mixer and timeline';
+      updateGraph();updateMaster();updateLimiter();invalidateMasterQC();drawTimeline();updateSavedMasterButton();
+      restorePhase='refreshing saved-project list';
+      await refreshProjectPickers();
+      restoringProject=false;
+      showConsole(destination||'master');
+      if(destination==='vocals')refreshBackingBridge();
+      setStatus('Restored '+assets.length+' audio track(s) from private cloud project '+sessionName+'. Run fresh QC before final export.');
+    }catch(error){
+      restoringProject=false;
+      console.error('[STEM project restore]',restorePhase,error);
+      const message=error&&error.message?error.message:String(error);
+      throw new Error(message+' (restore stage: '+restorePhase+')');
+    }
   }
   function addStemTracks(items, base){items.forEach(item=>{const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;$('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';$('.studio-export-dry',t.element).hidden=t.category!=='vocals';});drawTimeline();setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
   function renderSeparationQc(report, jobId){
