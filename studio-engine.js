@@ -8,6 +8,7 @@
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
   let studioToken = null;
+  let autosaveTimer=null, autosaveBusy=false, autosavePending=false, restoringProject=false;
   let vocalRecorder=null, vocalRecordStream=null, vocalRecordChunks=[], vocalRecordStartedAt=0, vocalRecordClock=null;
   let workflowStep='instruments',completedStages={instruments:false,vocals:false,mix:false};
   let savedMixSourceIds=[];
@@ -389,11 +390,11 @@
   function addVocalFiles(){const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);if(!files.length)return;const valid=files.filter(f=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(f.name));if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}if(valid.some(f=>f.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}if(valid.reduce((n,f)=>n+f.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}valid.forEach(file=>{const track=makeTrack(file,URL.createObjectURL(file),'local-vocal');track.category='vocals';track.role=inferVocalRole(file.name);track.section=inferVocalSection(file.name);$('.studio-category',track.element).value='vocals';$('.studio-role',track.element).value=track.role;$('.studio-section',track.element).value=track.section;$('.studio-vocal-fx',track.element).hidden=false;$('.studio-export-dry',track.element).hidden=false;$('#studio-vocal-list').append(track.element);});input.value='';showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();setStatus(valid.length+' local vocal recording(s) added. Save this work to keep the audio available in later sessions.');}
   async function loginStudio(){
     const button=$('#studio-login');button.disabled=true;button.textContent='Signing in…';
-    try{const response=await fetch(apiBaseForStudio()+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','apikey':window.STEM_SUPABASE_KEY||''},body:JSON.stringify({username:$('#studio-login-user').value,password:$('#studio-login-pass').value})});const responseText=await response.text();let data;try{data=JSON.parse(responseText);}catch(_){const type=response.headers.get('content-type')||'unknown';throw new Error('STEM sign-in service returned '+type+' (HTTP '+response.status+') instead of JSON. Check the published API address and backend deployment.');}if(!response.ok)throw new Error(data.error||'Sign-in failed.');studioToken=data.token;$('#studio-account-status').textContent='Signed in as '+data.user.username+'. Your projects are stored privately on STEM servers.';$('#studio-logout').hidden=false;button.hidden=true;await refreshProjectPickers();setStatus('Signed in. Your private cloud project library is ready.');}
+    try{const response=await fetch(apiBaseForStudio()+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','apikey':window.STEM_SUPABASE_KEY||''},body:JSON.stringify({username:$('#studio-login-user').value,password:$('#studio-login-pass').value})});const responseText=await response.text();let data;try{data=JSON.parse(responseText);}catch(_){const type=response.headers.get('content-type')||'unknown';throw new Error('STEM sign-in service returned '+type+' (HTTP '+response.status+') instead of JSON. Check the published API address and backend deployment.');}if(!response.ok)throw new Error(data.error||'Sign-in failed.');studioToken=data.token;try{sessionStorage.setItem('stemSeparationToken',studioToken);sessionStorage.setItem('stemSeparationAccount',JSON.stringify(data.user));}catch(_){}$('#studio-account-status').textContent='Signed in as '+data.user.username+'. Your projects are stored privately on STEM servers.';$('#studio-logout').hidden=false;button.hidden=true;await refreshProjectPickers();setStatus('Signed in. Your private cloud project library is ready.');}
     catch(error){studioToken=null;setStatus('STEM sign-in failed: '+error.message,true);$('#studio-account-status').textContent=error.message;}
     finally{button.disabled=false;button.textContent='Sign in to save projects';}
   }
-  async function logoutStudio(){try{if(studioToken)await studioApi('/api/auth/logout',{method:'POST'});}catch(_){}studioToken=null;$('#studio-login').hidden=false;$('#studio-logout').hidden=true;$('#studio-account-status').textContent='Signed out. Sign in to access your private cloud projects.';await refreshProjectPickers();}
+  async function logoutStudio(){try{if(studioToken)await studioApi('/api/auth/logout',{method:'POST'});}catch(_){}studioToken=null;try{sessionStorage.removeItem('stemSeparationToken');sessionStorage.removeItem('stemSeparationAccount');}catch(_){}$('#studio-login').hidden=false;$('#studio-logout').hidden=true;$('#studio-account-status').textContent='Signed out. Sign in to access your private cloud projects.';await refreshProjectPickers();}
   async function refreshProjectPickers(){
     const library=$('#studio-vocal-library'),masterSelect=$('#studio-master-session');
     if(!studioToken){[library,masterSelect].forEach(select=>{if(select){select.replaceChildren();const o=document.createElement('option');o.disabled=true;o.textContent='Sign in to view your private cloud projects';select.append(o);}});return;}
@@ -1024,6 +1025,20 @@
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
   }
   buildShell();
+  try{
+    studioToken=sessionStorage.getItem('stemSeparationToken')||null;
+    const account=JSON.parse(sessionStorage.getItem('stemSeparationAccount')||'null');
+    if(studioToken&&account){
+      $('#studio-login').hidden=true;$('#studio-logout').hidden=false;
+      $('#studio-account-status').textContent='Signed in as '+account.username+'. Your saved STEM work is available.';
+      refreshProjectPickers().catch(error=>setStatus('Could not load your saved projects: '+error.message,true));
+    }
+  }catch(_){}
+  const resumeProjectId=new URLSearchParams(location.search).get('resumeProject');
+  if(resumeProjectId){
+    if(!studioToken){const fold=$('.studio-account-fold');if(fold)fold.open=true;setStatus('Sign in with the shared STEM account to reopen your previous project.',true);}
+    else restoreSettings(resumeProjectId,'master').catch(error=>setStatus('Could not reopen your previous project: '+error.message,true));
+  }
   window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
   window.addEventListener('message',event=>{
     if(!['https://demtaiwo1-eng.github.io','https://stem-api-o0ij.onrender.com'].includes(event.origin))return;
