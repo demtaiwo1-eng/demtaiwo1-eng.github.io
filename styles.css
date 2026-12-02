@@ -640,3 +640,47 @@
  .studio-actions button{min-width:0}
  .studio-actions #studio-analyze,.studio-actions #studio-report{grid-column:span 2}
 }
+
+
+/* Guided, plain-language studio interface */
+.studio-guide{display:grid;gap:6px;margin:18px 0 22px;padding:20px 22px;border:1px solid #38506a;border-radius:16px;background:linear-gradient(135deg,#172b3d,#142337)}
+.studio-guide-step{font-size:10px;font-weight:850;letter-spacing:.14em;color:var(--accent)}
+.studio-guide strong{font-size:clamp(19px,2.5vw,25px);letter-spacing:-.03em;color:#f5f8fc}
+.studio-guide p{margin:0;color:#d0dbea;font-size:14px;max-width:62ch}
+.studio-guide-tip{margin-top:4px;color:#a9c4bb;font-size:12px}
+.studio-workflow-progress{gap:7px;padding:12px 4px}
+.studio-workflow-step{min-width:0;padding:12px 10px;border-radius:13px;cursor:pointer;transition:background .18s,border-color .18s}
+.studio-workflow-step span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;margin-bottom:8px;background:#2b4056;color:#e9f2fb;font-size:12px;font-weight:850}
+.studio-workflow-step strong{display:block;font-size:13px;letter-spacing:0;color:#eef3f9}
+.studio-workflow-step small{font-size:11px;letter-spacing:0;color:#aab9c9}
+.studio-workflow-step.is-current{background:#1b3542;border:1px solid #6eaf9a}
+.studio-workflow-step.is-current span{background:var(--accent);color:#10231e}
+.studio-workflow-step.is-complete span{background:#315f52;color:#fff}
+.studio-console-heading h3{font-size:24px}
+.studio-console-heading p,.studio-console-note{font-size:13px;line-height:1.6}
+.studio-account-panel{padding:16px;border-radius:14px;background:#132338;border:1px solid #31475f}
+.studio-account-panel label{font-size:11px;letter-spacing:.04em}
+.studio-account-panel #studio-account-status{font-size:12px;line-height:1.5;color:#c2cfdd}
+.studio-import{gap:12px}
+.studio-import .studio-file-label{font-size:13px;font-weight:700;letter-spacing:0;text-transform:none}
+.studio-track-capacity{font-size:11px;letter-spacing:0}
+.studio-session-meta label{font-size:12px;letter-spacing:0}
+.studio-session-meta input{font-size:14px}
+.studio-stage-actions{align-items:center}
+.studio-stage-actions span{font-size:12px;letter-spacing:0;text-transform:none;color:#b9c8d7}
+.studio-stage-actions button,.studio-import button{min-height:46px}
+.studio-console [hidden]{display:none!important}
+.studio-advanced-panel>summary{cursor:pointer}
+.studio-advanced-panel>summary::marker{color:var(--accent)}
+.studio-track-top strong{font-size:14px}
+.studio-track-actions button{min-height:38px}
+.studio-actions{padding:10px;gap:8px}
+@media(max-width:760px){
+ .studio-guide{padding:16px}
+ .studio-workflow-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .studio-workflow-connector{display:none}
+ .studio-workflow-step{display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:9px;padding:10px}
+ .studio-workflow-step span{grid-row:1/3;margin:0}
+ .studio-workflow-step strong{font-size:12px}
+ .studio-workflow-step small{font-size:10px}
+}
