@@ -684,3 +684,17 @@
  .studio-workflow-step strong{font-size:12px}
  .studio-workflow-step small{font-size:10px}
 }
+
+
+/* Calm first-use flow: keep account and specialist controls out of the way */
+.studio-account-fold,.studio-optional-settings{margin:12px 0;border:1px solid #30465c;border-radius:12px;background:#0b1725;overflow:hidden}
+.studio-account-fold>summary,.studio-optional-settings>summary{min-height:46px;display:flex;align-items:center;padding:12px 15px;cursor:pointer;color:#dbe7f1;font-size:12px;font-weight:750;list-style-position:inside}
+.studio-account-fold[open]>summary,.studio-optional-settings[open]>summary{color:#9be9cb;border-bottom:1px solid #30465c}
+.studio-account-fold .studio-account-panel{margin:0;border:0;border-radius:0;background:transparent}
+.studio-optional-settings .studio-function-select{margin:12px 14px 15px}
+.studio-import{display:grid;grid-template-columns:1fr;gap:10px}
+.studio-import #studio-zip,.studio-import label[for="studio-zip"]{display:none}
+.studio-import label[for="studio-files"]{font-size:13px;font-weight:750;letter-spacing:0;text-transform:none;color:#eef5fa}
+.studio-import #studio-files{width:100%;min-height:44px;padding:10px;border:1px dashed #58728b;border-radius:10px;background:#122238;color:#d9e5ef}
+.studio-import #studio-add{width:100%;min-height:50px;font-size:14px}
+.studio-import #studio-save,.studio-import #studio-restore{min-height:42px}
