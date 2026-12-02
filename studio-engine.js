@@ -206,15 +206,13 @@
     if(allowed[workflowStep]!==next){setStatus('Complete and save the current stage before continuing.',true);return;}
     if(!tracks.length){setStatus('Add audio tracks before continuing.',true);return;}
     if(next==='vocals'&&!tracks.some(t=>t.category!=='vocals')){setStatus('Add an instrumental track before continuing.',true);return;}
-    if(next==='mix'&&!tracks.some(t=>t.category==='vocals')){setStatus('Add or load vocal recordings before opening the mix console.',true);return;}
     const previous=workflowStep,prior={...completedStages};completedStages[previous]=true;workflowStep=next;updateWorkflowProgress();
     const saved=await saveSettings({currentTarget:button});
     if(!saved){workflowStep=previous;completedStages=prior;updateWorkflowProgress();return;}
-    showConsole(next);setStatus(next==='vocals'?'Instrumental session saved. Your instrumental tracks are ready alongside the vocal console.':'Vocal production saved. Balance all instrumental and vocal tracks together in the mix console.');
+    showConsole(next);setStatus(next==='vocals'?'Instrumental session saved. Your instrumental tracks are ready alongside the vocal console.':tracks.some(t=>t.category==='vocals')?'Vocal production saved. Balance all instrumental and vocal tracks together in the mix console.':'Your instrumental session is saved. You can balance the music now, or add vocals later.');
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
   }
   async function renderMixdownAndContinue(button){
-    if(!tracks.some(t=>t.category==='vocals')){setStatus('Add vocals before creating the full production mix.',true);return;}
     button.disabled=true;const label=button.textContent;let mixdowns=[];
     const controls={level:$('#studio-master-level').value,low:$('#master-eq-low').value,mid:$('#master-eq-mid').value,high:$('#master-eq-high').value,threshold:$('#master-comp-threshold').value,ratio:$('#master-comp-ratio').value,limiter:$('#studio-limiter').checked};
     try{
