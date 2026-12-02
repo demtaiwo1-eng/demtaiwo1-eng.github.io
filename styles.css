@@ -740,3 +740,44 @@
 .studio-mixdown-phase .studio-mixdown-controls>button{min-height:48px}
 @media(max-width:700px){.studio-finish-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.studio-finish-steps{grid-template-columns:1fr}}
+
+
+/* Beginner-first Engineering Room: keep specialist controls out of the first view. */
+#engineering-room-mount .pro-studio{padding:clamp(14px,2.4vw,24px);border-radius:18px}
+#engineering-room-mount .pro-studio-head{margin-bottom:14px}
+#engineering-room-mount .studio-workflow-progress{margin:14px 0}
+#engineering-room-mount .studio-optional-settings,
+#engineering-room-mount .studio-track-filter,
+#engineering-room-mount .studio-session-meta,
+#engineering-room-mount .studio-console-note,
+#engineering-room-mount .studio-timeline-fold{display:none!important}
+#engineering-room-mount .studio-console{padding:clamp(14px,2vw,20px)}
+#engineering-room-mount .studio-console-heading{display:block}
+#engineering-room-mount .studio-console-heading>.studio-function-select{display:none}
+#engineering-room-mount .studio-import{display:grid;grid-template-columns:1fr;gap:10px;padding:14px}
+#engineering-room-mount .studio-import #studio-zip,
+#engineering-room-mount .studio-import label[for="studio-zip"]{display:none!important}
+#engineering-room-mount .studio-import label[for="studio-files"]{font-size:14px;letter-spacing:0;text-transform:none}
+#engineering-room-mount .studio-import #studio-files{width:100%;max-width:none;min-height:52px;padding:12px;border:1px dashed #7694ad;border-radius:12px;background:#10243a;font-size:13px}
+#engineering-room-mount .studio-import #studio-add{width:100%;min-height:52px;font-size:15px}
+#engineering-room-mount .studio-import #studio-save,
+#engineering-room-mount .studio-import #studio-restore{min-height:46px}
+#engineering-room-mount .studio-track-list{grid-template-columns:1fr;gap:10px}
+#engineering-room-mount .studio-eq,
+#engineering-room-mount .studio-dynamics{display:none}
+#engineering-room-mount .studio-track{padding:12px}
+#engineering-room-mount .studio-account-fold{margin:12px 0}
+#engineering-room-mount .studio-account-fold>summary{min-height:50px;font-size:14px}
+#engineering-room-mount .studio-account-panel{display:grid;grid-template-columns:1fr;gap:10px}
+#engineering-room-mount .studio-account-panel label{display:grid;gap:6px;font-size:12px;letter-spacing:0}
+#engineering-room-mount .studio-account-panel input{width:100%;min-height:46px;padding:10px;border:1px solid #50637a;border-radius:10px;background:#0b1728;color:#fff}
+#engineering-room-mount .studio-account-panel button{min-height:48px}
+@media(max-width:650px){
+ #engineering-room-mount .pro-studio{margin:16px 0;padding:12px}
+ #engineering-room-mount .studio-workflow-progress{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #engineering-room-mount .studio-workflow-connector{display:none}
+ #engineering-room-mount .studio-workflow-step{display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto;align-items:center;gap:2px 8px;padding:9px}
+ #engineering-room-mount .studio-workflow-step>span{grid-row:1/3}
+ #engineering-room-mount .studio-workflow-step strong{font-size:12px}
+ #engineering-room-mount .studio-workflow-step small{display:block;font-size:10px}
+}
