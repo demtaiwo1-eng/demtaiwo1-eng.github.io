@@ -101,6 +101,9 @@ jobs:
           path: .
           retention-days: 1
 
+      - name: Allow Pages artifact metadata to become available
+        run: sleep 20
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
