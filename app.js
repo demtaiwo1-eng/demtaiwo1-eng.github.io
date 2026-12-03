@@ -5,12 +5,14 @@ let jobServiceOnline = false;
 let stemAccessToken = '';
 let stemAccount = null;
 const loginForm = $('#separation-login');
+const separationAccountPanel = document.querySelector('.separation-account');
 const accountStatus = $('#separation-account-status');
 const loginButton = $('#separation-login-button');
 const logoutButton = $('#separation-logout');
 try { stemAccessToken = sessionStorage.getItem('stemSeparationToken') || ''; stemAccount = JSON.parse(sessionStorage.getItem('stemSeparationAccount') || 'null'); } catch (_) {}
 function updateAccountUI() {
   const signedIn = !!stemAccessToken && !!stemAccount;
+  if (separationAccountPanel) separationAccountPanel.classList.toggle('is-signed-in', signedIn);
   if (accountStatus) accountStatus.textContent = signedIn ? 'Signed in as ' + stemAccount.username + ' · uploads and results are private to this account.' : 'Sign in to enable secure uploads and your private job library.';
   if (loginButton) loginButton.hidden = signedIn;
   if (logoutButton) logoutButton.hidden = !signedIn;
