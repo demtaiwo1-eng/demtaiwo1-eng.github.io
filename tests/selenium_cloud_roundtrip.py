@@ -55,6 +55,16 @@ try:
     )
     check("Engineering Room mounts", True, driver.current_url)
 
+    # Choose the existing-workspace path and verify that it remains dismissed
+    # across the later refresh in this same browser tab.
+    gate_skip = driver.find_elements(By.ID, "studio-skip-separation")
+    if gate_skip:
+        gate_skip[0].click()
+    WebDriverWait(driver, 10).until(
+        lambda current: len(current.find_elements(By.ID, "studio-skip-separation")) == 0
+    )
+    check("Separation choice can be dismissed", True, "continue to current workspace")
+
     # Verify that all four production stages can be opened independently.
     for stage in ("instruments", "vocals", "mix", "master"):
         driver.find_element(By.CSS_SELECTOR, f'[data-workflow-step="{stage}"]').click()
@@ -152,6 +162,11 @@ try:
     driver.refresh()
     WebDriverWait(driver, 45).until(
         EC.presence_of_element_located((By.ID, "pro-studio"))
+    )
+    check(
+        "Separation prompt stays dismissed after refresh",
+        len(driver.find_elements(By.ID, "studio-skip-separation")) == 0,
+        "session choice persists",
     )
     WebDriverWait(driver, 60).until(
         lambda current: current.execute_script(
