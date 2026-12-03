@@ -62,6 +62,11 @@ jobs:
           assert.ok(studio.includes('These labels organise and name tracks'), 'Vocal separation limitation must be disclosed');
           assert.ok(css.includes('.studio-classification{grid-template-columns:1fr'), 'Mobile classification layout missing');
           assert.ok(css.includes('color:#d2deec'), 'High-contrast mobile text rules missing');
+          const saveBody = studio.slice(studio.indexOf('async function saveSettings('), studio.indexOf('async function restoreSettings('));
+          assert.ok(saveBody.includes("'/api/studio/projects/upload-url'"), 'Cloud save must create private upload sessions');
+          assert.ok(saveBody.includes("'/api/studio/projects/asset-abort'"), 'Cloud save must clean up incomplete private uploads');
+          assert.ok(saveBody.includes("JSON.stringify({projectId,name:sessionName||'Untitled session',metadata:settings(),assets})"), 'Cloud save must register uploaded assets using the API JSON contract');
+          assert.ok(!saveBody.includes('new FormData()'), 'Cloud save must not send multipart data to the JSON project endpoint');
           assert.ok(html.includes('studio-engine.js'), 'Studio engine must be loaded by the app');
           console.log('Studio production, classification, mixdown and mobile UI gates passed.');
           NODE
@@ -74,6 +79,23 @@ jobs:
       - name: Install Selenium
         if: github.event_name == 'push'
         run: python -m pip install --upgrade selenium
+      - name: Wait for this commit to reach GitHub Pages
+        if: github.event_name == 'push'
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA:0:12}"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "${STEM_BASE_URL}?release=${short}" -o /tmp/stem-live.html && grep -q "v=${short}" /tmp/stem-live.html; then
+              echo "Live Engineering Room is serving release ${short}."
+              exit 0
+            fi
+            echo "Waiting for the exact Pages deployment (${attempt}/30)…"
+            sleep 5
+          done
+          echo "::error::The exact commit has not reached GitHub Pages."
+          exit 1
       - name: Test STEM mastering cloud save and reopen
         if: github.event_name == 'push'
         env:
