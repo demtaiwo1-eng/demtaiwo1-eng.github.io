@@ -79,6 +79,51 @@ jobs:
       - name: Install Selenium
         if: github.event_name == 'push'
         run: python -m pip install --upgrade selenium
+      - name: Detect whether this push changes the Engineering Room app
+        id: app_changes
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          changed_files="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")"
+          if printf '%s\n' "$changed_files" | grep -Eq '^(engineering-room.html|studio-engine.js|styles.css|api-config.js)        if: github.event_name == 'push' && steps.app_changes.outputs.changed == 'true'
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA:0:12}"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "${STEM_BASE_URL}?release=${short}" -o /tmp/stem-live.html && grep -q "v=${short}" /tmp/stem-live.html; then
+              echo "Live Engineering Room is serving release ${short}."
+              exit 0
+            fi
+            echo "Waiting for the exact Pages deployment (${attempt}/30)…"
+            sleep 5
+          done
+          echo "::error::The exact commit has not reached GitHub Pages."
+          exit 1
+      - name: Test STEM mastering cloud save and reopen
+        if: github.event_name == 'push'
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is missing"; exit 1; }
+          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
+          python tests/selenium_cloud_roundtrip.py
+      - name: Upload Selenium diagnostics
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: stem-mastering-cloud-roundtrip
+          path: artifacts/
+          if-no-files-found: warn
+; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Wait for this commit to reach GitHub Pages
         if: github.event_name == 'push'
         env:
