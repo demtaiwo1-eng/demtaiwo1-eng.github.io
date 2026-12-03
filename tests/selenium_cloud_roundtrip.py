@@ -99,9 +99,14 @@ try:
         wav.writeframes(frames)
 
     project_name = "AUTOMATED CLOUD ROUNDTRIP " + str(int(time.time()))
-    name_input = driver.find_element(By.ID, "studio-name")
-    name_input.clear()
-    name_input.send_keys(project_name)
+    # Set the session label through the same input event handler. This field can
+    # be below the fold on compact runners, so do not require keyboard interaction.
+    driver.execute_script(
+        "const field=document.getElementById('studio-name');"
+        "field.value=arguments[0];"
+        "field.dispatchEvent(new Event('input',{bubbles:true}));",
+        project_name,
+    )
     driver.find_element(By.ID, "studio-files").send_keys(str(wav_path))
     driver.find_element(By.ID, "studio-add").click()
     WebDriverWait(driver, 30).until(
