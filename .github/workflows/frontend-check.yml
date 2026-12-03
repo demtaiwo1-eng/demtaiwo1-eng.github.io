@@ -89,6 +89,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Set up Chrome
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        uses: browser-actions/setup-chrome@v1
       - name: Install Selenium
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: python -m pip install --upgrade selenium
@@ -124,8 +127,8 @@ jobs:
           done
           echo "::error::The exact app release has not reached GitHub Pages."
           exit 1
-      - name: Test STEM mastering cloud save and reopen
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true')
+      - name: Test read-only recovery of an existing STEM project
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
@@ -134,11 +137,11 @@ jobs:
           set -euo pipefail
           test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is missing"; exit 1; }
           test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
-          python tests/selenium_cloud_roundtrip.py
+          python tests/selenium_existing_project_recovery.py
       - name: Upload Selenium diagnostics
-        if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true'))
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
         uses: actions/upload-artifact@v4
         with:
-          name: stem-mastering-cloud-roundtrip
+          name: stem-existing-project-recovery
           path: artifacts/
           if-no-files-found: warn
