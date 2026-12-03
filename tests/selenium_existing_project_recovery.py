@@ -2,6 +2,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
@@ -62,6 +65,33 @@ def snapshot_digest(project):
     payload = json.dumps(stable_project_snapshot(project), sort_keys=True,
                          separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def get_project_details(driver, project_id):
+    """Read the cloud project outside Selenium's short async-script timeout."""
+    token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
+    api_base = driver.execute_script("return window.STEM_API_BASE || ''")
+    api_key = driver.execute_script("return window.STEM_SUPABASE_KEY || ''")
+    if not token or not api_base:
+        return {"ok": False, "error": "The signed-in browser session or STEM API base is missing."}
+    url = api_base.rstrip("/") + "/api/studio/projects/" + quote(str(project_id), safe="")
+    request = Request(url, headers={
+        "apikey": api_key,
+        "Authorization": "Bearer " + token,
+        "Accept": "application/json",
+    })
+    try:
+        with urlopen(request, timeout=120) as response:
+            body = json.loads(response.read().decode("utf-8"))
+            return {"ok": 200 <= response.status < 300, "status": response.status, "project": body}
+    except HTTPError as error:
+        try:
+            body = json.loads(error.read().decode("utf-8"))
+        except Exception:
+            body = {"error": "HTTP " + str(error.code)}
+        return {"ok": False, "status": error.code, "project": body}
+    except (URLError, TimeoutError, OSError) as error:
+        return {"ok": False, "error": str(error)}
 
 
 def open_project(driver, project_id, expected_tracks):
@@ -128,17 +158,7 @@ try:
     )
     # The library endpoint's trackCount is shown in the picker only for the
     # vocal selector; retrieve the selected project's details via its GET API.
-    details = driver.execute_async_script("""
-      const done=arguments[0];
-      const token=sessionStorage.getItem('stemSeparationToken');
-      const base=String(window.STEM_API_BASE||'').replace(/\\/$/,'');
-      fetch(base+'/api/studio/projects/'+encodeURIComponent(arguments[1]), {
-        headers:{apikey:window.STEM_SUPABASE_KEY||'',Authorization:'Bearer '+token}
-      }).then(async response=>{
-        const body=await response.json();
-        done({ok:response.ok,status:response.status,project:body});
-      }).catch(error=>done({ok:false,error:String(error)}));
-    """, selected["id"])
+    details = get_project_details(driver, selected["id"])
     check("Selected project details can be read", details.get("ok") is True,
           details.get("error") or f"HTTP {details.get('status')}")
     project = details["project"]
@@ -163,17 +183,7 @@ try:
     ))
     open_project(driver, original_id, expected_tracks)
 
-    after = driver.execute_async_script("""
-      const done=arguments[0], id=arguments[1];
-      const token=sessionStorage.getItem('stemSeparationToken');
-      const base=String(window.STEM_API_BASE||'').replace(/\\/$/,'');
-      fetch(base+'/api/studio/projects/'+encodeURIComponent(id), {
-        headers:{apikey:window.STEM_SUPABASE_KEY||'',Authorization:'Bearer '+token}
-      }).then(async response=>{
-        const body=await response.json();
-        done({ok:response.ok,status:response.status,project:body});
-      }).catch(error=>done({ok:false,error:String(error)}));
-    """, original_id)
+    after = get_project_details(driver, original_id)
     check("Saved project remains readable after recovery", after.get("ok") is True,
           after.get("error") or f"HTTP {after.get('status')}")
     final_project = after["project"]
