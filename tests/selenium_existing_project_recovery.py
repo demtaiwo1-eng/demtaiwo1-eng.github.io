@@ -1,0 +1,182 @@
+import json
+import os
+import time
+from pathlib import Path
+
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+BASE = os.environ.get(
+    "STEM_BASE_URL",
+    "https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html",
+)
+USERNAME = os.environ["STEM_TEST_USERNAME"]
+PASSWORD = os.environ["STEM_TEST_PASSWORD"]
+OUT = Path("artifacts")
+OUT.mkdir(exist_ok=True)
+report = {"base": BASE, "mode": "read-only-existing-project-recovery", "checks": []}
+
+
+def check(name, passed, detail=""):
+    report["checks"].append({"name": name, "passed": bool(passed), "detail": detail})
+    if not passed:
+        raise AssertionError(f"{name}: {detail}")
+
+
+def wait_for_signed_in(driver):
+    WebDriverWait(driver, 60).until(
+        lambda current: current.execute_script(
+            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
+        )
+    )
+
+
+def list_options(driver):
+    return driver.execute_script("""
+      const select=document.getElementById('studio-master-session');
+      return select ? Array.from(select.options)
+        .filter(option=>option.value && !option.disabled)
+        .map(option=>({id:option.value,label:option.textContent.trim()})) : [];
+    """)
+
+
+def open_project(driver, project_id, expected_tracks):
+    driver.execute_script(
+        "document.getElementById('studio-master-session').value=arguments[0]",
+        project_id,
+    )
+    driver.execute_script("document.getElementById('studio-master-restore').click()")
+    WebDriverWait(driver, 180).until(
+        lambda current: "restored " in current.find_element(By.ID, "studio-status").text.lower()
+        or "could not load project" in current.find_element(By.ID, "studio-status").text.lower()
+        or "could not restore" in current.find_element(By.ID, "studio-status").text.lower()
+    )
+    status = driver.find_element(By.ID, "studio-status").text
+    check("Existing cloud project restores", "restored " in status.lower(), status)
+    count = driver.execute_script("return window.STEMStudio.trackCount()")
+    check("Restored track count matches saved library", count == expected_tracks,
+          f"expected={expected_tracks}; restored={count}; status={status}")
+    return status
+
+
+options = Options()
+options.add_argument("--headless=new")
+options.add_argument("--no-sandbox")
+options.add_argument("--disable-dev-shm-usage")
+options.add_argument("--window-size=1440,1100")
+options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+driver = webdriver.Chrome(options=options)
+
+try:
+    driver.get(BASE)
+    WebDriverWait(driver, 45).until(
+        EC.presence_of_element_located((By.ID, "engineering-room-mount"))
+    )
+    WebDriverWait(driver, 45).until(
+        EC.presence_of_element_located((By.ID, "pro-studio"))
+    )
+    check("Engineering Room mounts", True, driver.current_url)
+
+    driver.find_element(By.ID, "studio-login-user").clear()
+    driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
+    driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
+    driver.find_element(By.ID, "studio-login").click()
+    wait_for_signed_in(driver)
+    check("Dedicated STEM test account signs in", True,
+          driver.find_element(By.ID, "studio-account-status").text)
+
+    WebDriverWait(driver, 60).until(lambda current: len(list_options(current)) > 0)
+    before = list_options(driver)
+    check("Existing saved projects are listed", len(before) > 0,
+          f"{len(before)} private project(s) available")
+
+    # Read-only selection: no upload, edit, save, rename, delete, or export is performed.
+    selected = before[0]
+    driver.execute_script(
+        "document.getElementById('studio-master-session').value=arguments[0]",
+        selected["id"],
+    )
+    # The library endpoint's trackCount is shown in the picker only for the
+    # vocal selector; retrieve the selected project's details via its GET API.
+    details = driver.execute_async_script("""
+      const done=arguments[0];
+      const token=sessionStorage.getItem('stemSeparationToken');
+      const base=String(window.STEM_API_BASE||'').replace(/\\/$/,'');
+      fetch(base+'/api/studio/projects/'+encodeURIComponent(arguments[1]), {
+        headers:{apikey:window.STEM_SUPABASE_KEY||'',Authorization:'Bearer '+token}
+      }).then(async response=>{
+        const body=await response.json();
+        done({ok:response.ok,status:response.status,project:body});
+      }).catch(error=>done({ok:false,error:String(error)}));
+    """, selected["id"])
+    check("Selected project details can be read", details.get("ok") is True,
+          details.get("error") or f"HTTP {details.get('status')}")
+    project = details["project"]
+    expected_tracks = len(project.get("assets") or [])
+    check("Selected project contains restorable audio", expected_tracks > 0,
+          f"assets={expected_tracks}")
+    original_name = project.get("name")
+    original_id = project.get("id")
+
+    open_project(driver, original_id, expected_tracks)
+    driver.save_screenshot(str(OUT / "existing-project-restored.png"))
+
+    # Refresh the page, re-authenticate if required, and restore the same
+    # project again. No save action is invoked in either pass.
+    driver.refresh()
+    WebDriverWait(driver, 45).until(
+        EC.presence_of_element_located((By.ID, "pro-studio"))
+    )
+    wait_for_signed_in(driver)
+    WebDriverWait(driver, 60).until(lambda current: any(
+        item["id"] == original_id for item in list_options(current)
+    ))
+    open_project(driver, original_id, expected_tracks)
+
+    after = driver.execute_async_script("""
+      const done=arguments[0], id=arguments[1];
+      const token=sessionStorage.getItem('stemSeparationToken');
+      const base=String(window.STEM_API_BASE||'').replace(/\\/$/,'');
+      fetch(base+'/api/studio/projects/'+encodeURIComponent(id), {
+        headers:{apikey:window.STEM_SUPABASE_KEY||'',Authorization:'Bearer '+token}
+      }).then(async response=>{
+        const body=await response.json();
+        done({ok:response.ok,status:response.status,project:body});
+      }).catch(error=>done({ok:false,error:String(error)}));
+    """, original_id)
+    check("Saved project remains readable after recovery", after.get("ok") is True,
+          after.get("error") or f"HTTP {after.get('status')}")
+    final_project = after["project"]
+    check("Existing project name was not changed",
+          final_project.get("name") == original_name,
+          f"before={original_name!r}; after={final_project.get('name')!r}")
+    check("Existing project asset count was not changed",
+          len(final_project.get("assets") or []) == expected_tracks,
+          f"before={expected_tracks}; after={len(final_project.get('assets') or [])}")
+    check("Existing project metadata was not changed",
+          final_project.get("metadata") == project.get("metadata"),
+          "Metadata equality check")
+    report["project"] = {"id": original_id, "name": original_name,
+                         "asset_count": expected_tracks}
+    report["browser_console_errors"] = [
+        entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"
+    ]
+    report["result"] = "passed"
+except Exception as exc:
+    report["result"] = "failed"
+    report["failure"] = str(exc)
+    try:
+        driver.save_screenshot(str(OUT / "existing-project-recovery-failure.png"))
+        report["page_status"] = driver.find_element(By.ID, "studio-status").text
+        report["account_status"] = driver.find_element(By.ID, "studio-account-status").text
+    except Exception:
+        pass
+    raise
+finally:
+    (OUT / "stem-existing-project-recovery-report.json").write_text(
+        json.dumps(report, indent=2)
+    )
+    driver.quit()
