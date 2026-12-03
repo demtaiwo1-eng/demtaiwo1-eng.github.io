@@ -946,12 +946,14 @@
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
     const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';
     if(button){button.disabled=true;button.textContent='Saving project online…';}
+    const projectId=currentSessionId||makeId();
+    const pendingUploads=[];
+    let projectCommitAttempted=false;
     try{
-      const form=new FormData();
-      const projectId=currentSessionId||makeId();
-      form.append('projectId',projectId);
-      form.append('name',sessionName||'Untitled session');
-      form.append('metadata',JSON.stringify(settings()));
+      const assets=[];
+      const storageBase=String(window.STEM_SUPABASE_URL||'').replace(/\/$/,'');
+      const publicKey=String(window.STEM_SUPABASE_KEY||'');
+      if(!storageBase||!publicKey)throw new Error('Private STEM storage is not configured on this page.');
       for(let i=0;i<tracks.length;i++){
         const track=tracks[i];
         setStatus('Preparing audio '+(i+1)+' of '+tracks.length+': '+track.name);
@@ -959,19 +961,60 @@
         if(!response.ok)throw new Error('Could not read '+track.name+' for upload.');
         const blob=await response.blob();
         if(!blob.size)throw new Error('Audio file is empty: '+track.name);
+        if(blob.size>50*1024*1024)throw new Error(track.name+' exceeds the 50 MiB private storage limit.');
         const sourceName=track.file instanceof File?track.file.name:'';
         const mime=storageAudioMime(blob.type||track.file?.type,sourceName);
         const ext=audioExtensionForMime(mime,sourceName);
-        const fileName=(track.name||'audio').replace(/[^a-z0-9._-]/gi,'_')+ext;
+        const baseName=(track.name||'audio').replace(/\.[a-z0-9]{2,8}$/i,'').replace(/[^a-z0-9._-]/gi,'_');
+        const fileName=(baseName||'audio')+ext;
+        setStatus('Creating private upload session '+(i+1)+' of '+tracks.length+': '+fileName);
+        const preparedResponse=await studioApi('/api/studio/projects/upload-url',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({projectId,index:i,fileName,contentType:mime})
+        });
+        const prepared=await preparedResponse.json();
+        if(!preparedResponse.ok||!prepared.bucket||!prepared.path||!prepared.accessToken)throw new Error(prepared.error||'Could not prepare private storage for '+fileName+'.');
+        pendingUploads.push({path:prepared.path});
+        const storageUrl=storageBase+'/storage/v1/object/'+encodeURIComponent(prepared.bucket)+'/'+String(prepared.path).split('/').map(encodeURIComponent).join('/');
         setStatus('Uploading private project audio '+(i+1)+' of '+tracks.length+': '+fileName);
-        form.append('assets',new File([blob],fileName,{type:mime}),fileName);
+        await new Promise((resolve,reject)=>{
+          const request=new XMLHttpRequest();
+          request.open('POST',storageUrl);
+          request.setRequestHeader('apikey',publicKey);
+          request.setRequestHeader('Authorization','Bearer '+prepared.accessToken);
+          request.setRequestHeader('Content-Type',prepared.contentType||mime);
+          request.setRequestHeader('x-upsert','false');
+          request.upload.onprogress=progress=>{
+            if(progress.lengthComputable){
+              const percent=Math.round(progress.loaded/progress.total*100);
+              setStatus('Uploading private project audio '+(i+1)+' of '+tracks.length+': '+percent+'%');
+            }
+          };
+          request.onerror=()=>reject(new Error('Network error while uploading '+fileName+' to private STEM storage.'));
+          request.onabort=()=>reject(new Error('Upload was interrupted for '+fileName+'.'));
+          request.onload=()=>{
+            let result={};
+            try{result=JSON.parse(request.responseText||'{}');}catch(_){}
+            if(request.status<200||request.status>=300)reject(new Error(result.message||result.error||'Private storage rejected '+fileName+' (HTTP '+request.status+').'));
+            else resolve(result);
+          };
+          request.send(new File([blob],fileName,{type:mime}));
+        });
+        assets.push({path:prepared.path,fileName,contentType:mime,sizeBytes:blob.size});
       }
-      const saved=await studioApi('/api/studio/projects',{method:'POST',body:form});
+      setStatus('Registering '+assets.length+' uploaded audio file(s) in your private project…');
+      projectCommitAttempted=true;
+      const saved=await studioApi('/api/studio/projects',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({projectId,name:sessionName||'Untitled session',metadata:settings(),assets})
+      });
       const result=await saved.json();
-      if(!saved.ok)throw new Error(result.error||'Project upload failed.');
+      if(!saved.ok)throw new Error(result.error||'Project registration failed after the audio upload.');
       currentSessionId=result.id;
       // A separation handoff is acknowledged only after its imported audio has
-      // reached private cloud storage. Keep it recoverable if login or upload fails.
+      // reached private cloud storage and the project record has been committed.
       if(pendingHandoffJobId||pendingHandoffCreatedAt){
         try{
           const pending=JSON.parse(localStorage.getItem('stemPendingSeparationHandoff')||'null');
@@ -986,6 +1029,15 @@
       setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Your project can now be reopened from your private STEM library.');
       return true;
     }catch(error){
+      // If the final project registration was not attempted, remove any partial
+      // uploads and their short-lived storage identities. Once registration has
+      // been sent, leave the objects intact because the server may have committed
+      // the project even if the browser lost the response.
+      if(!projectCommitAttempted){
+        await Promise.all(pendingUploads.map(async upload=>{
+          try{await studioApi('/api/studio/projects/asset-abort',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:upload.path})});}catch(_){}
+        }));
+      }
       setStatus('Could not save cloud project: '+error.message,true);
       return false;
     }finally{
