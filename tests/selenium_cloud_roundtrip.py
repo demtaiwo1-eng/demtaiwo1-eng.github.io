@@ -110,12 +110,14 @@ try:
     driver.find_element(By.ID, "studio-files").send_keys(str(wav_path))
     driver.find_element(By.ID, "studio-add").click()
     WebDriverWait(driver, 30).until(
-        lambda current: "1 track" in current.find_element(By.ID, "studio-count").text.lower()
+        lambda current: current.execute_script(
+            "return window.STEMStudio && window.STEMStudio.trackCount()"
+        ) == 1
     )
     check(
         "Synthetic audio fixture imported",
-        "1 track" in driver.find_element(By.ID, "studio-count").text.lower(),
-        driver.find_element(By.ID, "studio-count").text,
+        driver.execute_script("return window.STEMStudio.trackCount()") == 1,
+        "STEMStudio.trackCount() = " + str(driver.execute_script("return window.STEMStudio.trackCount()")),
     )
 
     # Exercise the production mastering save control, not a test-only API.
@@ -170,8 +172,8 @@ try:
         "Restored" in restored_status and project_name in restored_status,
         restored_status,
     )
-    count_text = driver.find_element(By.ID, "studio-count").text.lower()
-    check("Restored audio track is present", "1 track" in count_text, count_text)
+    restored_track_count = driver.execute_script("return window.STEMStudio.trackCount()")
+    check("Restored audio track is present", restored_track_count == 1, "STEMStudio.trackCount() = " + str(restored_track_count))
 
     report["browser_console"] = [
         entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"
