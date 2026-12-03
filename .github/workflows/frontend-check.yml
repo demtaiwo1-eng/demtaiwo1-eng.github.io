@@ -67,7 +67,7 @@ jobs:
 
 
   browser-ux:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -76,7 +76,6 @@ jobs:
           python-version: '3.12'
       - uses: browser-actions/setup-chrome@v1
         with:
-          chrome-version: stable
       - name: Install Selenium
         run: python -m pip install --upgrade selenium
       - name: Run live Chromium UX and recovery audit
