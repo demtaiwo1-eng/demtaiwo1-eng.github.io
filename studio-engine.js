@@ -1127,7 +1127,7 @@
     if(jobId&&importedSeparationJobs.has(jobId)){
       setStatus('This separation job has already been imported. Its stems are still in the current Engineering Room session.');
       showConsole('instruments');
-      return;
+      return true;
     }
     const allFiles=(payload.files||[]).filter(file=>file&&file.streamUrl&&file.stem);
     const wavFiles=allFiles.filter(file=>/\.wav$/i.test(String(file.fileName||'')));
@@ -1140,6 +1140,20 @@
     const qc=payload.studioReport&&payload.studioReport.stem_qc;
     setStatus('Imported '+usable.length+' aligned stem file(s) into the Instrument console'+(qc?' · '+(qc.review_count||0)+' QC item(s) require listening/review':'')+'. The QC report is attached above. Save this session to keep it in your private cloud library.');
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
+    return true;
+  }
+  function consumePendingSeparationHandoff(raw){
+    if(!raw)return false;
+    try{
+      const payload=typeof raw==='string'?JSON.parse(raw):raw;
+      if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return false;
+      const imported=importSeparationResults(payload);
+      if(imported&&payload.jobId){
+        const pending=JSON.parse(localStorage.getItem('stemPendingSeparationHandoff')||'null');
+        if(pending&&pending.jobId===payload.jobId)localStorage.removeItem('stemPendingSeparationHandoff');
+      }
+      return !!imported;
+    }catch(error){setStatus('Separated stems are waiting to be imported: '+error.message,true);return false;}
   }
   buildShell();
   document.querySelectorAll('.stem-flow-nav a[href="#studio-final-approval"]').forEach(link=>link.addEventListener('click',event=>{
@@ -1170,9 +1184,14 @@
   }
   window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
   window.addEventListener('message',event=>{
-    if(!['https://demtaiwo1-eng.github.io','https://stem-api-o0ij.onrender.com'].includes(event.origin))return;
+    if(event.origin!==location.origin)return;
     const payload=event.data;
     if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return;
-    window.STEMStudio.importSeparationResults(payload);
+    consumePendingSeparationHandoff(payload);
   });
+  window.addEventListener('storage',event=>{
+    if(event.key==='stemPendingSeparationHandoff'&&event.newValue)consumePendingSeparationHandoff(event.newValue);
+  });
+  // Pick up a completed separation even if this studio tab was opened later.
+  try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};
 })();
