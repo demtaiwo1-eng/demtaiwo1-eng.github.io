@@ -47,6 +47,13 @@ try:
     check("separation mobile has no horizontal overflow", body_width <= viewport_width + 2, f"body={body_width}, viewport={viewport_width}")
     driver.save_screenshot(str(OUT / "separation-mobile.png"))
 
+    # A refresh must return to a usable separation screen without exposing private jobs while signed out.
+    driver.set_window_size(1440, 1100)
+    driver.refresh()
+    WebDriverWait(driver, 20).until(EC.presence_of_element_located((By.ID, "upload-form")))
+    check("separation survives browser refresh", "separation.html" in driver.current_url and driver.find_element(By.ID, "upload-form").is_displayed())
+    check("private resume list remains gated after refresh", not driver.find_element(By.ID, "resume-task").is_displayed())
+
     driver.set_window_size(1440, 1100)
     driver.get(BASE.rstrip("/") + "/engineering-room.html")
     WebDriverWait(driver, 25).until(EC.presence_of_element_located((By.ID, "engineering-room-mount")))
@@ -57,6 +64,17 @@ try:
     check("shared account sign-in available", driver.find_element(By.ID, "studio-login").is_displayed())
     check("music import control available", bool(driver.find_elements(By.ID, "studio-files")))
     driver.save_screenshot(str(OUT / "engineering-room-desktop.png"))
+
+    # Reload the app shell and reopen it through a fresh navigation, checking that initialization is repeatable.
+    driver.refresh()
+    WebDriverWait(driver, 25).until(lambda d: d.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio"))
+    check("Engineering Room survives browser refresh", bool(driver.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
+    check("studio sign-in remains available after refresh", driver.find_element(By.ID, "studio-login").is_displayed())
+    driver.get(BASE)
+    WebDriverWait(driver, 20).until(lambda d: "separation.html" in d.current_url)
+    driver.get(BASE.rstrip("/") + "/engineering-room.html")
+    WebDriverWait(driver, 25).until(lambda d: d.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio"))
+    check("Engineering Room reopens after leaving the app", bool(driver.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
 
     driver.set_window_size(390, 844)
     time.sleep(1)
