@@ -71,12 +71,17 @@ try:
     driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
     driver.find_element(By.ID, "studio-login").click()
     WebDriverWait(driver, 60).until(
-        lambda current: current.find_element(By.ID, "studio-logout").is_displayed()
+        lambda current: current.execute_script(
+            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
+        )
+    )
+    account_status = driver.execute_script(
+        "return document.getElementById('studio-account-status').textContent"
     )
     check(
         "Dedicated STEM test account signs in",
-        "signed in as" in driver.find_element(By.ID, "studio-account-status").text.lower(),
-        driver.find_element(By.ID, "studio-account-status").text,
+        "signed in as" in account_status.lower(),
+        account_status,
     )
 
     # Generate a deterministic, two-second stereo WAV. It is a disposable test asset,
@@ -143,7 +148,9 @@ try:
         EC.presence_of_element_located((By.ID, "pro-studio"))
     )
     WebDriverWait(driver, 60).until(
-        lambda current: current.find_element(By.ID, "studio-logout").is_displayed()
+        lambda current: current.execute_script(
+            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
+        )
     )
     WebDriverWait(driver, 60).until(lambda current: saved_option(current) is not None)
     check("Session remains authenticated after refresh", True, project_name)
