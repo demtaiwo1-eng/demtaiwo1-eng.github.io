@@ -9,6 +9,7 @@ on:
       - "studio-engine.js"
       - "engineering-room.html"
       - "styles.css"
+      - ".github/workflows/frontend-check.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,10 +33,9 @@ jobs:
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: |
-          if [ -z "$STEM_TEST_USERNAME" ] || [ -z "$STEM_TEST_PASSWORD" ]; then
-            echo "::warning::Cloud roundtrip skipped: STEM_TEST_USERNAME or STEM_TEST_PASSWORD is missing."
-            exit 0
-          fi
+          set -euo pipefail
+          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is missing"; exit 1; }
+          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
           python tests/selenium_cloud_roundtrip.py
       - name: Upload test report and screenshots
         if: always()
