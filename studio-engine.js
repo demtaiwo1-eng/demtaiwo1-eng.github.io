@@ -83,9 +83,26 @@
     }
     const mount=$('#engineering-room-mount'); const workspace=$('.workspace'); if(mount) mount.appendChild(host); else if(workspace) workspace.insertBefore(host, $('#upload-form')); else throw new Error('STEM Engineering Room mount is missing.');
     const startGate=document.createElement('div');startGate.className='studio-separation-gate';startGate.innerHTML=`<div class="studio-separation-card" role="dialog" aria-modal="true" aria-labelledby="studio-separation-title"><span class="studio-console-kicker">BEFORE YOU START</span><h3 id="studio-separation-title">Would you like to separate your audio first?</h3><p>Use the STEM separation machine to create six aligned stems — vocals, drums, bass, guitar, piano and other — then send them straight into this Engineering Room timeline for editing.</p><div class="studio-separation-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-start-separation">Yes, separate audio first</button><button type="button" class="mixer-transport-button" id="studio-skip-separation">No, continue to the current workspace</button></div><small>Choose No if you already have stems or individual tracks ready to edit.</small></div>`;
-    host.prepend(startGate);
-    $('#studio-skip-separation').addEventListener('click',()=>{startGate.remove();setStatus('Ready to edit. Import your existing audio or restore a saved cloud session.');});
-    $('#studio-start-separation').addEventListener('click',()=>{const target=new URL('separation.html',window.location.href);const requestedJob=new URLSearchParams(window.location.search).get('job');if(requestedJob&&/^[0-9a-f-]{36}$/i.test(requestedJob))target.searchParams.set('job',requestedJob);const child=window.open(target.href,'_blank');if(!child){setStatus('Your browser blocked the Separation Machine tab. Allow pop-ups for this site, then choose Separate audio first again.',true);return;}startGate.remove();setStatus(requestedJob?'Opening the completed QC rework job; its stems and report will return here automatically.':'Separation Machine opened. Upload and separate your audio there; completed stems will return to this Engineering Room automatically.');});
+    let separationChoice=null;
+    try{separationChoice=sessionStorage.getItem('stemSeparationChoice');}catch(_){}
+    if(!separationChoice)host.prepend(startGate);
+    const skipSeparation=$('#studio-skip-separation');
+    if(skipSeparation)skipSeparation.addEventListener('click',()=>{
+      try{sessionStorage.setItem('stemSeparationChoice','continue');}catch(_){}
+      startGate.remove();
+      setStatus('Ready to edit. Import your existing audio or restore a saved cloud session.');
+    });
+    const startSeparation=$('#studio-start-separation');
+    if(startSeparation)startSeparation.addEventListener('click',()=>{
+      const target=new URL('separation.html',window.location.href);
+      const requestedJob=new URLSearchParams(window.location.search).get('job');
+      if(requestedJob&&/^[0-9a-f-]{36}$/i.test(requestedJob))target.searchParams.set('job',requestedJob);
+      const child=window.open(target.href,'_blank');
+      if(!child){setStatus('Your browser blocked the Separation Machine tab. Allow pop-ups for this site, then choose Separate audio first again.',true);return;}
+      try{sessionStorage.setItem('stemSeparationChoice','separate');}catch(_){}
+      startGate.remove();
+      setStatus(requestedJob?'Opening the completed QC rework job; its stems and report will return here automatically.':'Separation Machine opened. Upload and separate your audio there; completed stems will return to this Engineering Room automatically.');
+    });
 
     drawTimeline();
     $('#studio-add').addEventListener('click', addFiles);
