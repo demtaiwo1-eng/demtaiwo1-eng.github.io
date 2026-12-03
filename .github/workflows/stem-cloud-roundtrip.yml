@@ -1,0 +1,46 @@
+name: STEM mastering cloud save and reopen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/stem-cloud-roundtrip.yml"
+      - "tests/selenium_cloud_roundtrip.py"
+      - "studio-engine.js"
+      - "engineering-room.html"
+      - "styles.css"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: browser-actions/setup-chrome@v1
+      - name: Install Selenium
+        run: python -m pip install --upgrade selenium
+      - name: Run mastering cloud save and reopen test
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: |
+          if [ -z "$STEM_TEST_USERNAME" ] || [ -z "$STEM_TEST_PASSWORD" ]; then
+            echo "::warning::Cloud roundtrip skipped: STEM_TEST_USERNAME or STEM_TEST_PASSWORD is missing."
+            exit 0
+          fi
+          python tests/selenium_cloud_roundtrip.py
+      - name: Upload test report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stem-mastering-cloud-roundtrip
+          path: artifacts/
+          if-no-files-found: warn
