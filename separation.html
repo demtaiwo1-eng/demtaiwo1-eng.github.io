@@ -15,7 +15,14 @@
       <span>STEM<span class="brand-sub"> AUDIO WORKBENCH</span></span>
     </a>
     <span class="status-pill" id="service-pill"><i></i> Local studio</span>
-  </header>
+    <nav class="stem-flow-nav" aria-label="Your music workflow">
+    <a class="flow-step is-active" href="separation.html" aria-current="step"><span>1</span><strong>Prepare audio</strong><small>Upload or separate</small></a>
+    <span class="flow-line" aria-hidden="true"></span>
+    <a class="flow-step" href="engineering-room.html"><span>2</span><strong>Make your song</strong><small>Record and balance</small></a>
+    <span class="flow-line" aria-hidden="true"></span>
+    <a class="flow-step" href="engineering-room.html#studio-master-panel"><span>3</span><strong>Finish &amp; export</strong><small>Review and download</small></a>
+  </nav>
+</header>
   <main>
     <section class="hero">
       <div class="eyebrow">AI-ASSISTED MUSIC PRODUCTION</div>
@@ -44,10 +51,10 @@
         <span class="tag">MP3 · WAV · FLAC · M4A · AAC · OGG · ZIP</span>
       </div>
       <p class="server-help" id="server-status" role="status">Checking the secure processing service… You can also open the Engineering Room to work with audio already on your device.</p>
-      <section class="free-runner" aria-label="Free cloud processing">
+      <details class="service-details"><summary>How free cloud processing works</summary><section class="free-runner" aria-label="Free cloud processing">
         <div><div class="eyebrow">FREE CLOUD PROCESSING</div><h2>Choose a song. We’ll split it for you.</h2><p>Your recording is stored privately and placed in the processing queue. A GitHub-hosted CPU runner uses the open-source Demucs model to create your stems, then saves the results to your private STEM job history. No local installation is required.</p><p class="note">Free runner availability and processing speed depend on GitHub Actions capacity and fair-use limits. Longer recordings can take time; keep this page open to follow your job.</p></div>
         <a class="free-runner-link" href="https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml" target="_blank" rel="noopener">Processing service status <span>↗</span></a>
-      </section>
+      </section></details>
       <form id="upload-form">
         <label class="dropzone" id="dropzone" for="audio-file">
           <span class="upload-icon">↑</span>
