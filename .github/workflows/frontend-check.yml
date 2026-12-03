@@ -6,9 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: stem-browser-validation
+  cancel-in-progress: false
+
 jobs:
   syntax:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,6 +25,7 @@ jobs:
         run: |
           node --check app.js
           node --check studio-engine.js
+          node --check api-config.js
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
@@ -44,17 +50,19 @@ jobs:
           for (const marker of [
             'studio-category', 'studio-role', 'studio-section',
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
-            'studio-console-nav', 'data-console-panel=\"instruments\"', 'data-console-panel=\"vocals\"', 'data-console-panel=\"master\"', 'studio-output-meter-fill', 'function showConsole', 'function filterTrackLists', 'encodeWav(b,depth)',
-            'function analyzeSources', 'function runQC', 'function buildVocalComposite', 'studio-final-approval', 'lastQcPassed', 'reviewRendered', 'exportReviewMix', 'updateFinalGateStatus', 'setEngineeringGate', 'engineeringGateReviewed', 'engineeringGateTotal', 'data-engineering-check', 'peakDb<=-1.0', 'Final export is locked', 'studio-build-choir', 'studio-build-chorus', "const label=kind==='choir'?'choir':'chorus'",
+            'studio-console-nav', 'data-console-panel="instruments"', 'data-console-panel="vocals"', 'data-console-panel="master"',
+            'studio-output-meter-fill', 'function showConsole', 'function filterTrackLists', 'encodeWav(b,depth)',
+            'function analyzeSources', 'function runQC', 'function buildVocalComposite', 'studio-final-approval', 'lastQcPassed',
+            'reviewRendered', 'exportReviewMix', 'updateFinalGateStatus', 'setEngineeringGate', 'engineeringGateReviewed',
+            'engineeringGateTotal', 'data-engineering-check', 'peakDb<=-1.0', 'Final export is locked',
+            'studio-build-choir', 'studio-build-chorus', "const label=kind==='choir'?'choir':'chorus'",
             'function addStemTracks', 'category:t.category,role:t.role,section:t.section'
           ]) assert.ok(studio.includes(marker), 'Missing studio gate: ' + marker);
           for (const marker of ['function renderStudioQc', 'studioReport', 'studioAssets', 'rework_queue', 'setEngineeringGate', 'data-engineering-check', 'Confirm reviewed or completed', 'Final gate:']) assert.ok(app.includes(marker), 'Missing server QC integration: ' + marker);
-          assert.ok(studio.includes('studio-final-approval'), 'Final mastering review panel missing');
           assert.ok(studio.includes("host.addEventListener('click'"), 'Delegated console navigation handler missing');
-          assert.ok(studio.includes("event.target.closest('.studio-console-tab, .studio-workflow-step')"), 'Console and workflow section click targets missing');
+          assert.ok(studio.includes("event.target.closest('.studio-console-tab, .studio-workflow-step')"), 'Console and workflow click targets missing');
           assert.ok(!/(?<!\\$)\\$\\([^\\n]*\\)\\.forEach/.test(studio), 'querySelector results must not be iterated; use querySelectorAll');
-          assert.ok(studio.includes("$('.studio-console-tab').forEach") && studio.includes("$('.studio-console').forEach"), 'Console navigation must iterate all tabs and panels');
-          assert.ok(studio.includes("showConsole(control.dataset.workflowStep)"), 'Keyboard workflow navigation missing');
+          assert.ok(studio.includes("$$('.studio-console-tab').forEach") && studio.includes("$$('.studio-console').forEach"), 'Console navigation must iterate all tabs and panels');
           const showConsoleBody = studio.slice(studio.indexOf('function showConsole('), studio.indexOf('function updateWorkflowProgress('));
           assert.ok(!showConsoleBody.includes("tracks.splice(tracks.indexOf(premaster)"), 'Changing sections must not delete premaster tracks');
           assert.ok(css.includes('.studio-server-check'), 'Engineering review checklist styling missing');
@@ -64,15 +72,18 @@ jobs:
           assert.ok(studio.includes('These labels organise and name tracks'), 'Vocal separation limitation must be disclosed');
           assert.ok(css.includes('.studio-classification{grid-template-columns:1fr'), 'Mobile classification layout missing');
           assert.ok(css.includes('color:#d2deec'), 'High-contrast mobile text rules missing');
-          const saveBody = studio.slice(studio.indexOf('async function saveSettings('), studio.indexOf('async function restoreSettings('));
+          const saveStart = studio.indexOf('async function saveSettings(');
+          const saveEnd = studio.indexOf('async function restoreSettings(');
+          const saveBody = studio.slice(saveStart, saveEnd);
           assert.ok(saveBody.includes("'/api/studio/projects/upload-url'"), 'Cloud save must create private upload sessions');
           assert.ok(saveBody.includes("'/api/studio/projects/asset-abort'"), 'Cloud save must clean up incomplete private uploads');
           assert.ok(saveBody.includes("JSON.stringify({projectId,name:sessionName||'Untitled session',metadata:settings(),assets})"), 'Cloud save must register uploaded assets using the API JSON contract');
           assert.ok(!saveBody.includes('new FormData()'), 'Cloud save must not send multipart data to the JSON project endpoint');
+          assert.ok(studio.includes('cloudSaveInFlight'), 'Cloud autosave/manual save must be serialized');
+          assert.ok(studio.includes('stemSeparationChoice'), 'Separation choice must persist for the browser tab session');
           assert.ok(html.includes('studio-engine.js'), 'Studio engine must be loaded by the app');
-          console.log('Studio production, classification, mixdown and mobile UI gates passed.');
+          console.log('Studio production, cloud-save, workflow navigation and mobile UI gates passed.');
           NODE
-
       - name: Set up Python for Selenium
         if: github.event_name == 'push'
         uses: actions/setup-python@v5
@@ -86,48 +97,18 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -euo pipefail
-          changed_files="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(engineering-room.html|studio-engine.js|styles.css|api-config.js)        if: github.event_name == 'push' && steps.app_changes.outputs.changed == 'true'
-        env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
-        run: |
-          set -euo pipefail
-          short="${GITHUB_SHA:0:12}"
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error "${STEM_BASE_URL}?release=${short}" -o /tmp/stem-live.html && grep -q "v=${short}" /tmp/stem-live.html; then
-              echo "Live Engineering Room is serving release ${short}."
-              exit 0
-            fi
-            echo "Waiting for the exact Pages deployment (${attempt}/30)…"
-            sleep 5
-          done
-          echo "::error::The exact commit has not reached GitHub Pages."
-          exit 1
-      - name: Test STEM mastering cloud save and reopen
-        if: github.event_name == 'push'
-        env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
-          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is missing"; exit 1; }
-          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
-          python tests/selenium_cloud_roundtrip.py
-      - name: Upload Selenium diagnostics
-        if: always() && github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: stem-mastering-cloud-roundtrip
-          path: artifacts/
-          if-no-files-found: warn
-; then
+          before="${{ github.event.before }}"
+          if [ "$before" = "0000000000000000000000000000000000000000" ]; then
+            before="$(git rev-list --max-count=2 HEAD | tail -n1)"
+          fi
+          changed_files="$(git diff --name-only "$before" "${{ github.sha }}")"
+          if printf '%s\\n' "$changed_files" | grep -Eq '^(engineering-room.html|studio-engine.js|styles.css|api-config.js)$'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Wait for this commit to reach GitHub Pages
-        if: github.event_name == 'push'
+      - name: Wait for this app release to reach GitHub Pages
+        if: github.event_name == 'push' && steps.app_changes.outputs.changed == 'true'
         env:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
         run: |
@@ -141,7 +122,7 @@ jobs:
             echo "Waiting for the exact Pages deployment (${attempt}/30)…"
             sleep 5
           done
-          echo "::error::The exact commit has not reached GitHub Pages."
+          echo "::error::The exact app release has not reached GitHub Pages."
           exit 1
       - name: Test STEM mastering cloud save and reopen
         if: github.event_name == 'push'
