@@ -370,17 +370,28 @@ async function sendStemsToEngineering() {
     const wavFiles = allFiles.filter(file => /\.wav$/i.test(String(file.fileName || '')));
     const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\.mp3$/i.test(String(file.fileName || '')));
     if (!files.length) throw new Error('No importable separated stem files were found.');
-    if (!window.opener || window.opener.closed) throw new Error('Open this Separation Machine using “Yes, separate audio first” inside the Engineering Room so the completed stems can return automatically.');
-    window.opener.postMessage({
+    const handoff = {
       type: 'STEM_SEPARATION_RESULTS',
       jobId: id,
       apiBase,
       files,
-      studioReport: data.studioReport || null
-    }, window.location.origin);
-    try { window.opener.focus(); } catch (_) {}
-    sendButton.textContent = 'Engineering Room received the stems ✓';
-    $('#job-message').textContent = files.length + ' engineering-quality stem file(s) and the QC report were sent to the Engineering Room. Switch to that tab to continue.';
+      studioReport: data.studioReport || null,
+      createdAt: Date.now()
+    };
+    // Deliver directly to the tab that opened this page when possible.
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage(handoff, window.location.origin);
+      try { window.opener.focus(); } catch (_) {}
+    }
+    // Keep a same-origin handoff as a durable fallback. This also works when
+    // the Separation Machine was opened directly or the opener was lost.
+    try {
+      localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify(handoff));
+    } catch (storageError) {
+      if (!window.opener || window.opener.closed) throw new Error('The Engineering Room is not open and this browser could not keep a handoff copy: ' + storageError.message);
+    }
+    sendButton.textContent = 'Stems ready for Engineering Room ✓';
+    $('#job-message').textContent = files.length + ' separated stem file(s) are ready. They have been sent to the open Engineering Room or saved for it to import when you return.';
   } catch (error) {
     sendButton.disabled = false;
     sendButton.textContent = 'Send stems to Engineering Room →';
