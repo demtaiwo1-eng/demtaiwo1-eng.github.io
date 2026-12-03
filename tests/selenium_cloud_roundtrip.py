@@ -118,7 +118,12 @@ try:
         project_name,
     )
     driver.find_element(By.ID, "studio-files").send_keys(str(wav_path))
-    driver.find_element(By.ID, "studio-add").click()
+    check(
+        "Audio file selection reaches the browser input",
+        driver.execute_script("return document.getElementById('studio-files').files.length") == 1,
+        "selected file count = " + str(driver.execute_script("return document.getElementById('studio-files').files.length")),
+    )
+    driver.execute_script("document.getElementById('studio-add').click()")
     WebDriverWait(driver, 30).until(
         lambda current: current.execute_script(
             "return window.STEMStudio && window.STEMStudio.trackCount()"
