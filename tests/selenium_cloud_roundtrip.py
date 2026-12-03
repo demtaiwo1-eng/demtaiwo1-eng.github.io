@@ -55,6 +55,17 @@ try:
     )
     check("Engineering Room mounts", True, driver.current_url)
 
+    # Verify that all four production stages can be opened independently.
+    for stage in ("instruments", "vocals", "mix", "master"):
+        driver.find_element(By.CSS_SELECTOR, f'[data-workflow-step="{stage}"]').click()
+        WebDriverWait(driver, 10).until(
+            lambda current, name=stage: current.find_element(
+                By.CSS_SELECTOR, f'[data-console-panel="{name}"]'
+            ).is_displayed()
+        )
+        check(f"{stage.title()} stage navigation works", True, stage)
+    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="instruments"]').click()
+
     driver.find_element(By.ID, "studio-login-user").clear()
     driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
     driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
