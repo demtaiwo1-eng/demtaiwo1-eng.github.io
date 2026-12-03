@@ -75,7 +75,6 @@ jobs:
         with:
           python-version: '3.12'
       - uses: browser-actions/setup-chrome@v1
-        with:
       - name: Install Selenium
         run: python -m pip install --upgrade selenium
       - name: Run live Chromium UX and recovery audit
