@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: stem-browser-validation
@@ -85,12 +86,12 @@ jobs:
           console.log('Studio production, cloud-save, workflow navigation and mobile UI gates passed.');
           NODE
       - name: Set up Python for Selenium
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true')
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install Selenium
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true')
         run: python -m pip install --upgrade selenium
       - name: Detect whether this push changes the Engineering Room app
         id: app_changes
@@ -125,7 +126,7 @@ jobs:
           echo "::error::The exact app release has not reached GitHub Pages."
           exit 1
       - name: Test STEM mastering cloud save and reopen
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true')
         env:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
@@ -136,7 +137,7 @@ jobs:
           test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
           python tests/selenium_cloud_roundtrip.py
       - name: Upload Selenium diagnostics
-        if: always() && github.event_name == 'push'
+        if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true'))
         uses: actions/upload-artifact@v4
         with:
           name: stem-mastering-cloud-roundtrip
