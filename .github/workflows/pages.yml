@@ -3,6 +3,11 @@ name: Deploy STEM Pages
 on:
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!tests/**'
+      - '!.github/workflows/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
