@@ -1,6 +1,6 @@
+import hashlib
 import json
 import os
-import time
 from pathlib import Path
 
 from selenium import webdriver
@@ -41,6 +41,27 @@ def list_options(driver):
         .filter(option=>option.value && !option.disabled)
         .map(option=>({id:option.value,label:option.textContent.trim()})) : [];
     """)
+
+
+def stable_project_snapshot(project):
+    """Compare all persisted project fields while excluding only expiring signed URLs."""
+    volatile = {"signedurl", "signed_url", "downloadurl", "download_url",
+                "signedurlexpiresat", "signed_url_expires_at"}
+    if isinstance(project, dict):
+        return {
+            key: stable_project_snapshot(value)
+            for key, value in sorted(project.items())
+            if key.lower() not in volatile
+        }
+    if isinstance(project, list):
+        return [stable_project_snapshot(value) for value in project]
+    return project
+
+
+def snapshot_digest(project):
+    payload = json.dumps(stable_project_snapshot(project), sort_keys=True,
+                         separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def open_project(driver, project_id, expected_tracks):
@@ -165,8 +186,22 @@ try:
     check("Existing project metadata was not changed",
           final_project.get("metadata") == project.get("metadata"),
           "Metadata equality check")
+    before_digest = snapshot_digest(project)
+    after_digest = snapshot_digest(final_project)
+    changed_keys = sorted(
+        key for key in set(project) | set(final_project)
+        if stable_project_snapshot({key: project.get(key)}) !=
+           stable_project_snapshot({key: final_project.get(key)})
+    )
+    check("Full persisted cloud project snapshot is unchanged",
+          before_digest == after_digest,
+          f"before_sha256={before_digest}; after_sha256={after_digest}; changed_top_level_fields={changed_keys}")
+    driver.save_screenshot(str(OUT / "existing-project-restored-after-refresh.png"))
     report["project"] = {"id": original_id, "name": original_name,
-                         "asset_count": expected_tracks}
+                         "asset_count": expected_tracks,
+                         "before_snapshot_sha256": before_digest,
+                         "after_snapshot_sha256": after_digest,
+                         "changed_top_level_fields": changed_keys}
     report["browser_console_errors"] = [
         entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"
     ]
