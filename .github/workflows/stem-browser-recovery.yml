@@ -1,0 +1,58 @@
+name: STEM read-only browser recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/selenium_existing_project_recovery.py'
+      - '.github/workflows/stem-browser-recovery.yml'
+      - 'engineering-room.html'
+      - 'studio-engine.js'
+      - 'styles.css'
+      - 'api-config.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-selenium-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out STEM frontend
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Install Selenium
+        run: python -m pip install --disable-pip-version-check selenium
+
+      - name: Verify test credentials are configured
+        env:
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: |
+          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME repository secret is missing"; exit 1; }
+          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD repository secret is missing"; exit 1; }
+
+      - name: Test read-only restore of an existing project
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/selenium_existing_project_recovery.py
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stem-chromium-read-only-recovery
+          path: artifacts/
+          if-no-files-found: warn
