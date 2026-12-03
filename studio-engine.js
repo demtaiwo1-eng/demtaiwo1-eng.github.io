@@ -1007,7 +1007,26 @@
       if(autosavePending){autosavePending=false;scheduleCloudAutosave();}
     },1800);
   }
+  let cloudSaveInFlight=null,cloudSaveAgain=false;
   async function saveSettings(event){
+    if(cloudSaveInFlight){
+      cloudSaveAgain=true;
+      setStatus('A cloud save is already running. Your latest changes are queued for the next save.');
+      return cloudSaveInFlight;
+    }
+    const pending=(async()=>{
+      let result=false;
+      do{
+        cloudSaveAgain=false;
+        result=await performSaveSettings(event);
+      }while(cloudSaveAgain);
+      return result;
+    })();
+    cloudSaveInFlight=pending;
+    try{return await pending;}
+    finally{if(cloudSaveInFlight===pending)cloudSaveInFlight=null;}
+  }
+  async function performSaveSettings(event){
     if(!studioToken){const account=$('.studio-account-fold');if(account){account.open=true;account.scrollIntoView({behavior:'smooth',block:'center'});}const password=$('#studio-login-pass');if(password)password.focus();$('#studio-account-status').textContent='Sign in with the shared STEM account before saving. Your work will stay on this screen until cloud saving succeeds.';setStatus('Please sign in above first. Your work has not been moved to the next stage or confirmed in cloud storage.',true);return false;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
     const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';
