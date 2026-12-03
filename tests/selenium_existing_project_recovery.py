@@ -95,10 +95,16 @@ def get_project_details(driver, project_id):
 
 
 def open_project(driver, project_id, expected_tracks):
-    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="mix"]').click()
+    # Scope to the studio's inner four-stage workflow. The page also has an
+    # outer "Make your song" step using the same data attribute.
+    mix_step = driver.find_element(
+        By.CSS_SELECTOR, '#pro-studio .studio-workflow-step[data-workflow-step="mix"]'
+    )
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", mix_step)
+    mix_step.click()
     WebDriverWait(driver, 15).until(
         lambda current: current.find_element(
-            By.CSS_SELECTOR, '[data-console-panel="mix"]'
+            By.CSS_SELECTOR, '#pro-studio [data-console-panel="mix"]'
         ).is_displayed()
     )
     driver.execute_script(
