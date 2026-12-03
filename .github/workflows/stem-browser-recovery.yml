@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   chromium-selenium-recovery:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - name: Check out STEM frontend
@@ -35,14 +35,16 @@ jobs:
         run: python -m pip install --disable-pip-version-check selenium
 
       - name: Verify test credentials are configured
+        shell: pwsh
         env:
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: |
-          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME repository secret is missing"; exit 1; }
-          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD repository secret is missing"; exit 1; }
+          if ([string]::IsNullOrWhiteSpace($env:STEM_TEST_USERNAME)) { throw "STEM_TEST_USERNAME repository secret is missing" }
+          if ([string]::IsNullOrWhiteSpace($env:STEM_TEST_PASSWORD)) { throw "STEM_TEST_PASSWORD repository secret is missing" }
 
       - name: Test read-only restore of an existing project
+        shell: pwsh
         env:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
