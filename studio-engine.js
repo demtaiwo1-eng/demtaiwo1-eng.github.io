@@ -1160,7 +1160,9 @@
     return true;
   }
   function consumePendingSeparationHandoff(raw){
-    if(!raw)return false;
+    // Restoration replaces the active track list. Defer a concurrent handoff
+    // until restoreSettings has rebuilt the saved project.
+    if(restoringProject||!raw)return false;
     try{
       const payload=typeof raw==='string'?JSON.parse(raw):raw;
       if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return false;
