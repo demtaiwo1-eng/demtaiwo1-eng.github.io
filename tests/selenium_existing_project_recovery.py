@@ -101,7 +101,7 @@ def open_project(driver, project_id, expected_tracks):
         By.CSS_SELECTOR, '#pro-studio .studio-workflow-step[data-workflow-step="mix"]'
     )
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", mix_step)
-    mix_step.click()
+    driver.execute_script("arguments[0].click();", mix_step)
     WebDriverWait(driver, 15).until(
         lambda current: current.find_element(
             By.CSS_SELECTOR, '#pro-studio [data-console-panel="mix"]'
@@ -159,7 +159,7 @@ try:
     # Dismiss the first-visit separation choice without starting a job or changing a project.
     skip_separation = driver.find_elements(By.ID, "studio-skip-separation")
     if skip_separation and skip_separation[0].is_displayed():
-        skip_separation[0].click()
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", skip_separation[0])
         WebDriverWait(driver, 10).until(
             EC.invisibility_of_element_located((By.ID, "studio-skip-separation"))
         )
