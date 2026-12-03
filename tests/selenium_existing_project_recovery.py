@@ -156,6 +156,14 @@ try:
     check("Existing saved projects are listed", len(before) > 0,
           f"{len(before)} private project(s) available")
 
+    # Dismiss the first-visit separation choice without starting a job or changing a project.
+    skip_separation = driver.find_elements(By.ID, "studio-skip-separation")
+    if skip_separation and skip_separation[0].is_displayed():
+        skip_separation[0].click()
+        WebDriverWait(driver, 10).until(
+            EC.invisibility_of_element_located((By.ID, "studio-skip-separation"))
+        )
+
     # Read-only selection: no upload, edit, save, rename, delete, or export is performed.
     selected = before[0]
     driver.execute_script(
