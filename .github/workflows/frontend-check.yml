@@ -86,12 +86,12 @@ jobs:
           console.log('Studio production, cloud-save, workflow navigation and mobile UI gates passed.');
           NODE
       - name: Set up Python for Selenium
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true')
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install Selenium
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.app_changes.outputs.changed == 'true')
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: python -m pip install --upgrade selenium
       - name: Detect whether this push changes the Engineering Room app
         id: app_changes
