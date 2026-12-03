@@ -159,6 +159,23 @@ try:
             "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
         )
     )
+    # Capture the private library API response and picker state if the list does
+    # not repopulate after the reload. This is limited to the dedicated test account.
+    library_debug = driver.execute_async_script("""
+        const done = arguments[0];
+        const token = sessionStorage.getItem('stemSeparationToken');
+        const base = String(window.STEM_SUPABASE_URL || '').replace(/\\/$/, '') + '/functions/v1/stem-api/api/studio/projects';
+        fetch(base, {headers: {apikey: window.STEM_SUPABASE_KEY || '', Authorization: 'Bearer ' + token}})
+          .then(async response => {
+            const body = await response.json();
+            done({status: response.status, error: body.error || null, projects: (body.projects || []).map(item => item.name)});
+          })
+          .catch(error => done({error: String(error)}));
+    """)
+    report["project_library_diagnostics"] = library_debug
+    report["picker_options_after_refresh"] = driver.execute_script(
+        "return Array.from(document.querySelectorAll('#studio-master-session option')).map(option => ({value:option.value,text:option.textContent}))"
+    )
     WebDriverWait(driver, 60).until(lambda current: saved_option(current) is not None)
     check("Session remains authenticated after refresh", True, project_name)
 
