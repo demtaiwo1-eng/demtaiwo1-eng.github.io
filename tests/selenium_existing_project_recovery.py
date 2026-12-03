@@ -62,7 +62,7 @@ def open_project(driver, project_id, expected_tracks):
     )
     status = driver.find_element(By.ID, "studio-status").text
     check("Existing cloud project restores", "restored " in status.lower(), status)
-    count = driver.execute_script("return window.STEMStudio.trackCount()")
+    count = driver.execute_script("return document.querySelectorAll('.studio-track').length")
     check("Restored track count matches saved library", count == expected_tracks,
           f"expected={expected_tracks}; restored={count}; status={status}")
     return status
