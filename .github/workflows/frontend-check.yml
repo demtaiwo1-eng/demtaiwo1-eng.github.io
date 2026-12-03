@@ -50,7 +50,8 @@ jobs:
           assert.ok(studio.includes('studio-final-approval'), 'Final mastering review panel missing');
           assert.ok(studio.includes("host.addEventListener('click'"), 'Delegated console navigation handler missing');
           assert.ok(studio.includes("event.target.closest('.studio-console-tab, .studio-workflow-step')"), 'Console and workflow section click targets missing');
-          assert.ok(!studio.split(String.fromCharCode(10)).some(line => line.trimStart().startsWith("$('.studio-console-tab').forEach")), 'Broken single-element tab iteration must not return');
+          assert.ok(!/(?<!\\$)\\$\\([^\\n]*\\)\\.forEach/.test(studio), 'querySelector results must not be iterated; use querySelectorAll');
+          assert.ok(studio.includes("$('.studio-console-tab').forEach") && studio.includes("$('.studio-console').forEach"), 'Console navigation must iterate all tabs and panels');
           assert.ok(studio.includes("showConsole(control.dataset.workflowStep)"), 'Keyboard workflow navigation missing');
           const showConsoleBody = studio.slice(studio.indexOf('function showConsole('), studio.indexOf('function updateWorkflowProgress('));
           assert.ok(!showConsoleBody.includes("tracks.splice(tracks.indexOf(premaster)"), 'Changing sections must not delete premaster tracks');
