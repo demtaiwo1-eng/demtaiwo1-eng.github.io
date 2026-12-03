@@ -206,7 +206,7 @@ try:
         "document.getElementById('studio-master-session').value=arguments[0]",
         project_id,
     )
-    driver.find_element(By.ID, "studio-master-restore").click()
+    driver.execute_script("document.getElementById('studio-master-restore').click()")
     wait_status(driver, "Restored", 150)
     restored_status = driver.find_element(By.ID, "studio-status").text
     check(
