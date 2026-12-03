@@ -44,6 +44,12 @@ def list_options(driver):
 
 
 def open_project(driver, project_id, expected_tracks):
+    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="mix"]').click()
+    WebDriverWait(driver, 15).until(
+        lambda current: current.find_element(
+            By.CSS_SELECTOR, '[data-console-panel="mix"]'
+        ).is_displayed()
+    )
     driver.execute_script(
         "document.getElementById('studio-master-session').value=arguments[0]",
         project_id,
