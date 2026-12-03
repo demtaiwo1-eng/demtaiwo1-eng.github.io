@@ -1130,6 +1130,17 @@
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
   }
   buildShell();
+  document.querySelectorAll('.stem-flow-nav a[href="#studio-final-approval"]').forEach(link=>link.addEventListener('click',event=>{
+    event.preventDefault();
+    const masterStep=$('[data-workflow-step="master"]');
+    if(masterStep)masterStep.click();
+    history.replaceState(null,'','#studio-final-approval');
+    setTimeout(()=>$('#studio-final-approval')?.scrollIntoView({behavior:'smooth',block:'center'}),120);
+  }));
+  if(location.hash==='#studio-final-approval'){
+    const masterStep=$('[data-workflow-step="master"]');
+    if(masterStep)masterStep.click();
+  }
   try{
     studioToken=sessionStorage.getItem('stemSeparationToken')||null;
     const account=JSON.parse(sessionStorage.getItem('stemSeparationAccount')||'null');
