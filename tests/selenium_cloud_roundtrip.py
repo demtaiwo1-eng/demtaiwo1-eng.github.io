@@ -134,18 +134,17 @@ try:
     )
 
     def saved_option(current):
-        select = current.find_element(By.ID, "studio-master-session")
-        return next(
-            (
-                option
-                for option in select.find_elements(By.TAG_NAME, "option")
-                if project_name in option.text
-            ),
-            None,
+        # Read option values atomically in the page to avoid stale Selenium
+        # WebElements while the async library refresh replaces the options.
+        return current.execute_script(
+            "const select=document.getElementById('studio-master-session');"
+            "const option=select && Array.from(select.options).find(item=>item.textContent.includes(arguments[0]));"
+            "return option ? option.value : null;",
+            project_name,
         )
 
     WebDriverWait(driver, 45).until(lambda current: saved_option(current) is not None)
-    project_id = saved_option(driver).get_attribute("value")
+    project_id = saved_option(driver)
     check("Saved project appears in private library", bool(project_id), project_name)
 
     # Refresh forces a fresh app boot. The auth token is session-scoped and should
