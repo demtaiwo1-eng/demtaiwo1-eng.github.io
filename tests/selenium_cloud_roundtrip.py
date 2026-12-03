@@ -162,6 +162,13 @@ try:
     WebDriverWait(driver, 60).until(lambda current: saved_option(current) is not None)
     check("Session remains authenticated after refresh", True, project_name)
 
+    # The saved-project picker lives in the Mix console, not the Master console.
+    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="mix"]').click()
+    WebDriverWait(driver, 15).until(
+        lambda current: current.find_element(
+            By.CSS_SELECTOR, '[data-console-panel="mix"]'
+        ).is_displayed()
+    )
     select = driver.find_element(By.ID, "studio-master-session")
     select.select_by_value(project_id)
     driver.find_element(By.ID, "studio-master-restore").click()
