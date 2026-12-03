@@ -140,8 +140,12 @@
     host.addEventListener('change',event=>{if(event.target.closest('.studio-track'))scheduleCloudAutosave();});
     host.addEventListener('click',event=>{if(event.target.closest('.studio-track button'))scheduleCloudAutosave();});
     const autosaveControls='#studio-backing-level,#studio-duck-enabled,#studio-duck-amount,#studio-duck-threshold,#studio-duck-attack,#studio-duck-release,#studio-master-level,#studio-limiter,#master-eq-low,#master-eq-mid,#master-eq-high,#master-comp-threshold,#master-comp-ratio,#studio-grid-bpm,#studio-loop-a,#studio-loop-b,#studio-loop-enabled';
-    host.addEventListener('input',event=>{if(event.target.matches(autosaveControls))scheduleCloudAutosave();});
-    host.addEventListener('change',event=>{if(event.target.matches(autosaveControls))scheduleCloudAutosave();});
+    host.addEventListener('input',event=>{
+      if(event.target.matches(autosaveControls)||event.target.matches('#studio-name,#studio-timeline-snap'))scheduleCloudAutosave();
+    });
+    host.addEventListener('change',event=>{
+      if(event.target.matches(autosaveControls)||event.target.matches('#studio-name,#studio-timeline-snap'))scheduleCloudAutosave();
+    });
     host.addEventListener('click',event=>{if(event.target.closest('#studio-backing-mute,#studio-backing-solo,#studio-loop-set-a,#studio-loop-set-b,#studio-crossfade,#studio-clip-trim-reset,#studio-clip-split,#studio-clip-duplicate,#studio-clip-delete,#studio-clip-nudge-left,#studio-clip-nudge-right'))scheduleCloudAutosave();});
     $('#studio-timeline-snap').addEventListener('change',e=>{timelineSnap=e.target.checked;});$('#studio-grid-bpm').addEventListener('change',e=>{timelineBpm=clamp(Number(e.target.value)||120,40,240);e.target.value=timelineBpm;});$('#studio-undo').addEventListener('click',undoEdit);$('#studio-redo').addEventListener('click',redoEdit);$('#studio-loop-a').addEventListener('change',e=>setLoopRegion('start',e.target.value));$('#studio-loop-b').addEventListener('change',e=>setLoopRegion('end',e.target.value));$('#studio-loop-set-a').addEventListener('click',()=>setLoopRegion('start',timelinePlayhead));$('#studio-loop-set-b').addEventListener('click',()=>setLoopRegion('end',timelinePlayhead));$('#studio-loop-enabled').addEventListener('change',e=>{loopRegion.enabled=e.target.checked;setStatus(loopRegion.enabled?'Loop A–B enabled.':'Loop A–B disabled.');});$('#studio-crossfade').addEventListener('click',applyCrossfade);$('#studio-clip-split').addEventListener('click',splitSelectedClip);$('#studio-clip-duplicate').addEventListener('click',duplicateSelectedClip);$('#studio-clip-delete').addEventListener('click',deleteSelectedClip);$('#studio-fade-in').addEventListener('input',e=>setSelectedFade('fadeIn',e.target.value));$('#studio-fade-out').addEventListener('input',e=>setSelectedFade('fadeOut',e.target.value));$('#studio-trim-left').addEventListener('click',()=>trimSelectedAtPlayhead('left'));$('#studio-trim-right').addEventListener('click',()=>trimSelectedAtPlayhead('right'));$('#studio-trim-reset').addEventListener('click',resetSelectedCrop);$('#studio-clip-nudge-left').addEventListener('click',()=>nudgeSelectedClip(-.1));$('#studio-clip-nudge-right').addEventListener('click',()=>nudgeSelectedClip(.1));
         $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
@@ -189,7 +193,7 @@
     $('#studio-save').addEventListener('click',e=>{if(workflowStep==='instruments')continueWorkflow('vocals',e.currentTarget);else saveSettings(e);});
     $('#studio-restore').addEventListener('click',()=>{const id=$('#studio-master-session').value;if(id)restoreSettings(id,'master').catch(error=>setStatus('Could not restore cloud project: '+error.message,true));else setStatus('Sign in and select a saved project first.',true);});
     refreshProjectPickers().catch(error=>setStatus('Saved-work library unavailable: '+error.message,true));
-    $('#studio-name').addEventListener('input', e=>sessionName=e.target.value);
+    $('#studio-name').addEventListener('input', e=>{sessionName=e.target.value;scheduleCloudAutosave();});
     $('#studio-master-level').addEventListener('input',()=>{invalidateMasterQC();updateMaster();});
     ['master-eq-low','master-eq-mid','master-eq-high','master-comp-threshold','master-comp-ratio'].forEach(id=>$('#'+id).addEventListener('input',()=>{invalidateMasterQC();updateMaster();const input=$('#'+id),out=input.parentElement.querySelector('output');out.textContent=id==='master-comp-ratio'?Number(input.value).toFixed(1)+':1':(Number(input.value)<0?'−':'')+Math.abs(Number(input.value))+' dB';}));
     $('#studio-limiter').addEventListener('change',()=>{invalidateMasterQC();updateLimiter();});
@@ -905,7 +909,7 @@
           ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
           : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
-  function settings(){return {version:6,timelineBpm,loopRegion:{...loopRegion},name:$('#studio-name').value,workflowStep,completedStages:{...completedStages},masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,backingLevel,backingMuted,backingSolo,duckEnabled,duckAmount,duckThreshold,duckAttack,duckRelease,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,preMixMute:t.preMixMute,preMixSolo:t.preMixSolo,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0,trimStart:Number(t.trimStart)||0,trimEnd:t.trimEnd!==null&&t.trimEnd!==undefined&&Number.isFinite(Number(t.trimEnd))?Number(t.trimEnd):null,fadeIn:Number(t.fadeIn)||0,fadeOut:Number(t.fadeOut)||0,plugins:(t.plugins||[]).map(p=>({...p}))}))};}
+  function settings(){return {version:6,timelineBpm,timelineSnap,loopRegion:{...loopRegion},name:$('#studio-name').value,workflowStep,completedStages:{...completedStages},masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,backingLevel,backingMuted,backingSolo,duckEnabled,duckAmount,duckThreshold,duckAttack,duckRelease,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,preMixMute:t.preMixMute,preMixSolo:t.preMixSolo,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0,trimStart:Number(t.trimStart)||0,trimEnd:t.trimEnd!==null&&t.trimEnd!==undefined&&Number.isFinite(Number(t.trimEnd))?Number(t.trimEnd):null,fadeIn:Number(t.fadeIn)||0,fadeOut:Number(t.fadeOut)||0,plugins:(t.plugins||[]).map(p=>({...p}))}))};}
   function audioExtensionForMime(blobType,fileName){
     const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
     const known={'audio/webm':'.webm','audio/ogg':'.ogg','application/ogg':'.ogg','audio/mp4':'.m4a','audio/x-m4a':'.m4a','audio/mpeg':'.mp3','audio/mp3':'.mp3','audio/wav':'.wav','audio/x-wav':'.wav','audio/wave':'.wav','audio/flac':'.flac','audio/aac':'.aac','audio/x-aac':'.aac','audio/vnd.dlna.adts':'.aac'};
@@ -989,6 +993,20 @@
       const assets=Array.isArray(project.assets)?project.assets.filter(asset=>asset&&typeof asset==='object'):[];
       if(!assets.length)throw new Error('This cloud project contains no audio assets.');
       const savedTracks=Array.isArray(data.tracks)?data.tracks:[];
+      // Download and validate every private asset before replacing the open session.
+      // A failed restore must never wipe the user's current unsaved workspace.
+      const stagedAssets=[];
+      for(let assetIndex=0;assetIndex<assets.length;assetIndex++){
+        const asset=assets[assetIndex];
+        restorePhase='downloading audio asset '+(assetIndex+1)+' of '+assets.length;
+        const downloadUrl=asset.downloadurl||asset.downloadUrl;
+        if(!downloadUrl)throw new Error('Audio asset '+(asset.file_name||assetIndex+1)+' has no download link.');
+        const downloadResponse=await fetch(downloadUrl);
+        if(!downloadResponse.ok)throw new Error('Could not download '+(asset.file_name||'audio asset '+(assetIndex+1))+' from private storage.');
+        const blob=await downloadResponse.blob();
+        if(!blob.size)throw new Error('Downloaded audio asset is empty: '+(asset.file_name||assetIndex+1)+'.');
+        stagedAssets.push({asset,blob});
+      }
       restorePhase='clearing the previous screen';
       tracks.splice(0).forEach(t=>{t.audio?.pause?.();if(typeof t.url==='string'&&t.url.startsWith('blob:'))URL.revokeObjectURL(t.url);t.element?.remove?.();});
       $('#studio-track-list').innerHTML='<div class="studio-empty">Restoring cloud project…</div>';
@@ -1000,6 +1018,7 @@
       completedStages=Object.assign({instruments:false,vocals:false,mix:false},data.completedStages&&typeof data.completedStages==='object'?data.completedStages:{});
       updateWorkflowProgress();
       timelineBpm=clamp(Number(data.timelineBpm)||120,40,240);
+      timelineSnap=data.timelineSnap!==false;$('#studio-timeline-snap').checked=timelineSnap;
       loopRegion=Object.assign({start:0,end:8,enabled:false},data.loopRegion&&typeof data.loopRegion==='object'?data.loopRegion:{});
       $('#studio-grid-bpm').value=timelineBpm;
       $('#studio-loop-a').value=loopRegion.start;
@@ -1021,15 +1040,8 @@
       duckThreshold=data.duckThreshold??-32;
       duckAttack=data.duckAttack??25;
       duckRelease=data.duckRelease??260;
-      for(let assetIndex=0;assetIndex<assets.length;assetIndex++){
-        const asset=assets[assetIndex];
-        restorePhase='downloading audio asset '+(assetIndex+1)+' of '+assets.length;
-        const downloadUrl=asset.downloadurl||asset.downloadUrl;
-        if(!downloadUrl)throw new Error('Audio asset '+(asset.file_name||assetIndex+1)+' has no download link.');
-        const download=await fetch(downloadUrl);
-        if(!download.ok)throw new Error('Could not download '+(asset.file_name||'audio asset '+(assetIndex+1))+' from private storage.');
-        const blob=await download.blob();
-        if(!blob.size)throw new Error('Downloaded audio asset is empty: '+(asset.file_name||assetIndex+1)+'.');
+      for(let assetIndex=0;assetIndex<stagedAssets.length;assetIndex++){
+        const {asset,blob}=stagedAssets[assetIndex];
         const rawIndex=Number(asset.track_index);
         const meta=Number.isInteger(rawIndex)&&rawIndex>=0&&savedTracks[rawIndex]&&typeof savedTracks[rawIndex]==='object'?savedTracks[rawIndex]:{};
         const name=asset.file_name||'restored-audio.wav';
@@ -1072,7 +1084,7 @@
       throw new Error(message+' (restore stage: '+restorePhase+')');
     }
   }
-  function addStemTracks(items, base){items.forEach(item=>{const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;$('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';$('.studio-export-dry',t.element).hidden=t.category!=='vocals';});drawTimeline();setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');}
+  function addStemTracks(items, base){items.forEach(item=>{const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;$('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';$('.studio-export-dry',t.element).hidden=t.category!=='vocals';});drawTimeline();setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');scheduleCloudAutosave();}
   function renderSeparationQc(report, jobId){
     const qc=report&&report.stem_qc;
     let panel=$('#studio-separation-qc');
@@ -1121,7 +1133,7 @@
     const wavFiles=allFiles.filter(file=>/\.wav$/i.test(String(file.fileName||'')));
     const usable=wavFiles.length?wavFiles:allFiles;
     if(!usable.length){setStatus('The separation machine returned no importable stem files.',true);return;}
-    addStemTracks(usable,payload.apiBase||'https://stem-api-o0ij.onrender.com');
+    addStemTracks(usable,payload.apiBase||apiBaseForStudio());
     renderSeparationQc(payload.studioReport||null,jobId);
     if(jobId)importedSeparationJobs.add(jobId);
     showConsole('instruments');
