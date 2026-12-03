@@ -1194,7 +1194,9 @@
   const resumeProjectId=new URLSearchParams(location.search).get('resumeProject');
   if(resumeProjectId){
     if(!studioToken){const fold=$('.studio-account-fold');if(fold)fold.open=true;setStatus('Sign in with the shared STEM account to reopen your previous project.',true);}
-    else restoreSettings(resumeProjectId,'master').catch(error=>setStatus('Could not reopen your previous project: '+error.message,true));
+    else restoreSettings(resumeProjectId,'master')
+      .then(()=>{try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};})
+      .catch(error=>{setStatus('Could not reopen your previous project: '+error.message,true);try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};});
   }
   window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
   window.addEventListener('message',event=>{
@@ -1207,5 +1209,7 @@
     if(event.key==='stemPendingSeparationHandoff'&&event.newValue)consumePendingSeparationHandoff(event.newValue);
   });
   // Pick up a completed separation even if this studio tab was opened later.
-  try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};
+  // When a saved project is being restored, wait until its tracks are rebuilt
+  // so the pending stems are appended instead of being cleared by restoration.
+  if(!resumeProjectId)try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};
 })();
