@@ -1074,8 +1074,10 @@
       restorePhase='refreshing saved-project list';
       await refreshProjectPickers();
       restoringProject=false;
-      showConsole(destination||'master');
-      if(destination==='vocals')refreshBackingBridge();
+      // Reopen the exact production stage saved with the project, rather than
+      // forcing every recovered session into the final mastering panel.
+      showConsole(workflowStep||destination||'instruments');
+      if(workflowStep==='vocals')refreshBackingBridge();
       setStatus('Restored '+assets.length+' audio track(s) from private cloud project '+sessionName+'. Run fresh QC before final export.');
     }catch(error){
       restoringProject=false;
