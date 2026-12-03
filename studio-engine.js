@@ -8,7 +8,7 @@
   const fmt = n => { const m=Math.floor(n/60), s=Math.floor(n%60); return m+':'+String(s).padStart(2,'0'); };
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
   let studioToken = null;
-  let autosaveTimer=null, autosaveBusy=false, autosavePending=false, restoringProject=false;
+  let autosaveTimer=null, autosaveBusy=false, autosavePending=false, restoringProject=false, pendingHandoffJobId=null, pendingHandoffCreatedAt=null;
   let vocalRecorder=null, vocalRecordStream=null, vocalRecordChunks=[], vocalRecordStartedAt=0, vocalRecordClock=null;
   let workflowStep='instruments',completedStages={instruments:false,vocals:false,mix:false};
   let savedMixSourceIds=[];
@@ -823,8 +823,10 @@
       const targetBytes=40*1024*1024,bytesPerFrame=b.numberOfChannels*(depth/8);
       const framesPerPart=Math.max(1,Math.floor((targetBytes-128)/bytesPerFrame));
       const partCount=Math.ceil(b.length/framesPerPart);
-      tracks.filter(t=>t.source==='final-master').forEach(t=>removeTrack(t.id));
-      if(tracks.length+partCount>40)throw new Error('The final master needs '+partCount+' cloud-safe parts, but this session would exceed the 40-track limit. Remove unused source tracks before exporting.');
+      const previousMasterTracks=tracks.filter(t=>t.source==='final-master');
+      const nonMasterTrackCount=tracks.length-previousMasterTracks.length;
+      if(nonMasterTrackCount+partCount>40)throw new Error('The final master needs '+partCount+' cloud-safe parts, but this session would exceed the 40-track limit. Remove unused source tracks before exporting.');
+      previousMasterTracks.forEach(t=>removeTrack(t.id));
       for(let part=0;part<partCount;part++){
         const startFrame=part*framesPerPart,endFrame=Math.min(b.length,startFrame+framesPerPart),length=endFrame-startFrame;
         const segment=audioContext().createBuffer(b.numberOfChannels,length,b.sampleRate);
@@ -968,6 +970,17 @@
       const result=await saved.json();
       if(!saved.ok)throw new Error(result.error||'Project upload failed.');
       currentSessionId=result.id;
+      // A separation handoff is acknowledged only after its imported audio has
+      // reached private cloud storage. Keep it recoverable if login or upload fails.
+      if(pendingHandoffJobId||pendingHandoffCreatedAt){
+        try{
+          const pending=JSON.parse(localStorage.getItem('stemPendingSeparationHandoff')||'null');
+          const sameJob=pending&&pending.jobId&&pendingHandoffJobId&&String(pending.jobId)===String(pendingHandoffJobId);
+          const sameCreated=pending&&pending.createdAt&&pendingHandoffCreatedAt&&Number(pending.createdAt)===Number(pendingHandoffCreatedAt);
+          if(sameJob||sameCreated)localStorage.removeItem('stemPendingSeparationHandoff');
+          if(sameJob||sameCreated){pendingHandoffJobId=null;pendingHandoffCreatedAt=null;}
+        }catch(_){}
+      }
       try{await refreshProjectPickers();}
       catch(refreshError){setStatus('Project saved successfully. The saved-project lists could not refresh yet: '+refreshError.message,true);}
       setStatus('Cloud project saved: '+result.name+' · '+result.trackCount+' audio file(s). Your project can now be reopened from your private STEM library.');
@@ -1138,6 +1151,8 @@
     addStemTracks(usable,payload.apiBase||apiBaseForStudio());
     renderSeparationQc(payload.studioReport||null,jobId);
     if(jobId)importedSeparationJobs.add(jobId);
+    pendingHandoffJobId=jobId||null;
+    pendingHandoffCreatedAt=Number(payload.createdAt)||null;
     showConsole('instruments');
     const qc=payload.studioReport&&payload.studioReport.stem_qc;
     setStatus('Imported '+usable.length+' aligned stem file(s) into the Instrument console'+(qc?' · '+(qc.review_count||0)+' QC item(s) require listening/review':'')+'. The QC report is attached above. Save this session to keep it in your private cloud library.');
@@ -1149,12 +1164,9 @@
     try{
       const payload=typeof raw==='string'?JSON.parse(raw):raw;
       if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return false;
-      const imported=importSeparationResults(payload);
-      if(imported&&payload.jobId){
-        const pending=JSON.parse(localStorage.getItem('stemPendingSeparationHandoff')||'null');
-        if(pending&&pending.jobId===payload.jobId)localStorage.removeItem('stemPendingSeparationHandoff');
-      }
-      return !!imported;
+      // Do not delete the recovery copy here. It is cleared by saveSettings
+      // only after the imported stem files are confirmed in private cloud storage.
+      return !!importSeparationResults(payload);
     }catch(error){setStatus('Separated stems are waiting to be imported: '+error.message,true);return false;}
   }
   buildShell();
