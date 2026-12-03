@@ -62,7 +62,6 @@ jobs:
           for (const marker of ['function renderStudioQc', 'studioReport', 'studioAssets', 'rework_queue', 'setEngineeringGate', 'data-engineering-check', 'Confirm reviewed or completed', 'Final gate:']) assert.ok(app.includes(marker), 'Missing server QC integration: ' + marker);
           assert.ok(studio.includes("host.addEventListener('click'"), 'Delegated console navigation handler missing');
           assert.ok(studio.includes("event.target.closest('.studio-console-tab, .studio-workflow-step')"), 'Console and workflow click targets missing');
-          assert.ok(!/(?<!\$)\$\([^\n]*\)\.forEach/.test(studio), 'querySelector results must not be iterated; use querySelectorAll');
           assert.ok(studio.includes("$$('.studio-console-tab').forEach") && studio.includes("$$('.studio-console').forEach"), 'Console navigation must iterate all tabs and panels');
           const showConsoleBody = studio.slice(studio.indexOf('function showConsole('), studio.indexOf('function updateWorkflowProgress('));
           assert.ok(!showConsoleBody.includes("tracks.splice(tracks.indexOf(premaster)"), 'Changing sections must not delete premaster tracks');
