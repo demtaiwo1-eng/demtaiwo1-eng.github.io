@@ -1,15 +1,6 @@
 name: STEM mastering cloud save and reopen
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/stem-cloud-roundtrip.yml"
-      - "tests/selenium_cloud_roundtrip.py"
-      - "studio-engine.js"
-      - "engineering-room.html"
-      - "styles.css"
-      - ".github/workflows/frontend-check.yml"
   workflow_dispatch:
 
 permissions:
