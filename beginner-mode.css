@@ -1,0 +1,48 @@
+/* STEM beginner-friendly presentation. All original controls remain available. */
+.pro-studio .studio-beginner-banner{display:flex;align-items:flex-start;gap:14px;margin:18px 0;padding:17px 19px;border:1px solid #3c806d;border-radius:14px;background:#12332f}
+.pro-studio .studio-beginner-banner strong{display:block;color:#e9fff6;font-size:16px;margin-bottom:4px}
+.pro-studio .studio-beginner-banner p{margin:0;color:#d2e9e1;font-size:13px;line-height:1.55}
+.pro-studio .studio-advanced-toggle{min-height:46px;padding:10px 15px;border:1px solid #6b819a;border-radius:11px;background:#20364e;color:#f4f8ff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.pro-studio .studio-advanced-toggle:hover{background:#2a4662}
+.pro-studio:not(.show-advanced) .studio-timeline-fold,
+.pro-studio:not(.show-advanced) .studio-optional-settings,
+.pro-studio:not(.show-advanced) .studio-track-filter,
+.pro-studio:not(.show-advanced) .studio-backing-controls,
+.pro-studio:not(.show-advanced) .studio-duck-panel,
+.pro-studio:not(.show-advanced) .studio-vocal-tools,
+.pro-studio:not(.show-advanced) .studio-vocal-composite-actions,
+.pro-studio:not(.show-advanced) .studio-record-options,
+.pro-studio:not(.show-advanced) .studio-record-checks,
+.pro-studio:not(.show-advanced) .studio-advanced-panel,
+.pro-studio:not(.show-advanced) .studio-master-processing,
+.pro-studio:not(.show-advanced) .studio-source-report,
+.pro-studio:not(.show-advanced) .studio-disclaimer,
+.pro-studio:not(.show-advanced) .studio-actions #studio-rewind,
+.pro-studio:not(.show-advanced) .studio-actions #studio-forward,
+.pro-studio:not(.show-advanced) .studio-actions #studio-analyze,
+.pro-studio:not(.show-advanced) .studio-actions #studio-report,
+.pro-studio:not(.show-advanced) .studio-actions .mixer-loop{display:none!important}
+.pro-studio:not(.show-advanced) .studio-account-fold{margin-top:10px}
+.pro-studio .studio-account-fold>summary{font-size:13px;font-weight:750}
+.pro-studio:not(.show-advanced) .studio-track-tools,
+.pro-studio:not(.show-advanced) .studio-eq,
+.pro-studio:not(.show-advanced) .studio-dynamics{display:none!important}
+.pro-studio .studio-console-heading h3{font-size:25px}
+.pro-studio .studio-console-heading p{font-size:14px;line-height:1.6}
+.pro-studio .mixer-transport-button,
+.pro-studio button,
+.pro-studio summary{min-height:44px}
+.pro-studio .studio-stage-actions{margin-top:22px;padding-top:16px;border-top:1px solid #40536c}
+.pro-studio .studio-stage-actions .mixer-transport-button{min-height:50px;padding:13px 18px;font-size:14px}
+.pro-studio .studio-import{gap:12px}
+.pro-studio .studio-import .mixer-transport-button{min-height:48px}
+.pro-studio .studio-status{padding:12px 14px;border-radius:10px;background:#102b2b;font-size:13px;line-height:1.5}
+.pro-studio.show-advanced .studio-beginner-banner{border-color:#526b83;background:#172840}
+@media(max-width:650px){
+ .pro-studio .pro-studio-head{align-items:flex-start}
+ .pro-studio .studio-advanced-toggle{width:100%;margin-top:10px}
+ .pro-studio .studio-beginner-banner{padding:14px}
+ .pro-studio .studio-workflow-progress{gap:5px}
+ .pro-studio .studio-workflow-step strong{font-size:11px}
+ .pro-studio .studio-workflow-step small{font-size:9px}
+}
