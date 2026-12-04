@@ -119,12 +119,27 @@ async function checkService() {
 }
 
 fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
+restoreStudioUpload();
 
 function showFile(file) {
   if (!file) return;
   selected.hidden = false;
   selected.textContent = file.name + ' · ' + (file.size / 1048576).toFixed(1) + ' MB';
 }
+async function restoreStudioUpload(){
+  if(new URLSearchParams(location.search).get('fromStudio')!=='1')return;
+  try{
+    const files=await new Promise((resolve,reject)=>{const req=indexedDB.open('stem-audio-handoff',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('uploads'))req.result.createObjectStore('uploads');};req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,get=db.transaction('uploads','readonly').objectStore('uploads').get('pending-separation');get.onsuccess=()=>{const value=get.result||[];db.close();resolve(value);};get.onerror=()=>reject(get.error);};});
+    if(!files.length)return;
+    const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));fileInput.files=transfer.files;
+    showFile(files[0]);selected.textContent=files.length===1?files[0].name+' · ready to separate':files.length+' audio files ready to separate';
+    const heading=document.querySelector('.section-head h2');if(heading)heading.textContent='Your audio is ready — go ahead and separate';
+    button.textContent='Go ahead and separate →';button.disabled=!jobServiceOnline||!stemAccessToken;
+    const status=document.querySelector('#server-status');if(status)status.textContent='Your audio has been brought here from the Engineering Room. Sign in if asked, then choose “Go ahead and separate”.';
+    form.addEventListener('submit',()=>{try{const req=indexedDB.open('stem-audio-handoff',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').delete('pending-separation');tx.oncomplete=()=>db.close();};}catch(_){}},{once:true});
+  }catch(error){showMessage('Could not restore the audio selected in the Engineering Room: '+error.message);}
+}
+
 
 ['dragenter', 'dragover'].forEach(eventName => drop.addEventListener(eventName, event => {
   event.preventDefault();
