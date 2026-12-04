@@ -1330,13 +1330,10 @@
       refreshProjectPickers().catch(error=>setStatus('Could not load your saved projects: '+error.message,true));
     }
   }catch(_){}
-  const resumeProjectId=new URLSearchParams(location.search).get('resumeProject');
-  if(resumeProjectId){
-    if(!studioToken){const fold=$('.studio-account-fold');if(fold)fold.open=true;setStatus('Sign in with the shared STEM account to reopen your previous project.',true);}
-    else restoreSettings(resumeProjectId,'master')
-      .then(()=>{try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};})
-      .catch(error=>{setStatus('Could not reopen your previous project: '+error.message,true);try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};});
-  }
+  // Every visit starts with a blank song. Previous cloud projects are opened
+  // only through the signed-in project library; URL parameters never restore work.
+  const resumeProjectId=null;
+  try{localStorage.removeItem('stemPendingSeparationHandoff');}catch(_){};
   window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin)return;
@@ -1344,11 +1341,6 @@
     if(!payload||payload.type!=='STEM_SEPARATION_RESULTS'||!Array.isArray(payload.files))return;
     consumePendingSeparationHandoff(payload);
   });
-  window.addEventListener('storage',event=>{
-    if(event.key==='stemPendingSeparationHandoff'&&event.newValue)consumePendingSeparationHandoff(event.newValue);
-  });
-  // Pick up a completed separation even if this studio tab was opened later.
-  // When a saved project is being restored, wait until its tracks are rebuilt
-  // so the pending stems are appended instead of being cleared by restoration.
-  if(!resumeProjectId)try{consumePendingSeparationHandoff(localStorage.getItem('stemPendingSeparationHandoff'));}catch(_){};
+  // Do not revive audio from browser storage on a fresh visit. New separation
+  // results are accepted only through the live same-origin message handoff.
 })();
