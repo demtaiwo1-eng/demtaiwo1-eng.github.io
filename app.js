@@ -80,6 +80,17 @@ function setServiceState(online, message) {
   button.disabled = !online || !stemAccessToken || isUploading;
 }
 
+function askToSeparateUploaded(file){
+  return new Promise(resolve=>{
+    const layer=document.createElement('div');layer.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(12,20,32,.58);display:grid;place-items:center;padding:20px';
+    layer.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="uploaded-separate-title" style="width:min(460px,100%);background:#fff;color:#263244;border:1px solid #dfe5ec;border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.2)"><div style="font-size:11px;letter-spacing:.12em;color:#718096;font-weight:700">UPLOAD COMPLETE</div><h2 id="uploaded-separate-title" style="font-size:23px;margin:10px 0">Your audio has been uploaded.</h2><p id="uploaded-separate-description" style="color:#5c6878;line-height:1.55;margin:0 0 20px"></p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="uploaded-separate-go" style="border:0;border-radius:10px;padding:12px 16px;background:#d8eee6;color:#183c32;font-weight:700;cursor:pointer">Go ahead and separate</button><button type="button" id="uploaded-separate-later" style="border:1px solid #d7dee7;border-radius:10px;padding:12px 16px;background:#fff;color:#39485a;cursor:pointer">Not now</button></div></section>';
+    layer.querySelector('#uploaded-separate-description').textContent='Would you like STEM to split '+file.name+' into separate vocal, drum, bass and instrument tracks now?';
+    document.body.append(layer);
+    const finish=value=>{layer.remove();resolve(value);};
+    layer.querySelector('#uploaded-separate-go').onclick=()=>finish(true);
+    layer.querySelector('#uploaded-separate-later').onclick=()=>finish(false);
+  });
+}
 async function apiFetch(path, options = {}) {
   if (!apiBase) throw new Error('The secure processing service has not been connected yet.');
   return fetch(apiBase + path, {
@@ -171,7 +182,7 @@ form.addEventListener('submit', event => {
   try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
   activeJob = null;
   button.disabled = true;
-  button.textContent = 'Uploading securely…';
+  button.textContent = 'Uploading audio…';
   jobPanel.hidden = true;
   $('#results-panel').hidden = true;
   $('#download-link').hidden = true;
@@ -218,6 +229,13 @@ form.addEventListener('submit', event => {
         };
         storageRequest.send(file);
       });
+      const shouldSeparate=await askToSeparateUploaded(file);
+      if(!shouldSeparate){
+        try{await apiFetch('/api/jobs/'+encodeURIComponent(uploadJobId)+'/abort',{method:'POST'});}catch(_){}
+        uploadJobId=null;isUploading=false;$('#upload-progress').hidden=true;button.disabled=false;button.textContent='Upload audio';
+        $('#upload-stage').textContent='Your upload is complete. Separation was not started; you can choose it later.';
+        return;
+      }
       setUploadProgress(96);
       $('#upload-stage').textContent = 'File secured. Registering your separation job…';
       const finishResponse = await apiFetch('/api/jobs', {
@@ -238,7 +256,7 @@ form.addEventListener('submit', event => {
     } catch(error) {
       if(uploadJobId) { try { await apiFetch('/api/jobs/'+encodeURIComponent(uploadJobId)+'/abort',{method:'POST'}); } catch (_) {} }
       isUploading=false; $('#upload-stage').textContent=error.message;
-      $('#job-state').textContent='ERROR'; button.disabled=false; button.innerHTML='Try again <span>→</span>';
+      $('#job-state').textContent='ERROR'; button.disabled=false; button.innerHTML='Upload audio <span>→</span>';
     }
   })();
 });
