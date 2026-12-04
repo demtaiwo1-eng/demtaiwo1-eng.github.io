@@ -71,3 +71,22 @@
  .pro-studio .studio-workflow-step strong{font-size:11px}
  .pro-studio .studio-workflow-step small{font-size:9px}
 }
+
+/* Account access stays quiet inside the optional menu. */
+.pro-studio .pro-studio-head{position:relative}
+.pro-studio .studio-menu{position:relative;flex:0 0 auto;z-index:8}
+.pro-studio .studio-menu>summary{list-style:none;display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 15px;border:1px solid var(--stem-quiet-border);border-radius:9px;color:#c3ced8;background:rgba(255,255,255,.025);font-size:12px;font-weight:600;cursor:pointer}
+.pro-studio .studio-menu>summary::-webkit-details-marker{display:none}
+.pro-studio .studio-menu[open]>summary{background:rgba(255,255,255,.07)}
+.pro-studio .studio-menu .studio-account-fold{position:absolute;right:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 36px));padding:12px;border:1px solid var(--stem-quiet-border);border-radius:12px;background:#172331;box-shadow:0 12px 36px rgba(0,0,0,.22)}
+.pro-studio .studio-menu .studio-account-fold>summary{list-style:none;cursor:pointer;color:#cbd5de}
+.pro-studio .studio-menu .studio-account-fold>summary::-webkit-details-marker{display:none}
+.pro-studio .studio-menu .studio-account-panel{margin-top:12px}
+.pro-studio .pro-studio-head .pro-studio-tag{display:none}
+.pro-studio .studio-menu .studio-account-fold[open]{display:block}
+@media(max-width:650px){
+ .pro-studio .pro-studio-head{display:flex;flex-wrap:wrap;gap:10px}
+ .pro-studio .studio-menu{margin-left:auto}
+ .pro-studio .studio-advanced-toggle{width:auto;min-width:120px;margin-top:0}
+ .pro-studio .studio-menu .studio-account-fold{right:0}
+}
