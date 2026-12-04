@@ -3,12 +3,28 @@
   function simplifyStudio(host){
     if(!host || host.dataset.beginnerReady==='true') return;
     host.dataset.beginnerReady='true';
+
+    const heading=host.querySelector('.pro-studio-head');
     const account=host.querySelector('.studio-account-fold');
-    if(account){
-      account.removeAttribute('open');
-      const summary=account.querySelector('summary');
-      if(summary) summary.textContent='Save and reopen my work · Sign in';
+    if(heading){
+      const title=heading.querySelector('h2');
+      if(title) title.textContent='Make a new song';
+      const intro=heading.querySelector('p');
+      if(intro) intro.textContent='Start with your music. Add a voice, shape the sound and finish your song when you’re ready.';
+      if(account){
+        account.removeAttribute('open');
+        const summary=account.querySelector('summary');
+        if(summary) summary.textContent='Sign in or save your work';
+        const menu=document.createElement('details');
+        menu.className='studio-menu';
+        const menuSummary=document.createElement('summary');
+        menuSummary.textContent='Menu';
+        menu.appendChild(menuSummary);
+        menu.appendChild(account);
+        heading.appendChild(menu);
+      }
     }
+
     const gate=host.querySelector('.studio-separation-card');
     if(gate){
       const title=gate.querySelector('h3');
@@ -20,30 +36,34 @@
       if(yes) yes.textContent='Yes, split my song';
       if(no) no.textContent='No, I already have tracks';
     }
-    const heading=host.querySelector('.pro-studio-head');
+
     if(heading){
       const toggle=document.createElement('button');
       toggle.type='button';
       toggle.className='studio-advanced-toggle';
       toggle.setAttribute('aria-expanded','false');
-      toggle.textContent='Show advanced tools';
+      toggle.textContent='Advanced tools';
       toggle.addEventListener('click',function(){
         const enabled=host.classList.toggle('show-advanced');
         toggle.setAttribute('aria-expanded',String(enabled));
-        toggle.textContent=enabled?'Hide advanced tools':'Show advanced tools';
+        toggle.textContent=enabled?'Hide advanced tools':'Advanced tools';
         if(enabled){
           host.querySelectorAll('details.studio-optional-settings,details.studio-timeline-fold').forEach(item=>item.open=false);
         }
       });
       heading.appendChild(toggle);
     }
+
     const banner=document.createElement('div');
     banner.className='studio-beginner-banner';
-    banner.innerHTML='<div aria-hidden="true">🎵</div><div><strong>Let’s make your song, one step at a time.</strong><p>Start with your music, add your voice, balance the sound and save your song. You can ignore the advanced tools.</p></div>';
+    banner.innerHTML='<div aria-hidden="true">♪</div><div><strong>Your music starts here.</strong><p>Add a song or recording to begin. You can save online later from Menu.</p></div>';
     const progress=host.querySelector('.studio-workflow-progress');
     if(progress) progress.insertAdjacentElement('afterend',banner);
+
     const importLabel=host.querySelector('label[for="studio-files"]');
     if(importLabel) importLabel.textContent='Choose music or instrument files';
+    const projectName=host.querySelector('#studio-name');
+    if(projectName && projectName.value==='Untitled session') projectName.value='New song';
     const status=host.querySelector('#studio-status');
     if(status && !status.textContent.trim()) status.textContent='Your next step will appear here.';
   }
