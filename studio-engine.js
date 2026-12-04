@@ -85,7 +85,7 @@
     const startGate=document.createElement('div');startGate.className='studio-separation-gate';startGate.innerHTML=`<div class="studio-separation-card" role="dialog" aria-modal="true" aria-labelledby="studio-separation-title"><span class="studio-console-kicker">BEFORE YOU START</span><h3 id="studio-separation-title">Would you like to separate your audio first?</h3><p>Use the STEM separation machine to create six aligned stems — vocals, drums, bass, guitar, piano and other — then send them straight into this Engineering Room timeline for editing.</p><div class="studio-separation-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-start-separation">Yes, separate audio first</button><button type="button" class="mixer-transport-button" id="studio-skip-separation">No, continue to the current workspace</button></div><small>Choose No if you already have stems or individual tracks ready to edit.</small></div>`;
     let separationChoice=null;
     try{separationChoice=sessionStorage.getItem('stemSeparationChoice');}catch(_){}
-    if(!separationChoice)host.prepend(startGate);
+    // Start directly in the Engineering Room. Audio separation remains available as a separate workflow, not a blocking first-visit prompt.
     const skipSeparation=$('#studio-skip-separation');
     if(skipSeparation)skipSeparation.addEventListener('click',()=>{
       try{sessionStorage.setItem('stemSeparationChoice','continue');}catch(_){}
