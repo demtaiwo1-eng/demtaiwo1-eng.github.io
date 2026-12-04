@@ -165,7 +165,7 @@
     });
     host.addEventListener('click',event=>{if(event.target.closest('#studio-backing-mute,#studio-backing-solo,#studio-loop-set-a,#studio-loop-set-b,#studio-crossfade,#studio-clip-trim-reset,#studio-clip-split,#studio-clip-duplicate,#studio-clip-delete,#studio-clip-nudge-left,#studio-clip-nudge-right'))scheduleCloudAutosave();});
     $('#studio-timeline-snap').addEventListener('change',e=>{timelineSnap=e.target.checked;});$('#studio-grid-bpm').addEventListener('change',e=>{timelineBpm=clamp(Number(e.target.value)||120,40,240);e.target.value=timelineBpm;});$('#studio-undo').addEventListener('click',undoEdit);$('#studio-redo').addEventListener('click',redoEdit);$('#studio-loop-a').addEventListener('change',e=>setLoopRegion('start',e.target.value));$('#studio-loop-b').addEventListener('change',e=>setLoopRegion('end',e.target.value));$('#studio-loop-set-a').addEventListener('click',()=>setLoopRegion('start',timelinePlayhead));$('#studio-loop-set-b').addEventListener('click',()=>setLoopRegion('end',timelinePlayhead));$('#studio-loop-enabled').addEventListener('change',e=>{loopRegion.enabled=e.target.checked;setStatus(loopRegion.enabled?'Loop A–B enabled.':'Loop A–B disabled.');});$('#studio-crossfade').addEventListener('click',applyCrossfade);$('#studio-clip-split').addEventListener('click',splitSelectedClip);$('#studio-clip-duplicate').addEventListener('click',duplicateSelectedClip);$('#studio-clip-delete').addEventListener('click',deleteSelectedClip);$('#studio-fade-in').addEventListener('input',e=>setSelectedFade('fadeIn',e.target.value));$('#studio-fade-out').addEventListener('input',e=>setSelectedFade('fadeOut',e.target.value));$('#studio-trim-left').addEventListener('click',()=>trimSelectedAtPlayhead('left'));$('#studio-trim-right').addEventListener('click',()=>trimSelectedAtPlayhead('right'));$('#studio-trim-reset').addEventListener('click',resetSelectedCrop);$('#studio-clip-nudge-left').addEventListener('click',()=>nudgeSelectedClip(-.1));$('#studio-clip-nudge-right').addEventListener('click',()=>nudgeSelectedClip(.1));
-        $('#studio-next-vocals').addEventListener('click',e=>continueWorkflow('vocals',e.currentTarget));
+        $('#studio-next-vocals').addEventListener('click',e=>sendSongToSeparation(e.currentTarget));
     $('#studio-next-master').addEventListener('click',e=>continueWorkflow('mix',e.currentTarget));
     $('#studio-create-premaster').addEventListener('click',e=>renderMixdownAndContinue(e.currentTarget));
     $('#studio-back-vocals').addEventListener('click',()=>showConsole('vocals'));
@@ -230,6 +230,23 @@
   }
   function showConsole(name){workflowStep=name;updateWorkflowProgress();updateStudioGuide(name);const masterPanel=$('[data-console-panel="master"]'),masterControls=$('.studio-master'),deliveryControls=$('.studio-mixdown-phase');if(name==='master'||name==='mix'){if(masterControls&&!masterPanel.contains(masterControls))masterPanel.append(masterControls);if(deliveryControls&&!masterPanel.contains(deliveryControls))masterPanel.append(deliveryControls);}if(name==='vocals'){const filter=$('#vocal-track-filter');if(filter)filter.value='all';refreshBackingBridge();refreshProjectPickers().catch(error=>setStatus('Could not refresh saved work: '+error.message,true));}$$('.studio-console-tab').forEach(tab=>{const active=tab.dataset.console===name;tab.classList.toggle('is-active',active);tab.setAttribute('aria-pressed',String(active));});$$('.studio-console').forEach(panel=>{const active=panel.dataset.consolePanel===name;panel.hidden=!active;panel.classList.toggle('is-active',active);});filterTrackLists();if(!restoringProject&&tracks.length)scheduleCloudAutosave();}
   function updateWorkflowProgress(){const order=['instruments','vocals','mix','master'];$$('[data-workflow-step]').forEach(el=>{const step=el.dataset.workflowStep;el.classList.toggle('is-current',step===workflowStep);el.classList.toggle('is-complete',step==='master'?workflowStep==='master'&&lastQcPassed:!!completedStages[step]);el.setAttribute('aria-current',step===workflowStep?'step':'false');});}
+  async function sendSongToSeparation(button){
+    if(!tracks.length){setStatus('Add the song you want to separate first.',true);return;}
+    const files=tracks.map(track=>track.file).filter(file=>file instanceof File);
+    if(!files.length){setStatus('The uploaded audio file is no longer available in this session. Please add it again, then choose Save & continue.',true);return;}
+    if(files.some(file=>file.size>50*1024*1024)){setStatus('A source file is over the 50 MiB separation upload limit. Please use a smaller audio file.',true);return;}
+    const label=button.textContent;button.disabled=true;button.textContent='Preparing your song…';
+    try{
+      await new Promise((resolve,reject)=>{
+        const request=indexedDB.open('stem-audio-handoff',1);
+        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
+        request.onerror=()=>reject(request.error);
+        request.onsuccess=()=>{const db=request.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').put(files,'pending-separation');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};
+      });
+      setStatus('Your song is ready. Opening the separation workspace…');
+      location.href='separation.html?fromStudio=1';
+    }catch(error){setStatus('Could not prepare your song for separation: '+error.message,true);button.disabled=false;button.textContent=label;}
+  }
   async function continueWorkflow(next,button){
     const allowed={instruments:'vocals',vocals:'mix'};
     if(allowed[workflowStep]!==next){setStatus('Complete and save the current stage before continuing.',true);return;}
