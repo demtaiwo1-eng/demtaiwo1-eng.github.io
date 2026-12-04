@@ -9,7 +9,7 @@
 .pro-studio:not(.show-advanced) .studio-track-filter,
 .pro-studio:not(.show-advanced) .studio-backing-controls,
 .pro-studio:not(.show-advanced) .studio-duck-panel,
-.pro-studio:not(.show-advanced) .studio-vocal-tools,
+.pro-studio:not(.show-advanced) .studio-vocal-tools>label,\n.pro-studio:not(.show-advanced) .studio-vocal-tools>span,
 .pro-studio:not(.show-advanced) .studio-vocal-composite-actions,
 .pro-studio:not(.show-advanced) .studio-record-options,
 .pro-studio:not(.show-advanced) .studio-record-checks,
