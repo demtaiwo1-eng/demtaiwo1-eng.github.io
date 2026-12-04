@@ -1,15 +1,36 @@
-/* STEM beginner-friendly presentation. All original controls remain available. */
-.pro-studio .studio-beginner-banner{display:flex;align-items:flex-start;gap:14px;margin:18px 0;padding:17px 19px;border:1px solid #3c806d;border-radius:14px;background:#12332f}
-.pro-studio .studio-beginner-banner strong{display:block;color:#e9fff6;font-size:16px;margin-bottom:4px}
-.pro-studio .studio-beginner-banner p{margin:0;color:#d2e9e1;font-size:13px;line-height:1.55}
-.pro-studio .studio-advanced-toggle{min-height:46px;padding:10px 15px;border:1px solid #6b819a;border-radius:11px;background:#20364e;color:#f4f8ff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
-.pro-studio .studio-advanced-toggle:hover{background:#2a4662}
+/* STEM Engineering Room — quiet, focused beginner presentation.
+   Visual-only overrides: all workflow, recording and production controls remain functional. */
+:root{
+  --stem-quiet-bg:#111a25;
+  --stem-quiet-panel:#172331;
+  --stem-quiet-panel-soft:#1b2938;
+  --stem-quiet-border:rgba(177,195,211,.14);
+  --stem-quiet-text:#e3eaf0;
+  --stem-quiet-muted:#9aaaba;
+  --stem-quiet-accent:#9bbcaf;
+}
+.engineering-room-page{background:#101923;color:var(--stem-quiet-text)}
+.engineering-room-page .topbar{background:rgba(16,25,35,.94);border-bottom:1px solid var(--stem-quiet-border);box-shadow:none}
+.engineering-room-page .engineering-room-intro{max-width:1120px;margin:34px auto 22px;padding:0 22px}
+.engineering-room-page .engineering-room-intro .eyebrow{color:#9bbcaf;letter-spacing:.12em;font-size:10px;font-weight:700}
+.engineering-room-page .engineering-room-intro h1{font-size:clamp(27px,4vw,38px);font-weight:650;letter-spacing:-.035em;margin:9px 0}
+.engineering-room-page .engineering-room-intro p{max-width:650px;color:var(--stem-quiet-muted);line-height:1.7;font-size:14px}
+.engineering-room-page .stem-flow-nav{gap:9px}
+.engineering-room-page .flow-step{border:1px solid transparent;background:transparent;box-shadow:none}
+.engineering-room-page .flow-step.is-active{background:rgba(155,188,175,.09);border-color:rgba(155,188,175,.2)}
+.pro-studio{color:var(--stem-quiet-text)}
+.pro-studio .studio-beginner-banner{display:flex;align-items:flex-start;gap:12px;margin:16px 0;padding:14px 16px;border:1px solid var(--stem-quiet-border);border-radius:12px;background:rgba(155,188,175,.055)}
+.pro-studio .studio-beginner-banner strong{display:block;color:#dce8e2;font-size:14px;font-weight:650;margin-bottom:4px}
+.pro-studio .studio-beginner-banner p{margin:0;color:#aebbc6;font-size:13px;line-height:1.6}
+.pro-studio .studio-advanced-toggle{min-height:42px;padding:9px 13px;border:1px solid var(--stem-quiet-border);border-radius:9px;background:rgba(255,255,255,.035);color:#c4d0da;font:inherit;font-size:12px;font-weight:600;cursor:pointer;box-shadow:none}
+.pro-studio .studio-advanced-toggle:hover{background:rgba(255,255,255,.075);border-color:rgba(177,195,211,.26)}
 .pro-studio:not(.show-advanced) .studio-timeline-fold,
 .pro-studio:not(.show-advanced) .studio-optional-settings,
 .pro-studio:not(.show-advanced) .studio-track-filter,
 .pro-studio:not(.show-advanced) .studio-backing-controls,
 .pro-studio:not(.show-advanced) .studio-duck-panel,
-.pro-studio:not(.show-advanced) .studio-vocal-tools>label,\n.pro-studio:not(.show-advanced) .studio-vocal-tools>span,
+.pro-studio:not(.show-advanced) .studio-vocal-tools>label,
+.pro-studio:not(.show-advanced) .studio-vocal-tools>span,
 .pro-studio:not(.show-advanced) .studio-vocal-composite-actions,
 .pro-studio:not(.show-advanced) .studio-record-options,
 .pro-studio:not(.show-advanced) .studio-record-checks,
@@ -22,26 +43,30 @@
 .pro-studio:not(.show-advanced) .studio-actions #studio-analyze,
 .pro-studio:not(.show-advanced) .studio-actions #studio-report,
 .pro-studio:not(.show-advanced) .studio-actions .mixer-loop{display:none!important}
-.pro-studio:not(.show-advanced) .studio-account-fold{margin-top:10px}
-.pro-studio .studio-account-fold>summary{font-size:13px;font-weight:750}
+.pro-studio:not(.show-advanced) .studio-account-fold{margin-top:9px}
+.pro-studio .studio-account-fold>summary{font-size:12px;font-weight:600;color:#b9c6d1}
 .pro-studio:not(.show-advanced) .studio-track-tools,
 .pro-studio:not(.show-advanced) .studio-eq,
 .pro-studio:not(.show-advanced) .studio-dynamics{display:none!important}
-.pro-studio .studio-console-heading h3{font-size:25px}
-.pro-studio .studio-console-heading p{font-size:14px;line-height:1.6}
-.pro-studio .mixer-transport-button,
-.pro-studio button,
-.pro-studio summary{min-height:44px}
-.pro-studio .studio-stage-actions{margin-top:22px;padding-top:16px;border-top:1px solid #40536c}
-.pro-studio .studio-stage-actions .mixer-transport-button{min-height:50px;padding:13px 18px;font-size:14px}
-.pro-studio .studio-import{gap:12px}
-.pro-studio .studio-import .mixer-transport-button{min-height:48px}
-.pro-studio .studio-status{padding:12px 14px;border-radius:10px;background:#102b2b;font-size:13px;line-height:1.5}
-.pro-studio.show-advanced .studio-beginner-banner{border-color:#526b83;background:#172840}
+.pro-studio .studio-console-heading h3{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.pro-studio .studio-console-heading p{font-size:13px;line-height:1.65;color:var(--stem-quiet-muted)}
+.pro-studio .studio-stage-actions{margin-top:20px;padding-top:15px;border-top:1px solid var(--stem-quiet-border)}
+.pro-studio .studio-stage-actions .mixer-transport-button{min-height:46px;padding:11px 16px;font-size:13px}
+.pro-studio .studio-import{gap:11px}
+.pro-studio .studio-import .mixer-transport-button{min-height:45px}
+.pro-studio .studio-status{padding:11px 13px;border:1px solid var(--stem-quiet-border);border-radius:9px;background:rgba(155,188,175,.055);font-size:12px;line-height:1.6;color:#c3d0d8}
+.pro-studio .studio-panel,
+.pro-studio .studio-card,
+.pro-studio .studio-console,
+.pro-studio .studio-stage{box-shadow:none}
+.pro-studio button,.pro-studio summary{min-height:42px}
+.pro-studio button{box-shadow:none}
+.pro-studio.show-advanced .studio-beginner-banner{border-color:var(--stem-quiet-border);background:rgba(255,255,255,.025)}
 @media(max-width:650px){
+ .engineering-room-page .engineering-room-intro{margin:24px auto 16px;padding:0 16px}
  .pro-studio .pro-studio-head{align-items:flex-start}
- .pro-studio .studio-advanced-toggle{width:100%;margin-top:10px}
- .pro-studio .studio-beginner-banner{padding:14px}
+ .pro-studio .studio-advanced-toggle{width:100%;margin-top:9px}
+ .pro-studio .studio-beginner-banner{padding:12px 13px}
  .pro-studio .studio-workflow-progress{gap:5px}
  .pro-studio .studio-workflow-step strong{font-size:11px}
  .pro-studio .studio-workflow-step small{font-size:9px}
