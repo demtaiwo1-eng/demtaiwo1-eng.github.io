@@ -338,6 +338,25 @@
     }catch(error){setStatus('ZIP import failed: '+error.message,true);}
     finally{if(button)button.disabled=false;}
   }
+  function showSeparateAfterUploadPrompt(files){
+    let layer=document.getElementById('stem-separate-after-upload');
+    if(!layer){
+      layer=document.createElement('div');layer.id='stem-separate-after-upload';
+      layer.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(12,20,32,.58);display:grid;place-items:center;padding:20px';
+      layer.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="stem-separate-title" style="width:min(460px,100%);background:#fff;color:#263244;border:1px solid #dfe5ec;border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.2)"><div style="font-size:11px;letter-spacing:.12em;color:#718096;font-weight:700">AUDIO ADDED</div><h2 id="stem-separate-title" style="font-size:23px;margin:10px 0">Would you like STEM to separate this audio?</h2><p id="stem-separate-description" style="color:#5c6878;line-height:1.55;margin:0 0 20px"></p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="stem-separate-go" style="border:0;border-radius:10px;padding:12px 16px;background:#d8eee6;color:#183c32;font-weight:700;cursor:pointer">Go ahead and separate</button><button type="button" id="stem-separate-later" style="border:1px solid #d7dee7;border-radius:10px;padding:12px 16px;background:#fff;color:#39485a;cursor:pointer">Not now — use my tracks</button></div></section>';
+      document.body.append(layer);
+    }
+    layer.querySelector('#stem-separate-description').textContent=files.length===1?'Separate '+files[0].name+' into aligned vocal, drum, bass and instrument tracks?':'Separate these '+files.length+' audio files into aligned stems?';
+    layer.hidden=false;
+    layer.querySelector('#stem-separate-later').onclick=()=>{layer.hidden=true;setStatus('Your audio is ready in the Engineering Room. You can continue with these tracks or choose separation later.');};
+    layer.querySelector('#stem-separate-go').onclick=async()=>{
+      const go=layer.querySelector('#stem-separate-go');go.disabled=true;go.textContent='Preparing your audio…';
+      try{
+        await new Promise((resolve,reject)=>{const req=indexedDB.open('stem-audio-handoff',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('uploads'))req.result.createObjectStore('uploads');};req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').put(files,'pending-separation');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};});
+        location.href='separation.html?fromStudio=1';
+      }catch(error){setStatus('Could not pass the selected audio to the separation page: '+error.message,true);go.disabled=false;go.textContent='Go ahead and separate';}
+    };
+  }
   function addFiles(){
     const input=$('#studio-files'), files=Array.from(input.files||[]);
     if(!files.length){setStatus('Choose one or more audio files first.',true);return;}
@@ -347,6 +366,7 @@
     if(valid.some(f=>f.size>50*1024*1024)){setStatus('Each audio track must be 50 MiB or smaller for private cloud storage. Split or convert larger files first.',true);return;} if(bytes>500*1024*1024){setStatus('For browser stability, add no more than 500 MB in one batch.',true);return;} if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 audio tracks. Save this session before adding more.',true);return;}
     valid.forEach(f=>makeTrack(f,URL.createObjectURL(f)));
     input.value=''; setStatus(valid.length+' track(s) added. Your progress will save automatically.');scheduleCloudAutosave();
+    showSeparateAfterUploadPrompt(valid);
   }
   async function refreshRecordingDevices(){
     const button=$('#studio-mic-refresh'),select=$('#studio-record-device');
