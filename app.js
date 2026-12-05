@@ -465,7 +465,7 @@ function displayStemName(value) {
     lead_vocals:'Lead Vocals',
     backing_vocals:'Backing Vocals'
   };
-  return labels[key] || key.replaceAll('_',' ').replace(/\\b\\w/g,letter=>letter.toUpperCase());
+  return labels[key] || key.replaceAll('_',' ').replace(/\b\w/g,letter=>letter.toUpperCase());
 }
 
 function formatClock(seconds) {
