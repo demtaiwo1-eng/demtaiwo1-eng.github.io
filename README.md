@@ -12,6 +12,11 @@ After import, organise vocal roles and song sections, build choir and chorus com
 
 **What is not available without a working compute service:** automatic Demucs separation of a finished stereo mix into six stems. The app must not pretend this has happened. The Render API currently exits because the account/project quota is exceeded. This local workflow is the no-cost fallback for multitrack ZIP packages; automatic AI separation can be restored later if a free compute host with sufficient capacity becomes available.
 
+
+## Additional vocal tracks
+
+The cloud worker preserves the six original Demucs stems and then attempts a second-stage vocal extraction. Successful jobs add separate dry vocal, reverb, lead vocal and backing vocal WAVs. These are model estimates, not guaranteed isolated performances. They arrive in the Engineering Room as separate aligned, downloadable tracks with lead/backing roles ready for editing. The original combined vocals stem remains available.
+
 ## How processing works
 
 1. The GitHub Pages website uploads the selected audio to the STEM API over HTTPS.
