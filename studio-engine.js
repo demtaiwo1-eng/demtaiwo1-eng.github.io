@@ -1269,7 +1269,8 @@
       const name=(item.track||'Separated track')+' — '+label;
       const t=makeTrack({name},url,item.generated?'generated':'separated');
       t.name=name;
-      t.category=layer?'vocals':(names[stem]||inferCategory(stem));
+      t.category=names[stem]||inferCategory(stem);
+      if(layer)t.category='vocals';
       t.role=layer?layer.role:'full';
       t.section='full';
       $('.studio-track-top strong',t.element).textContent=name;
