@@ -8,6 +8,7 @@ and cleans up only its own STEM job.
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -90,8 +91,16 @@ def download_sample():
     check("Public-domain vocal test audio downloaded", len(data) > 100_000, f"{len(data)} bytes")
     if not data.startswith(b"OggS"):
         raise RuntimeError("Internet Archive sample was not an Ogg Vorbis file.")
+    original = ARTIFACTS / "internet-archive-original.ogg"
+    original.write_bytes(data)
     path = ARTIFACTS / "stem-real-vocal-source.ogg"
-    path.write_bytes(data)
+    subprocess.run([
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(original), "-t", "30", "-ac", "2", "-ar", "44100",
+        "-c:a", "libvorbis", "-q:a", "4", str(path)
+    ], check=True)
+    check("Real vocal excerpt prepared for CPU test", path.is_file() and path.stat().st_size > 50_000,
+          f"{path.stat().st_size if path.exists() else 0} bytes, 30 seconds")
     return path
 
 
