@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """End-to-end STEM upload, vocal separation, download and Engineering Room import test.
 
-Uses a short public-domain vocal recording from Wikimedia Commons:
-https://commons.wikimedia.org/wiki/File:Jolsonscat.ogg
+Uses a public-domain vocal recording of “That Haunting Melody” (1911),
+from the Internet Archive collection linked by Wikimedia Commons.
 The test creates and then cleans up only its own STEM job.
 """
 import json
 import os
+import re
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -25,7 +26,7 @@ ORIGIN = "https://demtaiwo1-eng.github.io"
 BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/stem.github.io/").rstrip("/") + "/"
 USERNAME = os.environ["STEM_TEST_USERNAME"]
 PASSWORD = os.environ["STEM_TEST_PASSWORD"]
-RELEASE = os.environ.get("GITHUB_SHA", "")[:12]
+RELEASE = ""
 SAMPLE_URL = "https://archive.org/download/AlJolson/AlJolson-ThatHauntingMelody.ogg"
 EXPECTED = {
     "vocals", "drums", "bass", "guitar", "piano", "other",
@@ -57,20 +58,32 @@ def api(method, path, **kwargs):
 
 
 def wait_for_release():
-    if not RELEASE:
-        return
-    url = BASE + "separation.html"
+    global RELEASE
     deadline = time.time() + 600
+    separation_url = BASE + "separation.html"
+    studio_url = BASE + "engineering-room.html"
     while time.time() < deadline:
         try:
-            response = requests.get(url, params={"release": RELEASE}, timeout=30)
-            if response.ok and ("v=" + RELEASE) in response.text:
-                check("Published separation page serves this commit", True, RELEASE)
-                return
+            separation = requests.get(separation_url, timeout=30)
+            studio = requests.get(studio_url, timeout=30)
+            app_match = re.search(r'app\\.js\\?v=([0-9a-f]{12})', separation.text)
+            studio_match = re.search(r'studio-engine\\.js\\?v=([0-9a-f]{12})', studio.text)
+            if separation.ok and studio.ok and app_match and studio_match and app_match.group(1) == studio_match.group(1):
+                RELEASE = app_match.group(1)
+                app_script = requests.get(BASE + "app.js", params={"v": RELEASE}, timeout=30)
+                studio_script = requests.get(BASE + "studio-engine.js", params={"v": RELEASE}, timeout=30)
+                if (app_script.ok and studio_script.ok and
+                    "api/jobs/upload-url" in app_script.text and
+                    "storage/v1/object/upload/sign/" in app_script.text and
+                    "lead_vocals" in studio_script.text and
+                    "backing_vocals" in studio_script.text):
+                    report["release"] = RELEASE
+                    check("Published STEM frontend serves signed-upload and vocal-track code", True, RELEASE)
+                    return
         except requests.RequestException:
             pass
         time.sleep(10)
-    check("Published separation page serves this commit", False, "Timed out waiting for GitHub Pages release " + RELEASE)
+    check("Published STEM frontend serves signed-upload and vocal-track code", False, "Timed out waiting for the deployed app assets.")
 
 
 def download_sample():
