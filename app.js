@@ -177,8 +177,8 @@ drop.addEventListener('drop', event => {
 form.addEventListener('submit', event => {
   event.preventDefault();
   const file = fileInput.files[0];
-  if (!stemAccessToken) { loginRequested = true; resumeUploadAfterLogin = true; if (separationAccountPanel) separationAccountPanel.hidden = false; const status = $('#separation-account-status'); if (status) status.textContent = 'Sign in now to save this song and its separation job to your STEM library.'; separationAccountPanel?.scrollIntoView({behavior:'smooth',block:'center'}); $('#separation-username')?.focus(); return; }
   if (!file) return showMessage('Choose an audio file first.');
+  if (!stemAccessToken) { loginRequested = true; resumeUploadAfterLogin = true; if (separationAccountPanel) separationAccountPanel.hidden = false; const status = $('#separation-account-status'); if (status) status.textContent = 'Sign in now to save this song and its separation job to your STEM library.'; separationAccountPanel?.scrollIntoView({behavior:'smooth',block:'center'}); $('#separation-username')?.focus(); return; }
   const extension = (file.name.split('.').pop() || '').toLowerCase();
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
   if (file.size > 50 * 1024 * 1024) return showMessage('Choose a file 50 MB or smaller.');
