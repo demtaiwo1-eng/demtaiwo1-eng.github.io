@@ -1253,7 +1253,37 @@
       throw new Error(message+' (restore stage: '+restorePhase+')');
     }
   }
-  function addStemTracks(items, base){items.forEach(item=>{const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;const stem=String(item.stem||'other').toLowerCase();const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};const name=(item.track||'Separated track')+' — '+stem;const t=makeTrack({name},url,item.generated?'generated':'separated');t.name=name;t.category=names[stem]||inferCategory(stem);t.role='full';t.section='full';$('.studio-track-top strong',t.element).textContent=name;$('.studio-category',t.element).value=t.category;$('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';$('.studio-export-dry',t.element).hidden=t.category!=='vocals';});drawTimeline();setStatus(items.length+' separated stems added and categorised. Vocal stem is a combined vocal source until separately edited or supplied.');scheduleCloudAutosave();}
+  function addStemTracks(items, base){
+    const vocalLayers={
+      lead_vocals:{label:'Lead Vocals',role:'lead'},
+      backing_vocals:{label:'Backing Vocals',role:'backing'},
+      vocals_dry:{label:'Dry Vocal Layer',role:'full'},
+      vocals_reverb:{label:'Vocal Reverb Layer',role:'full'}
+    };
+    items.forEach(item=>{
+      const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;
+      const stem=String(item.stem||'other').toLowerCase();
+      const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};
+      const layer=vocalLayers[stem];
+      const label=layer?layer.label:stem.replaceAll('_',' ');
+      const name=(item.track||'Separated track')+' — '+label;
+      const t=makeTrack({name},url,item.generated?'generated':'separated');
+      t.name=name;
+      t.category=layer?'vocals':(names[stem]||inferCategory(stem));
+      t.role=layer?layer.role:'full';
+      t.section='full';
+      $('.studio-track-top strong',t.element).textContent=name;
+      $('.studio-category',t.element).value=t.category;
+      $('.studio-role',t.element).value=t.role;
+      $('.studio-section',t.element).value=t.section;
+      $('.studio-vocal-fx',t.element).hidden=t.category!=='vocals';
+      $('.studio-export-dry',t.element).hidden=t.category!=='vocals';
+    });
+    drawTimeline();
+    const vocalCount=items.filter(item=>vocalLayers[String(item.stem||'').toLowerCase()]).length;
+    setStatus(items.length+' separated tracks added and categorised'+(vocalCount?' · '+vocalCount+' specialist vocal layers added as independently editable tracks':'')+'. The original six Demucs stems remain in the session.');
+    scheduleCloudAutosave();
+  }
   function renderSeparationQc(report, jobId){
     const qc=report&&report.stem_qc;
     let panel=$('#studio-separation-qc');
