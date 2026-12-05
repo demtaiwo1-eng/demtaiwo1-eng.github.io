@@ -118,7 +118,7 @@ jobs:
       - name: Verify the published page serves this exact commit
         shell: bash
         env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}separation.html
           RELEASE: ${{ github.sha }}
         run: |
           set -euo pipefail
