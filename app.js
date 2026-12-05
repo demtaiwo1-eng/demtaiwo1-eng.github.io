@@ -200,30 +200,86 @@ form.addEventListener('submit', event => {
   (async () => {
     try {
       const outputFormat = $('#output-format').value;
-      const payload = new FormData();
-      payload.append('audio', file, file.name);
-      payload.append('outputFormat', outputFormat);
-      $('#upload-stage').textContent = 'Uploading your song securely and saving your separation job…';
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', apiBase + '/api/jobs');
-      xhr.setRequestHeader('apikey', String(window.STEM_SUPABASE_KEY || ''));
-      xhr.setRequestHeader('Authorization', 'Bearer ' + stemAccessToken);
-      xhr.upload.onprogress = event => {
-        if (!event.lengthComputable) return;
-        const percent = Math.round(event.loaded / event.total * 90);
-        setUploadProgress(percent);
-        $('#upload-stage').textContent = 'Uploading and saving to your private STEM library · ' + percent + '%';
-      };
-      const data = await new Promise((resolve, reject) => {
-        xhr.onerror = () => reject(new Error('Network error while uploading your song.'));
-        xhr.onload = () => {
-          let body = {};
-          try { body = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
-          if (xhr.status < 200 || xhr.status >= 300) reject(new Error(body.error || 'STEM could not save this upload (HTTP ' + xhr.status + ').'));
-          else resolve(body);
+      const extension = (file.name.split('.').pop() || '').toLowerCase();
+      const sourceType = extension === 'zip' ? 'zip' : 'audio';
+      const contentType = file.type || ({
+        mp3:'audio/mpeg', wav:'audio/wav', flac:'audio/flac', m4a:'audio/mp4',
+        aac:'audio/aac', ogg:'audio/ogg', opus:'audio/opus', zip:'application/zip'
+      }[extension] || 'application/octet-stream');
+      let uploadSession = null;
+      let jobQueued = false;
+      try {
+        $('#upload-stage').textContent = 'Creating a private upload session…';
+        const reservationResponse = await apiFetch('/api/jobs/upload-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: file.name,
+            sizeBytes: file.size,
+            contentType,
+            outputFormat,
+            sourceType
+          })
+        });
+        const reservation = await reservationResponse.json();
+        if (!reservationResponse.ok || !reservation.id || !reservation.upload?.token || !reservation.upload?.accessToken) {
+          throw new Error(reservation.error || 'STEM could not create a secure upload session.');
+        }
+        uploadSession = reservation;
+
+        const storageBase = String(window.STEM_STORAGE_URL || window.STEM_SUPABASE_URL || '').replace(/\\/$/, '');
+        if (!storageBase) throw new Error('The private STEM storage endpoint is not configured.');
+        const storagePath = String(reservation.upload.path || '').split('/').map(encodeURIComponent).join('/');
+        const storageBucket = encodeURIComponent(String(reservation.upload.bucket || ''));
+        if (!storagePath || !storageBucket) throw new Error('STEM returned an incomplete private upload destination.');
+        const signedUploadUrl = storageBase + '/storage/v1/object/upload/sign/' + storageBucket + '/' +
+          storagePath + '?token=' + encodeURIComponent(reservation.upload.token);
+
+        $('#upload-stage').textContent = 'Uploading your audio to private STEM storage…';
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', signedUploadUrl);
+        xhr.setRequestHeader('apikey', String(window.STEM_SUPABASE_KEY || ''));
+        xhr.setRequestHeader('Authorization', 'Bearer ' + reservation.upload.accessToken);
+        xhr.setRequestHeader('Content-Type', contentType);
+        xhr.setRequestHeader('x-upsert', 'false');
+        xhr.upload.onprogress = event => {
+          if (!event.lengthComputable) return;
+          const percent = Math.round(event.loaded / event.total * 90);
+          setUploadProgress(percent);
+          $('#upload-stage').textContent = 'Uploading to private STEM storage · ' + percent + '%';
         };
-        xhr.send(payload);
-      });
+        await new Promise((resolve, reject) => {
+          xhr.onerror = () => reject(new Error('Network error while uploading your audio to private storage.'));
+          xhr.onabort = () => reject(new Error('The private audio upload was cancelled.'));
+          xhr.onload = () => {
+            if (xhr.status < 200 || xhr.status >= 300) {
+              let detail = 'Storage rejected the upload (HTTP ' + xhr.status + ').';
+              try { const body = JSON.parse(xhr.responseText || '{}'); detail = body.message || body.error || detail; } catch (_) {}
+              reject(new Error(detail));
+            } else resolve();
+          };
+          xhr.send(file);
+        });
+
+        $('#upload-stage').textContent = 'Verifying the private upload and adding it to your STEM queue…';
+        setUploadProgress(96);
+        const queueResponse = await apiFetch('/api/jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: reservation.id,
+            key: reservation.key,
+            name: file.name,
+            sizeBytes: file.size,
+            contentType,
+            outputFormat,
+            sourceType
+          })
+        });
+        const data = await queueResponse.json();
+        if (!queueResponse.ok) throw new Error(data.error || 'STEM could not queue your uploaded audio.');
+        jobQueued = true;
+        setUploadProgress(100);
       if (!data.id) throw new Error('The upload finished but STEM did not return a saved job.');
       activeJob = data.id;
       rememberCompletedJob(activeJob, file.name);
