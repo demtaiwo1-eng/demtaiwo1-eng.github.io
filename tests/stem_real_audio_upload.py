@@ -26,7 +26,7 @@ BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/stem.git
 USERNAME = os.environ["STEM_TEST_USERNAME"]
 PASSWORD = os.environ["STEM_TEST_PASSWORD"]
 RELEASE = os.environ.get("GITHUB_SHA", "")[:12]
-SAMPLE_URL = "https://upload.wikimedia.org/wikipedia/commons/5/5a/Jolsonscat.ogg"
+SAMPLE_URL = "https://archive.org/download/AlJolson/AlJolson-ThatHauntingMelody.ogg"
 EXPECTED = {
     "vocals", "drums", "bass", "guitar", "piano", "other",
     "lead_vocals", "backing_vocals", "vocals_dry", "vocals_reverb",
@@ -91,7 +91,7 @@ def upload_and_process(audio_bytes):
     user_token = auth_data.get("token")
     check("STEM test account authenticated", bool(user_token), "Session token issued; credentials not logged")
 
-    filename = "stem-vocal-e2e-jolsonscat.ogg"
+    filename = "stem-vocal-e2e-that-haunting-melody.ogg"
     content_type = "audio/ogg"
     reservation_response = api("POST", "/api/jobs/upload-url", json={
         "name": filename,
