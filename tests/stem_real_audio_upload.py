@@ -148,7 +148,30 @@ def upload_and_process(audio_bytes):
     check("Uploaded audio accepted into the STEM processing queue",
           queued.status_code == 202, queued.text[:300])
     queue_data = queued.json()
-    print("Worker dispatch:", json.dumps(queue_data.get("workerDispatch", {}), sort_keys=True))
+    dispatch_state = queue_data.get("workerDispatch", {})
+    print("API worker dispatch:", json.dumps(dispatch_state, sort_keys=True))
+    if not dispatch_state.get("triggered"):
+        # The production API may be configured for scheduled polling only.
+        # The test workflow has a narrowly scoped actions:write token so this
+        # isolated QA job can start one real main-branch CPU worker run.
+        dispatch_token = os.environ.get("GITHUB_TOKEN", "")
+        if dispatch_token:
+            dispatch_response = requests.post(
+                "https://api.github.com/repos/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml/dispatches",
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "Authorization": "Bearer " + dispatch_token,
+                    "X-GitHub-Api-Version": "2022-11-28",
+                    "Content-Type": "application/json",
+                },
+                json={"ref": "main"},
+                timeout=60,
+            )
+            check("QA fallback starts one main-branch CPU worker",
+                  dispatch_response.status_code == 204,
+                  f"HTTP {dispatch_response.status_code}: {dispatch_response.text[:250]}")
+        else:
+            print("No QA dispatch token; relying on the scheduled CPU worker.")
 
     deadline = time.time() + 30 * 60
     last_status = None
