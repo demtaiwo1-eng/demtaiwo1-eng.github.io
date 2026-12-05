@@ -461,7 +461,7 @@ function displayStemName(value) {
     piano:'Piano',
     other:'Other Instruments',
     vocals_dry:'Dry Vocal Layer',
-    vocals_reverb:'Vocal Reverb Layer',
+    vocals_reverb:'Vocal Reverb Residual',
     lead_vocals:'Lead Vocals',
     backing_vocals:'Backing Vocals'
   };
