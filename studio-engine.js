@@ -1300,9 +1300,21 @@
     title.textContent='AUTOMATIC STEM QUALITY REPORT'+(jobId?' · '+jobId.slice(0,8):'');
     const summary=document.createElement('p');
     summary.textContent=qc
-      ? (qc.stem_count||0)+' stems checked · '+(qc.pass_count||0)+' passed · '+(qc.review_count||0)+' need engineer review. The worker checked signal level, possible dropout sections, clipping, duration alignment and export format.'
+      ? (qc.stem_count||0)+' original stems checked · '+(qc.pass_count||0)+' passed · '+(qc.review_count||0)+' need engineer review. The worker checked signal level, possible dropout sections, clipping, duration alignment and export format.'
       : 'No detailed per-stem QC report was attached to this older separation job. Audition every stem before mixing.';
     panel.append(title,summary);
+    const vocalLayers=report&&report.vocal_layers;
+    if(vocalLayers){
+      const layerSummary=document.createElement('p');
+      layerSummary.textContent='Specialist vocal extraction: '+String(vocalLayers.status||'NOT RUN')+' · '+String(vocalLayers.layer_count||0)+' additional layer(s) created (lead, backing, dry and reverb). These are alternative model estimates; do not sum every variant together by default.';
+      panel.append(layerSummary);
+      (vocalLayers.unavailable_tracks||[]).forEach(item=>{
+        const note=document.createElement('p');
+        note.className='studio-report-note';
+        note.textContent=String(item.track||'Track')+' vocal extraction '+String(item.status||'unavailable').toLowerCase()+': '+String(item.reason||'No further details were supplied.');
+        panel.append(note);
+      });
+    }
     const list=document.createElement('ul');
     const flagged=qc&&Array.isArray(qc.stems)?qc.stems.filter(item=>Array.isArray(item.flags)&&item.flags.length):[];
     if(flagged.length){
