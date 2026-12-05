@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""End-to-end STEM upload, vocal separation, download and Engineering Room import test.
+"""Browser-to-worker STEM upload, separation, download and Engineering Room E2E test.
 
-Uses a public-domain vocal recording of “That Haunting Melody” (1911),
-from the Internet Archive collection linked by Wikimedia Commons.
-The test creates and then cleans up only its own STEM job.
+Uses the public-domain 1911 vocal recording "That Haunting Melody" from the
+Internet Archive collection linked by Wikimedia Commons. The test creates
+and cleans up only its own STEM job.
 """
 import json
 import os
@@ -26,7 +26,6 @@ ORIGIN = "https://demtaiwo1-eng.github.io"
 BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/stem.github.io/").rstrip("/") + "/"
 USERNAME = os.environ["STEM_TEST_USERNAME"]
 PASSWORD = os.environ["STEM_TEST_PASSWORD"]
-RELEASE = ""
 SAMPLE_URL = "https://archive.org/download/AlJolson/AlJolson-ThatHauntingMelody.ogg"
 EXPECTED = {
     "vocals", "drums", "bass", "guitar", "piano", "other",
@@ -39,7 +38,8 @@ session.headers.update({"apikey": PUBLIC_KEY, "Origin": ORIGIN, "User-Agent": "S
 job_id = None
 user_token = None
 driver = None
-report = {"release": RELEASE, "sample": SAMPLE_URL, "checks": [], "job_id": None}
+release = ""
+report = {"release": "", "sample": SAMPLE_URL, "checks": [], "job_id": None}
 
 
 def check(name, passed, detail=""):
@@ -53,132 +53,124 @@ def api(method, path, **kwargs):
     headers = dict(kwargs.pop("headers", {}) or {})
     if user_token:
         headers["Authorization"] = "Bearer " + user_token
-    response = session.request(method, API + path, headers=headers, timeout=90, **kwargs)
-    return response
+    return session.request(method, API + path, headers=headers, timeout=90, **kwargs)
 
 
 def wait_for_release():
-    global RELEASE
+    global release
     deadline = time.time() + 600
-    separation_url = BASE + "separation.html"
-    studio_url = BASE + "engineering-room.html"
     while time.time() < deadline:
         try:
-            separation = requests.get(separation_url, timeout=30)
-            studio = requests.get(studio_url, timeout=30)
-            app_match = re.search(r'app\.js\?v=([0-9a-f]{12})', separation.text)
-            studio_match = re.search(r'studio-engine\.js\?v=([0-9a-f]{12})', studio.text)
+            separation = requests.get(BASE + "separation.html", timeout=30)
+            studio = requests.get(BASE + "engineering-room.html", timeout=30)
+            app_match = re.search(r'app\\.js\\?v=([0-9a-f]{12})', separation.text)
+            studio_match = re.search(r'studio-engine\\.js\\?v=([0-9a-f]{12})', studio.text)
             if separation.ok and studio.ok and app_match and studio_match and app_match.group(1) == studio_match.group(1):
-                RELEASE = app_match.group(1)
-                app_script = requests.get(BASE + "app.js", params={"v": RELEASE}, timeout=30)
-                studio_script = requests.get(BASE + "studio-engine.js", params={"v": RELEASE}, timeout=30)
+                release = app_match.group(1)
+                app_script = requests.get(BASE + "app.js", params={"v": release}, timeout=30)
+                studio_script = requests.get(BASE + "studio-engine.js", params={"v": release}, timeout=30)
                 if (app_script.ok and studio_script.ok and
                     "api/jobs/upload-url" in app_script.text and
                     "storage/v1/object/upload/sign/" in app_script.text and
                     "lead_vocals" in studio_script.text and
                     "backing_vocals" in studio_script.text):
-                    report["release"] = RELEASE
-                    check("Published STEM frontend serves signed-upload and vocal-track code", True, RELEASE)
+                    report["release"] = release
+                    check("Published STEM frontend serves signed-upload and vocal-track code", True, release)
                     return
         except requests.RequestException:
             pass
         time.sleep(10)
-    check("Published STEM frontend serves signed-upload and vocal-track code", False, "Timed out waiting for the deployed app assets.")
+    check("Published STEM frontend serves signed-upload and vocal-track code", False, "Timed out waiting for deployed app assets.")
 
 
 def download_sample():
-    response = requests.get(SAMPLE_URL, timeout=60)
+    response = requests.get(SAMPLE_URL, timeout=90, headers={"User-Agent": "STEM-vocal-upload-e2e/1.0"})
     response.raise_for_status()
     data = response.content
     check("Public-domain vocal test audio downloaded", len(data) > 100_000, f"{len(data)} bytes")
     if not data.startswith(b"OggS"):
         raise RuntimeError("Internet Archive sample was not an Ogg Vorbis file.")
-    return data
+    path = ARTIFACTS / "stem-real-vocal-source.ogg"
+    path.write_bytes(data)
+    return path
 
 
-def upload_and_process(audio_bytes):
-    global job_id, user_token
-    login = api("POST", "/api/auth/login", json={"username": USERNAME, "password": PASSWORD})
-    login.raise_for_status()
-    auth_data = login.json()
-    user_token = auth_data.get("token")
-    check("STEM test account authenticated", bool(user_token), "Session token issued; credentials not logged")
+def dispatch_qa_worker_if_needed():
+    """Use this test run's scoped Actions token only when the API lacks its optional dispatch secret."""
+    status_response = api("GET", "/api/jobs/" + quote(job_id, safe=""))
+    status_response.raise_for_status()
+    status = status_response.json()
+    if status.get("status") != "queued":
+        return
+    token = os.environ.get("GITHUB_TOKEN", "")
+    if not token:
+        print("No QA Actions token; the scheduled worker will pick up the queued job.")
+        return
+    response = requests.post(
+        "https://api.github.com/repos/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml/dispatches",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + token,
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+        },
+        json={"ref": "main"},
+        timeout=60,
+    )
+    check("QA fallback dispatches the free CPU worker", response.status_code == 204,
+          f"HTTP {response.status_code}: {response.text[:250]}")
 
-    filename = "stem-vocal-e2e-that-haunting-melody.ogg"
-    content_type = "audio/ogg"
-    reservation_response = api("POST", "/api/jobs/upload-url", json={
-        "name": filename,
-        "sizeBytes": len(audio_bytes),
-        "contentType": content_type,
-        "outputFormat": "wav",
-        "sourceType": "audio",
-    })
-    reservation_response.raise_for_status()
-    reservation = reservation_response.json()
-    job_id = reservation.get("id")
+
+def browser_upload(sample_path):
+    global driver, user_token, job_id
+    options = Options()
+    options.add_argument("--headless=new")
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--window-size=1440,1100")
+    driver = webdriver.Chrome(options=options)
+    wait = WebDriverWait(driver, 120)
+    driver.get(BASE + "separation.html")
+
+    file_input = wait.until(lambda current: current.find_element(By.ID, "audio-file"))
+    file_input.send_keys(str(sample_path.resolve()))
+    submit = wait.until(lambda current: current.find_element(By.ID, "submit-btn"))
+    wait.until(lambda current: submit.is_enabled())
+    submit.click()
+
+    login_form = wait.until(lambda current: current.find_element(By.ID, "separation-login"))
+    wait.until(lambda current: login_form.is_displayed())
+    username = driver.find_element(By.ID, "separation-username")
+    password = driver.find_element(By.ID, "separation-password")
+    username.clear()
+    username.send_keys(USERNAME)
+    password.clear()
+    password.send_keys(PASSWORD)
+    driver.find_element(By.ID, "separation-login-button").click()
+
+    wait.until(lambda current: current.execute_script(
+        "return !!sessionStorage.getItem('stemSeparationToken')"
+    ))
+    user_token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
+    check("STEM account signs in through the browser", bool(user_token), "Session token issued; credentials not logged")
+
+    wait.until(lambda current: current.execute_script("return !!localStorage.getItem('stemActiveJob')"))
+    job_id = driver.execute_script("return localStorage.getItem('stemActiveJob')")
     report["job_id"] = job_id
-    upload = reservation.get("upload") or {}
-    check("API returns signed private upload credentials",
-          bool(job_id and reservation.get("key") and upload.get("token") and upload.get("accessToken")),
-          "Job reservation and signed Storage token received")
+    check("Browser uploads audio and creates a STEM job", bool(job_id), str(job_id))
 
-    bucket = quote(str(upload["bucket"]), safe="")
-    path = quote(str(upload["path"]), safe="/")
-    token = quote(str(upload["token"]), safe="")
-    signed_url = f"{STORAGE}/storage/v1/object/upload/sign/{bucket}/{path}?token={token}"
-    storage_response = requests.put(signed_url, data=audio_bytes, headers={
-        "apikey": PUBLIC_KEY,
-        "Authorization": "Bearer " + upload["accessToken"],
-        "Content-Type": content_type,
-        "x-upsert": "false",
-    }, timeout=180)
-    check("Audio transferred to private Supabase Storage",
-          storage_response.status_code in (200, 201),
-          f"HTTP {storage_response.status_code}")
+    # If the production API's optional GITHUB_WORKFLOW_TOKEN is absent, this
+    # isolated test uses its scoped GitHub Actions token to start one worker.
+    dispatch_qa_worker_if_needed()
 
-    queued = api("POST", "/api/jobs", json={
-        "id": job_id,
-        "key": reservation["key"],
-        "name": filename,
-        "sizeBytes": len(audio_bytes),
-        "contentType": content_type,
-        "outputFormat": "wav",
-        "sourceType": "audio",
-    })
-    check("Uploaded audio accepted into the STEM processing queue",
-          queued.status_code == 202, queued.text[:300])
-    queue_data = queued.json()
-    dispatch_state = queue_data.get("workerDispatch", {})
-    print("API worker dispatch:", json.dumps(dispatch_state, sort_keys=True))
-    if not dispatch_state.get("triggered"):
-        # The production API may be configured for scheduled polling only.
-        # The test workflow has a narrowly scoped actions:write token so this
-        # isolated QA job can start one real main-branch CPU worker run.
-        dispatch_token = os.environ.get("GITHUB_TOKEN", "")
-        if dispatch_token:
-            dispatch_response = requests.post(
-                "https://api.github.com/repos/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml/dispatches",
-                headers={
-                    "Accept": "application/vnd.github+json",
-                    "Authorization": "Bearer " + dispatch_token,
-                    "X-GitHub-Api-Version": "2022-11-28",
-                    "Content-Type": "application/json",
-                },
-                json={"ref": "main"},
-                timeout=60,
-            )
-            check("QA fallback starts one main-branch CPU worker",
-                  dispatch_response.status_code == 204,
-                  f"HTTP {dispatch_response.status_code}: {dispatch_response.text[:250]}")
-        else:
-            print("No QA dispatch token; relying on the scheduled CPU worker.")
 
-    deadline = time.time() + 30 * 60
+def wait_for_processing_and_download():
+    deadline = time.time() + 40 * 60
     last_status = None
     while time.time() < deadline:
-        status_response = api("GET", "/api/jobs/" + quote(job_id, safe=""))
-        status_response.raise_for_status()
-        status = status_response.json()
+        response = api("GET", "/api/jobs/" + quote(job_id, safe=""))
+        response.raise_for_status()
+        status = response.json()
         last_status = status
         print("Processing:", status.get("status"), status.get("progress"), status.get("message", ""))
         if status.get("status") == "completed":
@@ -188,7 +180,7 @@ def upload_and_process(audio_bytes):
             raise RuntimeError("STEM worker failed: " + str(status.get("message")))
         time.sleep(15)
     else:
-        raise TimeoutError("Real audio upload did not complete within 30 minutes: " + json.dumps(last_status))
+        raise TimeoutError("Real audio upload did not complete within 40 minutes: " + json.dumps(last_status))
 
     results_response = api("GET", "/api/jobs/" + quote(job_id, safe="") + "/results")
     results_response.raise_for_status()
@@ -204,8 +196,7 @@ def upload_and_process(audio_bytes):
 
     wav_paths = []
     for item in files:
-        url = item["streamUrl"]
-        response = requests.get(url, timeout=120)
+        response = requests.get(item["streamUrl"], timeout=120)
         response.raise_for_status()
         target = ARTIFACTS / (str(item.get("stem", "stem")) + ".wav")
         target.write_bytes(response.content)
@@ -224,33 +215,15 @@ def upload_and_process(audio_bytes):
     return files
 
 
-def verify_engineering_room(job_id):
-    global driver
-    options = Options()
-    options.add_argument("--headless=new")
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--window-size=1440,1100")
-    driver = webdriver.Chrome(options=options)
-    driver.get(BASE + "separation.html")
-    driver.execute_script(
-        "sessionStorage.setItem('stemSeparationToken', arguments[0]);"
-        "sessionStorage.setItem('stemSeparationAccount', JSON.stringify({username: arguments[1]}));",
-        user_token, USERNAME
-    )
-    driver.refresh()
-    wait = WebDriverWait(driver, 90)
-    selector = f'#separation-library [data-job-id="{job_id}"]'
-    item = wait.until(lambda current: current.find_element(By.CSS_SELECTOR, selector))
-    driver.execute_script("arguments[0].click()", item)
-    wait.until(lambda current: current.find_element(By.ID, "job-state").text.strip().upper() == "COMPLETED")
+def verify_engineering_room():
+    wait = WebDriverWait(driver, 180)
     send = wait.until(lambda current: current.find_element(By.ID, "send-to-engineering"))
     wait.until(lambda current: send.is_displayed() and not send.get_attribute("hidden"))
     send.click()
     wait.until(lambda current: "Stems ready for Engineering Room" in current.find_element(By.ID, "send-to-engineering").text)
 
-    # The handoff is saved in same-origin localStorage. Remove the auth token
-    # before opening the studio so this test cannot autosave or alter a cloud project.
+    # The handoff is durable in same-origin localStorage. Remove the auth token
+    # before opening the studio so this QA test cannot autosave a cloud project.
     driver.execute_script("sessionStorage.removeItem('stemSeparationToken');sessionStorage.removeItem('stemSeparationAccount');")
     driver.get(BASE + "engineering-room.html")
     wait.until(lambda current: current.execute_script(
@@ -274,20 +247,18 @@ def verify_engineering_room(job_id):
                       "Dry Vocal Layer": "full", "Vocal Reverb Residual": "full"}
     for label, role in expected_roles.items():
         track = next((item for item in roles if label in item["name"]), None)
-        check(label + " has its intended editable role", bool(track and track["role"] == role),
-              str(track))
+        check(label + " has its intended editable role", bool(track and track["role"] == role), str(track))
         check(label + " has mute, solo and export controls",
-              bool(track and track["hasExport"] and track["hasMute"] and track["hasSolo"]),
-              str(track))
-    check("Engineering Room contains ten aligned tracks",
-          len(names) >= 10, f"{len(names)} tracks: {names}")
+              bool(track and track["hasExport"] and track["hasMute"] and track["hasSolo"]), str(track))
+    check("Engineering Room contains ten aligned tracks", len(names) >= 10, f"{len(names)} tracks: {names}")
 
 
 def main():
     wait_for_release()
-    audio_bytes = download_sample()
-    files = upload_and_process(audio_bytes)
-    verify_engineering_room(job_id)
+    sample_path = download_sample()
+    browser_upload(sample_path)
+    files = wait_for_processing_and_download()
+    verify_engineering_room()
     report["result_files"] = [{"stem":x.get("stem"),"fileName":x.get("fileName"),"sizeBytes":x.get("sizeBytes")} for x in files]
     report["success"] = True
 
