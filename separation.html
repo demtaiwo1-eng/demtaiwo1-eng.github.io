@@ -30,20 +30,20 @@
       <p class="intro">Upload a recording for private cloud processing, then bring the separated stems into your Engineering Room for detailed production.</p>
     </section>
 
-    <section class="separation-account" aria-label="STEM account sign in">
+    <section class="separation-account" aria-label="STEM account sign in" hidden>
       <div class="account-copy"><div class="eyebrow">SHARED STEM SIGN-IN</div><h2>Sign in to save your work</h2><p>Use the same shared STEM sign-in on this app. Everyone uses this one studio account.</p></div>
       <form id="separation-login" class="separation-login">
         <label for="separation-username">Username<input id="separation-username" name="username" autocomplete="username" value="Abcdefghij" required></label>
         <label for="separation-password">Password<input id="separation-password" name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" id="separation-login-button" type="submit">Sign in</button>
-        <p id="separation-account-status" role="status" aria-live="polite">Sign in to enable secure uploads and your private job library.</p>
+        <p id="separation-account-status" role="status" aria-live="polite">Choose your song first. STEM will ask you to sign in when you upload so the job can be saved to your private library.</p>
         <button id="separation-logout" type="button" class="account-logout" hidden>Sign out</button>
       </form>
     </section>
 
     <section id="resume-task" class="separation-library-panel" hidden aria-live="polite" aria-label="Continue previous work"><div><div class="eyebrow">YOUR LAST WORK</div><h2 id="resume-task-title">Would you like to continue where you stopped?</h2><p id="resume-task-description">We found saved work in your STEM account.</p></div><div class="resume-task-actions"><button id="resume-task-yes" class="primary" type="button">Yes, continue my last task →</button><button id="resume-task-no" class="secondary" type="button">No, start a new song</button></div></section>
 
-  <section class="separation-library-panel" aria-label="Your saved separations"><div><div class="eyebrow">SHARED STEM LIBRARY</div><h2>Saved songs</h2><p>Songs saved in the shared STEM workspace.</p></div><div id="separation-library" class="separation-library-list"><span>Sign in to load your saved jobs.</span></div></section>
+  <section class="separation-library-panel" aria-label="Your saved separations"><div><div class="eyebrow">SHARED STEM LIBRARY</div><h2>Saved songs</h2><p>Songs saved in the shared STEM workspace.</p></div><div id="separation-library" class="separation-library-list"><span>Sign in after choosing a song to see your saved jobs.</span></div></section>
 
     <section class="workspace">
       <div class="section-head">
@@ -127,6 +127,6 @@
   <script src="api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
-  <script src="app.js?v=after-upload-confirmation-20261205"></script>
+  <script src="app.js?v=sign-in-after-song-selection-20261205"></script>
 </body>
 </html>
