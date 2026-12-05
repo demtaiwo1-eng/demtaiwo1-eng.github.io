@@ -192,7 +192,7 @@ def browser_open_existing_job():
     driver = webdriver.Chrome(options=options)
     wait = WebDriverWait(driver, 120)
     driver.get(BASE + "separation.html")
-    driver.execute_script("document.getElementById('separation-account-panel').hidden = false;")
+    driver.execute_script("document.querySelector('.separation-account').hidden = false;")
     login_form = wait.until(lambda current: current.find_element(By.ID, "separation-login"))
     wait.until(lambda current: login_form.is_displayed())
     username = driver.find_element(By.ID, "separation-username")
