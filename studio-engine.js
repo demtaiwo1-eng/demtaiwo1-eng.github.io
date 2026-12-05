@@ -1390,11 +1390,32 @@
       refreshProjectPickers().catch(error=>setStatus('Could not load your saved projects: '+error.message,true));
     }
   }catch(_){}
-  // Every visit starts with a blank song. Previous cloud projects are opened
-  // only through the signed-in project library; URL parameters never restore work.
+  // Saved projects are still opened only through the private project library.
+  // A just-completed separation is the one intentional exception: restore its
+  // same-origin handoff so a same-tab return from separation.html does not lose
+  // the newly generated tracks. Signed stream URLs last one hour.
   const resumeProjectId=null;
-  try{localStorage.removeItem('stemPendingSeparationHandoff');}catch(_){};
   window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
+  try{
+    const raw=localStorage.getItem('stemPendingSeparationHandoff');
+    if(raw){
+      const pending=JSON.parse(raw);
+      const age=Date.now()-Number(pending.createdAt||0);
+      if(pending.type==='STEM_SEPARATION_RESULTS'&&age>=0&&age<55*60*1000){
+        consumePendingSeparationHandoff(pending);
+      }else{
+        localStorage.removeItem('stemPendingSeparationHandoff');
+        setStatus('A previous separation handoff has expired. Reopen its completed job in Prepare Audio and send the stems again.',true);
+      }
+    }
+  }catch(error){
+    setStatus('The saved separation handoff could not be restored: '+error.message,true);
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key==='stemPendingSeparationHandoff'&&event.newValue){
+      consumePendingSeparationHandoff(event.newValue);
+    }
+  });
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin)return;
     const payload=event.data;
