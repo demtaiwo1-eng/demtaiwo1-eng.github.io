@@ -451,6 +451,23 @@ async function downloadZip(event) {
   } catch (error) { setMessage(error.message); }
 }
 
+function displayStemName(value) {
+  const key=String(value||'stem').toLowerCase();
+  const labels={
+    vocals:'Original Combined Vocals',
+    drums:'Drums',
+    bass:'Bass',
+    guitar:'Guitar',
+    piano:'Piano',
+    other:'Other Instruments',
+    vocals_dry:'Dry Vocal Layer',
+    vocals_reverb:'Vocal Reverb Layer',
+    lead_vocals:'Lead Vocals',
+    backing_vocals:'Backing Vocals'
+  };
+  return labels[key] || key.replaceAll('_',' ').replace(/\\b\\w/g,letter=>letter.toUpperCase());
+}
+
 function formatClock(seconds) {
   if (!Number.isFinite(seconds)) return '--:--';
   const mins = Math.floor(seconds / 60);
@@ -728,7 +745,7 @@ async function loadResults(id) {
       channel.audio.className = 'mixer-native-audio';
       channel.audio.crossOrigin = 'anonymous';
       channel.audio.src = String(item.streamUrl).startsWith('http') ? item.streamUrl : assetUrl(item.streamUrl);
-      channel.audio.setAttribute('aria-label', item.stem + ' stem for ' + trackName);
+      channel.audio.setAttribute('aria-label', displayStemName(item.stem) + ' track for ' + trackName);
       channel.audio.addEventListener('loadedmetadata', () => {
         updateSessionClock(session);
         const durations = session.channels.map(entry => entry.audio.duration).filter(Number.isFinite);
@@ -751,7 +768,7 @@ async function loadResults(id) {
         }
       });
       channel.audio.addEventListener('canplay', () => {
-        message.textContent = item.stem + ' is ready. Use its own audio player to audition this stem, or Play all to hear the aligned mix.';
+        message.textContent = displayStemName(item.stem) + ' is ready. Use its own audio player to audition this stem, or Play all to hear the aligned mix.';
         message.classList.remove('has-warning');
       });
       channel.audio.addEventListener('error', () => {
@@ -766,7 +783,7 @@ async function loadResults(id) {
       const channelTop = document.createElement('div');
       channelTop.className = 'mixer-channel-top';
       const channelName = document.createElement('strong');
-      channelName.textContent = String(item.stem || 'Stem').toUpperCase();
+      channelName.textContent = displayStemName(item.stem || 'Stem');
       const fileInfo = document.createElement('span');
       fileInfo.textContent = (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB';
       channelTop.append(channelName, fileInfo);
@@ -777,7 +794,7 @@ async function loadResults(id) {
       preview.type = 'button';
       preview.className = 'mixer-mini-button';
       preview.textContent = '▶';
-      preview.setAttribute('aria-label', 'Preview ' + item.stem);
+      preview.setAttribute('aria-label', 'Preview ' + displayStemName(item.stem));
       preview.addEventListener('click', async () => {
         activeSessions.forEach(otherSession => otherSession.channels.forEach(other => {
           if (other !== channel) {
@@ -802,7 +819,7 @@ async function loadResults(id) {
       mute.type = 'button';
       mute.className = 'mixer-toggle';
       mute.textContent = 'M';
-      mute.setAttribute('aria-label', 'Mute ' + item.stem);
+      mute.setAttribute('aria-label', 'Mute ' + displayStemName(item.stem));
       mute.setAttribute('aria-pressed', 'false');
       mute.addEventListener('click', () => {
         channel.muted = !channel.muted;
@@ -814,7 +831,7 @@ async function loadResults(id) {
       solo.type = 'button';
       solo.className = 'mixer-toggle';
       solo.textContent = 'S';
-      solo.setAttribute('aria-label', 'Solo ' + item.stem);
+      solo.setAttribute('aria-label', 'Solo ' + displayStemName(item.stem));
       solo.setAttribute('aria-pressed', 'false');
       solo.addEventListener('click', () => {
         channel.solo = !channel.solo;
@@ -834,7 +851,7 @@ async function loadResults(id) {
       level.max = '1';
       level.step = '0.01';
       level.value = String(channel.level);
-      level.setAttribute('aria-label', item.stem + ' channel level');
+      level.setAttribute('aria-label', displayStemName(item.stem) + ' channel level');
       level.addEventListener('input', () => {
         channel.level = Number(level.value);
         applySessionMix(session);
@@ -851,7 +868,7 @@ async function loadResults(id) {
       pan.max = '1';
       pan.step = '0.01';
       pan.value = '0';
-      pan.setAttribute('aria-label', item.stem + ' stereo pan');
+      pan.setAttribute('aria-label', displayStemName(item.stem) + ' stereo pan');
       pan.addEventListener('input', () => {
         channel.pan = Number(pan.value);
         ensureAudioGraph(channel);
@@ -880,7 +897,7 @@ async function loadResults(id) {
     const card = document.createElement('article');
     card.className = 'result-card export-card';
     const title = document.createElement('h3');
-    title.textContent = String(item.stem || 'Audio stem').toUpperCase();
+    title.textContent = displayStemName(item.stem || 'Audio stem');
     const meta = document.createElement('p');
     const fileFormat = String(item.fileName || '').split('.').pop().toUpperCase() || String(data.outputFormat || 'AUDIO').toUpperCase();
     meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', fileFormat].filter(Boolean).join(' · ');
