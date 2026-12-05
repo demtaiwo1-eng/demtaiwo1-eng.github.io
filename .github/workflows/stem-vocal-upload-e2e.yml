@@ -33,6 +33,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install FFmpeg for a bounded real-audio excerpt
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+
       - name: Install browser and API test dependencies
         run: |
           python -m pip install --upgrade pip
