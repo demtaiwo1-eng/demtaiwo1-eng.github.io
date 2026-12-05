@@ -8,16 +8,18 @@ const loginForm = $('#separation-login');
 const separationAccountPanel = document.querySelector('.separation-account');
 const accountStatus = $('#separation-account-status');
 const loginButton = $('#separation-login-button');
+let loginRequested = false;
+let resumeUploadAfterLogin = false;
 const logoutButton = $('#separation-logout');
 try { stemAccessToken = sessionStorage.getItem('stemSeparationToken') || ''; stemAccount = JSON.parse(sessionStorage.getItem('stemSeparationAccount') || 'null'); } catch (_) {}
 function updateAccountUI() {
   const signedIn = !!stemAccessToken && !!stemAccount;
-  if (separationAccountPanel) separationAccountPanel.classList.toggle('is-signed-in', signedIn);
+  if (separationAccountPanel) { separationAccountPanel.classList.toggle('is-signed-in', signedIn); separationAccountPanel.hidden = !signedIn && !loginRequested; }
   if (accountStatus) accountStatus.textContent = signedIn ? 'Signed in as ' + stemAccount.username + ' · uploads and results are private to this account.' : 'Sign in to enable secure uploads and your private job library.';
   if (loginButton) loginButton.hidden = signedIn;
   if (logoutButton) logoutButton.hidden = !signedIn;
   if (loginForm) loginForm.querySelectorAll('label').forEach(label => label.hidden = signedIn);
-  if (button) button.disabled = !jobServiceOnline || !signedIn || isUploading;
+  if (button) button.disabled = !jobServiceOnline || isUploading;
 }
 if (loginForm) loginForm.addEventListener('submit', async event => {
   event.preventDefault();
@@ -35,8 +37,11 @@ if (loginForm) loginForm.addEventListener('submit', async event => {
     sessionStorage.setItem('stemSeparationAccount', JSON.stringify(stemAccount));
     $('#separation-password').value = '';
     updateAccountUI();
+    loginRequested = false;
+    if (separationAccountPanel) separationAccountPanel.hidden = false;
     await loadAccountJobs();
     await offerResumeTask();
+    if (resumeUploadAfterLogin) { resumeUploadAfterLogin = false; form.requestSubmit(); }
   } catch (error) { accountStatus.textContent = error.message; }
   finally { loginButton.disabled = false; loginButton.textContent = 'Sign in to STEM storage →'; }
 });
@@ -77,7 +82,7 @@ function setServiceState(online, message) {
   serverStatus.textContent = message;
   servicePill.classList.toggle('is-online', online);
   servicePill.classList.toggle('is-offline', !online);
-  button.disabled = !online || !stemAccessToken || isUploading;
+  button.disabled = !online || isUploading;
 }
 
 function askToSeparateUploaded(file){
@@ -145,8 +150,8 @@ async function restoreStudioUpload(){
     const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));fileInput.files=transfer.files;
     showFile(files[0]);selected.textContent=files.length===1?files[0].name+' · ready to separate':files.length+' audio files ready to separate';
     const heading=document.querySelector('.section-head h2');if(heading)heading.textContent='Your audio is ready — go ahead and separate';
-    button.textContent='Go ahead and separate →';button.disabled=!jobServiceOnline||!stemAccessToken;
-    const status=document.querySelector('#server-status');if(status)status.textContent='Your audio has been brought here from the Engineering Room. Sign in if asked, then choose “Go ahead and separate”.';
+    button.textContent='Upload audio →';button.disabled=!jobServiceOnline;
+    const status=document.querySelector('#server-status');if(status)status.textContent='Your audio is ready. Choose Upload audio; STEM will ask you to sign in so it can save the job.';
     form.addEventListener('submit',()=>{try{const req=indexedDB.open('stem-audio-handoff',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').delete('pending-separation');tx.oncomplete=()=>db.close();};}catch(_){}},{once:true});
   }catch(error){showMessage('Could not restore the audio selected in the Engineering Room: '+error.message);}
 }
@@ -172,7 +177,7 @@ drop.addEventListener('drop', event => {
 form.addEventListener('submit', event => {
   event.preventDefault();
   const file = fileInput.files[0];
-  if (!stemAccessToken) return showMessage('Sign in to your STEM account before uploading.');
+  if (!stemAccessToken) { loginRequested = true; resumeUploadAfterLogin = true; if (separationAccountPanel) separationAccountPanel.hidden = false; const status = $('#separation-account-status'); if (status) status.textContent = 'Sign in now to save this song and its separation job to your STEM library.'; separationAccountPanel?.scrollIntoView({behavior:'smooth',block:'center'}); $('#separation-username')?.focus(); return; }
   if (!file) return showMessage('Choose an audio file first.');
   const extension = (file.name.split('.').pop() || '').toLowerCase();
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
@@ -193,70 +198,54 @@ form.addEventListener('submit', event => {
   $('#upload-stage').textContent = 'Sending your audio to private STEM storage…';
   setUploadProgress(0);
   (async () => {
-    let uploadJobId = null;
     try {
       const outputFormat = $('#output-format').value;
-      const sourceType = extension === 'zip' ? 'zip' : 'audio';
-      const contentType = file.type || 'application/octet-stream';
-      $('#upload-stage').textContent = 'Creating a private upload session…';
-      const prepareResponse = await apiFetch('/api/jobs/upload-url', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({name:file.name,sizeBytes:file.size,outputFormat,sourceType,contentType})
-      });
-      const prepared = await prepareResponse.json();
-      if (!prepareResponse.ok || !prepared.id || !prepared.upload?.accessToken || !prepared.key) throw new Error(prepared.error || 'Could not prepare private Supabase storage.');
-      uploadJobId = prepared.id;
-      const storageUrl = String(window.STEM_SUPABASE_URL || '').replace(/\/$/,'') + '/storage/v1/object/' +
-        encodeURIComponent(prepared.upload.bucket) + '/' + String(prepared.upload.path).split('/').map(encodeURIComponent).join('/');
-      const storageRequest = new XMLHttpRequest();
-      storageRequest.open('POST', storageUrl);
-      storageRequest.setRequestHeader('apikey', String(window.STEM_SUPABASE_KEY || ''));
-      storageRequest.setRequestHeader('Authorization', 'Bearer ' + prepared.upload.accessToken);
-      storageRequest.setRequestHeader('Content-Type', prepared.upload.contentType || contentType);
-      storageRequest.setRequestHeader('x-upsert', 'false');
-      storageRequest.upload.onprogress = event => {
+      const payload = new FormData();
+      payload.append('audio', file, file.name);
+      payload.append('outputFormat', outputFormat);
+      $('#upload-stage').textContent = 'Uploading your song securely and saving your separation job…';
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', apiBase + '/api/jobs');
+      xhr.setRequestHeader('apikey', String(window.STEM_SUPABASE_KEY || ''));
+      xhr.setRequestHeader('Authorization', 'Bearer ' + stemAccessToken);
+      xhr.upload.onprogress = event => {
         if (!event.lengthComputable) return;
-        const percent = Math.round(event.loaded / event.total * 92);
+        const percent = Math.round(event.loaded / event.total * 90);
         setUploadProgress(percent);
-        $('#upload-stage').textContent = 'Uploading to your private Supabase library · ' + percent + '%';
+        $('#upload-stage').textContent = 'Uploading and saving to your private STEM library · ' + percent + '%';
       };
-      const storageResult = await new Promise((resolve,reject) => {
-        storageRequest.onerror = () => reject(new Error('Network error while uploading to Supabase Storage.'));
-        storageRequest.onload = () => {
-          let body={}; try { body=JSON.parse(storageRequest.responseText||'{}'); } catch (_) {}
-          if(storageRequest.status<200||storageRequest.status>=300) reject(new Error(body.message||body.error||'Supabase Storage rejected the upload (HTTP '+storageRequest.status+').'));
+      const data = await new Promise((resolve, reject) => {
+        xhr.onerror = () => reject(new Error('Network error while uploading your song.'));
+        xhr.onload = () => {
+          let body = {};
+          try { body = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+          if (xhr.status < 200 || xhr.status >= 300) reject(new Error(body.error || 'STEM could not save this upload (HTTP ' + xhr.status + ').'));
           else resolve(body);
         };
-        storageRequest.send(file);
+        xhr.send(payload);
       });
-      const shouldSeparate=await askToSeparateUploaded(file);
-      if(!shouldSeparate){
-        try{await apiFetch('/api/jobs/'+encodeURIComponent(uploadJobId)+'/abort',{method:'POST'});}catch(_){}
-        uploadJobId=null;isUploading=false;$('#upload-progress').hidden=true;button.disabled=false;button.textContent='Upload audio';
-        $('#upload-stage').textContent='Your upload is complete. Separation was not started; you can choose it later.';
-        return;
-      }
-      setUploadProgress(96);
-      $('#upload-stage').textContent = 'File secured. Registering your separation job…';
-      const finishResponse = await apiFetch('/api/jobs', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:prepared.id,key:prepared.key,name:file.name,sizeBytes:file.size,outputFormat,sourceType,contentType})
-      });
-      const data = await finishResponse.json();
-      if(!finishResponse.ok||!data.id) throw new Error(data.error||'The file uploaded but the separation job could not be queued.');
-      activeJob=data.id;
-      rememberCompletedJob(activeJob,file.name);
-      try { localStorage.setItem('stemActiveJob',activeJob); } catch (_) {}
-      jobPanel.hidden=false; $('#upload-progress').hidden=true;
-      $('#job-title').textContent='Waiting for the free processor';
-      $('#job-state').textContent='QUEUED'; setProgress(5);
-      setMessage(data.message||'Your recording is stored privately in Supabase and queued for the free Demucs CPU worker.');
-      button.disabled=true; button.textContent='Processing in queue…';
+      if (!data.id) throw new Error('The upload finished but STEM did not return a saved job.');
+      activeJob = data.id;
+      rememberCompletedJob(activeJob, file.name);
+      try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
+      setUploadProgress(100);
+      jobPanel.hidden = false;
+      $('#upload-progress').hidden = true;
+      $('#job-title').textContent = 'Your song is saved and queued';
+      $('#job-state').textContent = 'QUEUED';
+      setProgress(5);
+      setMessage(data.message || 'Your song is saved to your STEM account and queued for separation.');
+      button.disabled = true;
+      button.textContent = 'Processing in queue…';
       poll(activeJob);
+      loadAccountJobs();
     } catch(error) {
-      if(uploadJobId) { try { await apiFetch('/api/jobs/'+encodeURIComponent(uploadJobId)+'/abort',{method:'POST'}); } catch (_) {} }
-      isUploading=false; $('#upload-stage').textContent=error.message;
-      $('#job-state').textContent='ERROR'; button.disabled=false; button.innerHTML='Upload audio <span>→</span>';
+      isUploading = false;
+      $('#upload-progress').hidden = true;
+      $('#upload-stage').textContent = error.message;
+      $('#job-state').textContent = 'ERROR';
+      button.disabled = false;
+      button.innerHTML = 'Upload audio <span>→</span>';
     }
   })();
 });
