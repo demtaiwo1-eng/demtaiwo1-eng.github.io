@@ -1,0 +1,58 @@
+name: STEM real audio upload and Engineering Room verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/stem_real_audio_upload.py'
+      - '.github/workflows/stem-vocal-upload-e2e.yml'
+      - 'app.js'
+      - 'api-config.js'
+      - 'studio-engine.js'
+      - 'separation.html'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stem-vocal-upload-e2e
+  cancel-in-progress: false
+
+jobs:
+  real-audio-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out deployed STEM release
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install browser and API test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install requests selenium
+
+      - name: Verify real audio upload, vocal extraction and Engineering Room import
+        env:
+          STEM_API_BASE: https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api
+          STEM_STORAGE_URL: https://eixzrtqqosbyyxxbpvjp.storage.supabase.co
+          STEM_SUPABASE_KEY: sb_publishable_g87GblqXdWCxKLbxkI6i6w_Tn_En2sR
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python tests/stem_real_audio_upload.py
+
+      - name: Upload real-audio test report and browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stem-real-audio-upload-e2e
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
