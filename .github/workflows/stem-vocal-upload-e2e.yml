@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: stem-vocal-upload-e2e-v2
@@ -45,7 +46,7 @@ jobs:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
-          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python tests/stem_real_audio_upload.py
 
       - name: Upload real-audio test report and browser evidence
