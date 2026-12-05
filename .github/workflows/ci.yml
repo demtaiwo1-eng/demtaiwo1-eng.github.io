@@ -34,6 +34,25 @@ jobs:
           assert.equal((source.match(/const\s+\$\s*=/g) || []).length, 1, 'The $ selector must be declared exactly once');
           console.log('Application syntax and selector helpers passed.');
           NODE
+      - name: Validate secure signed-upload API contract
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const app = fs.readFileSync('app.js', 'utf8');
+          for (const marker of [
+            "apiFetch('/api/jobs/upload-url'",
+            "'/storage/v1/object/upload/sign/'",
+            "xhr.open('PUT', signedUploadUrl)",
+            "apiFetch('/api/jobs'",
+            "reservation.upload.accessToken",
+            "reservation.upload.token",
+            "'/abort'"
+          ]) assert.ok(app.includes(marker), 'Missing signed audio upload contract: ' + marker);
+          assert.ok(!app.includes("xhr.open('POST', apiBase + '/api/jobs')"), 'Do not POST multipart audio directly to the JSON jobs endpoint.');
+          assert.ok(!app.includes("payload.append('audio', file"), 'Audio must be uploaded through the signed private-storage URL.');
+          console.log('Signed upload reservation, private storage transfer, job queue and cleanup checks passed.');
+          NODE
       - name: Validate vocal layer handoff and track mapping
         run: |
           node --input-type=module <<'NODE'
