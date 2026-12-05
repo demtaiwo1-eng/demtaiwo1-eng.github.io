@@ -198,6 +198,8 @@ form.addEventListener('submit', event => {
   $('#upload-stage').textContent = 'Sending your audio to private STEM storage…';
   setUploadProgress(0);
   (async () => {
+    let uploadSession = null;
+    let jobQueued = false;
     try {
       const outputFormat = $('#output-format').value;
       const extension = (file.name.split('.').pop() || '').toLowerCase();
@@ -206,10 +208,7 @@ form.addEventListener('submit', event => {
         mp3:'audio/mpeg', wav:'audio/wav', flac:'audio/flac', m4a:'audio/mp4',
         aac:'audio/aac', ogg:'audio/ogg', opus:'audio/opus', zip:'application/zip'
       }[extension] || 'application/octet-stream');
-      let uploadSession = null;
-      let jobQueued = false;
-      try {
-        $('#upload-stage').textContent = 'Creating a private upload session…';
+      $('#upload-stage').textContent = 'Creating a private upload session…';
         const reservationResponse = await apiFetch('/api/jobs/upload-url', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -227,7 +226,7 @@ form.addEventListener('submit', event => {
         }
         uploadSession = reservation;
 
-        const storageBase = String(window.STEM_STORAGE_URL || window.STEM_SUPABASE_URL || '').replace(/\\/$/, '');
+        const storageBase = String(window.STEM_STORAGE_URL || window.STEM_SUPABASE_URL || '').replace(/\/$/, '');
         if (!storageBase) throw new Error('The private STEM storage endpoint is not configured.');
         const storagePath = String(reservation.upload.path || '').split('/').map(encodeURIComponent).join('/');
         const storageBucket = encodeURIComponent(String(reservation.upload.bucket || ''));
@@ -296,6 +295,9 @@ form.addEventListener('submit', event => {
       poll(activeJob);
       loadAccountJobs();
     } catch(error) {
+      if (uploadSession?.id && !jobQueued) {
+        try { await apiFetch('/api/jobs/' + encodeURIComponent(uploadSession.id) + '/abort', { method: 'POST' }); } catch (_) {}
+      }
       isUploading = false;
       $('#upload-progress').hidden = true;
       $('#upload-stage').textContent = error.message;
