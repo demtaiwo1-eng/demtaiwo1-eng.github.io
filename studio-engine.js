@@ -1307,7 +1307,7 @@
     const vocalLayers=report&&report.vocal_layers;
     if(vocalLayers){
       const layerSummary=document.createElement('p');
-      layerSummary.textContent='Specialist vocal extraction: '+String(vocalLayers.status||'NOT RUN')+' · '+String(vocalLayers.layer_count||0)+' additional layer(s) created (lead, backing, dry and reverb). These are alternative model estimates; do not sum every variant together by default.';
+      layerSummary.textContent='Specialist vocal extraction: '+String(vocalLayers.status||'NOT RUN')+' · '+String(vocalLayers.layer_count||0)+' additional layer(s) created (lead, backing, dry and reverb residual). These are alternative model estimates; do not sum every variant together by default.';
       panel.append(layerSummary);
       (vocalLayers.unavailable_tracks||[]).forEach(item=>{
         const note=document.createElement('p');
