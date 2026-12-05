@@ -1258,7 +1258,7 @@
       lead_vocals:{label:'Lead Vocals',role:'lead'},
       backing_vocals:{label:'Backing Vocals',role:'backing'},
       vocals_dry:{label:'Dry Vocal Layer',role:'full'},
-      vocals_reverb:{label:'Vocal Reverb Layer',role:'full'}
+      vocals_reverb:{label:'Vocal Reverb Residual',role:'full'}
     };
     items.forEach(item=>{
       const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;
