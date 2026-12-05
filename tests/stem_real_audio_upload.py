@@ -66,8 +66,8 @@ def wait_for_release():
         try:
             separation = requests.get(separation_url, timeout=30)
             studio = requests.get(studio_url, timeout=30)
-            app_match = re.search(r'app\\.js\\?v=([0-9a-f]{12})', separation.text)
-            studio_match = re.search(r'studio-engine\\.js\\?v=([0-9a-f]{12})', studio.text)
+            app_match = re.search(r'app\.js\?v=([0-9a-f]{12})', separation.text)
+            studio_match = re.search(r'studio-engine\.js\?v=([0-9a-f]{12})', studio.text)
             if separation.ok and studio.ok and app_match and studio_match and app_match.group(1) == studio_match.group(1):
                 RELEASE = app_match.group(1)
                 app_script = requests.get(BASE + "app.js", params={"v": RELEASE}, timeout=30)
@@ -92,7 +92,7 @@ def download_sample():
     data = response.content
     check("Public-domain vocal test audio downloaded", len(data) > 100_000, f"{len(data)} bytes")
     if not data.startswith(b"OggS"):
-        raise RuntimeError("Wikimedia sample was not an Ogg Vorbis file.")
+        raise RuntimeError("Internet Archive sample was not an Ogg Vorbis file.")
     return data
 
 
