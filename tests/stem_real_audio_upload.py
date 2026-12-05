@@ -63,8 +63,8 @@ def wait_for_release():
         try:
             separation = requests.get(BASE + "separation.html", timeout=30)
             studio = requests.get(BASE + "engineering-room.html", timeout=30)
-            app_match = re.search(r'app\\.js\\?v=([0-9a-f]{12})', separation.text)
-            studio_match = re.search(r'studio-engine\\.js\\?v=([0-9a-f]{12})', studio.text)
+            app_match = re.search(r'app\.js\?v=([0-9a-f]{12})', separation.text)
+            studio_match = re.search(r'studio-engine\.js\?v=([0-9a-f]{12})', studio.text)
             if separation.ok and studio.ok and app_match and studio_match and app_match.group(1) == studio_match.group(1):
                 release = app_match.group(1)
                 app_script = requests.get(BASE + "app.js", params={"v": release}, timeout=30)
