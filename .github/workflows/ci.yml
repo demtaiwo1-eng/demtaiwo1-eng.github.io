@@ -45,11 +45,11 @@ jobs:
             "lead_vocals:{label:'Lead Vocals',role:'lead'}",
             "backing_vocals:{label:'Backing Vocals',role:'backing'}",
             "vocals_dry:{label:'Dry Vocal Layer',role:'full'}",
-            "vocals_reverb:{label:'Vocal Reverb Layer',role:'full'}",
+            "vocals_reverb:{label:'Vocal Reverb Residual',role:'full'}",
             "function importSeparationResults(payload)",
             "consumePendingSeparationHandoff(pending)",
             "event.key==='stemPendingSeparationHandoff'"
           ]) assert.ok(studio.includes(marker), 'Missing Engineering Room vocal handoff feature: ' + marker);
-          for (const marker of ["lead_vocals:'Lead Vocals'","backing_vocals:'Backing Vocals'","vocals_dry:'Dry Vocal Layer'","vocals_reverb:'Vocal Reverb Layer'"]) assert.ok(app.includes(marker), 'Missing readable vocal result label: ' + marker);
+          for (const marker of ["lead_vocals:'Lead Vocals'","backing_vocals:'Backing Vocals'","vocals_dry:'Dry Vocal Layer'","vocals_reverb:'Vocal Reverb Residual'"]) assert.ok(app.includes(marker), 'Missing readable vocal result label: ' + marker);
           console.log('Vocal layer labels, editable track roles and same-tab handoff passed.');
           NODE
