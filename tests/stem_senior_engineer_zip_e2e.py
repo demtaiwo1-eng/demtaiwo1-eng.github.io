@@ -166,6 +166,8 @@ def main():
           str(sorted(stems)))
     wait.until(lambda current: "Lead vocal reference comparison" in current.page_source)
     check("Chromium displays the lead-vocal comparison panel", True)
+    wait.until(lambda current: "Track-by-track engineer work order" in current.page_source)
+    check("Chromium displays track-specific engineering recommendations", True)
     report["success"] = True
 
 
