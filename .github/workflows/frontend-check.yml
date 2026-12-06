@@ -39,6 +39,8 @@ jobs:
           console.log('Extracted upload page script for syntax validation.');
           NODE
           node --check /tmp/stem-upload-page.js
+      - name: Validate Selenium test scripts
+        run: python3 -m py_compile tests/stem_real_audio_upload.py tests/stem_senior_engineer_zip_e2e.py
       - name: Verify studio production gates
         run: |
           node --input-type=module <<'NODE'
