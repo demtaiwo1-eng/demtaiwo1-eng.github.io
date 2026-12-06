@@ -63,6 +63,8 @@ def main():
             driver.get(BASE + "engineering-room.html")
             wait.until(lambda current: current.find_element(By.ID, "studio-zip"))
             wait.until(lambda current: current.execute_script("return !!window.JSZip && !!window.STEMStudio"))
+            profile_values = [option.get_attribute("value") for option in driver.find_elements(By.CSS_SELECTOR, "#studio-engineer-production-type option")]
+            assert {"music", "advertisement", "jingle", "voiceover", "podcast"}.issubset(set(profile_values)), profile_values
             driver.find_element(By.CSS_SELECTOR, '.studio-workflow-step[data-workflow-step="vocals"]').click()
             wait.until(lambda current: current.find_element(By.ID, "studio-record-output-device").is_displayed())
             assert driver.find_element(By.ID, "studio-record-sync").is_selected()
