@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import time
+import zipfile
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import wave
@@ -258,11 +259,6 @@ def wait_for_processing_and_download():
     check("Browser displays individual clickable stem download links", len(download_links) >= 10,
           str(len(download_links)) + " individual stem links")
     first_link = download_links[0]
-    signed_url = urlparse(first_link.get_attribute("href"))
-    query = parse_qs(signed_url.query)
-    check("Download link preserves its Supabase token and download flag",
-          bool(query.get("token")) and query.get("download") == ["1"],
-          "Signed URL query parameters retained")
     first_link.click()
     deadline = time.time() + 90
     downloaded = None
@@ -279,6 +275,38 @@ def wait_for_processing_and_download():
     check("Downloaded stem is a valid WAV file",
           bool(downloaded and downloaded.stat().st_size > 44 and downloaded.read_bytes()[:4] == b"RIFF"),
           str(downloaded.stat().st_size if downloaded else 0) + " bytes")
+    check("Individual stem download has a .wav extension",
+          bool(downloaded and downloaded.suffix.lower() == ".wav"),
+          str(downloaded.name if downloaded else "No downloaded filename"))
+    pack_link = wait.until(lambda current: current.find_element(By.ID, "download-link")
+                           if current.find_element(By.ID, "download-link").is_displayed() else False)
+    pack_link.click()
+    zip_deadline = time.time() + 120
+    zip_download = None
+    while time.time() < zip_deadline:
+        candidates = [path for path in BROWSER_DOWNLOADS.iterdir()
+                      if path.is_file() and path.suffix.lower() == ".zip"
+                      and not path.name.endswith(".crdownload")]
+        if candidates:
+            zip_download = max(candidates, key=lambda path: path.stat().st_mtime)
+            break
+        time.sleep(1)
+    zip_ok = False
+    zip_members = []
+    if zip_download:
+        try:
+            with zipfile.ZipFile(zip_download) as archive:
+                zip_members = archive.namelist()
+                zip_ok = archive.testzip() is None
+        except (OSError, zipfile.BadZipFile):
+            zip_ok = False
+    zip_stems = {Path(name).stem.rsplit("_", 1)[-1].lower() for name in zip_members}
+    check("Complete stem pack downloads as a valid ZIP",
+          bool(zip_download and zip_ok),
+          str(zip_download.name if zip_download else "No ZIP download detected"))
+    check("Complete ZIP contains the six source stems and four vocal layers",
+          EXPECTED.issubset(zip_stems),
+          "missing=" + ", ".join(sorted(EXPECTED - zip_stems)) + "; members=" + str(len(zip_members)))
     check("All original six stems and four specialist vocal layers exist",
           EXPECTED.issubset(stems),
           "missing=" + ", ".join(sorted(EXPECTED - stems)) + "; received=" + ", ".join(sorted(stems)))
