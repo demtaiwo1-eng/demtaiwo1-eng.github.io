@@ -42,16 +42,18 @@ jobs:
           const app = fs.readFileSync('app.js', 'utf8');
           for (const marker of [
             "apiFetch('/api/jobs/upload-url'",
-            "'/storage/v1/object/upload/sign/'",
-            "xhr.open('PUT', signedUploadUrl)",
+            "uploadStemFileResumable",
+            "'/storage/v1/upload/resumable'",
+            "xhr.open('PATCH', create)",
+            "Upload-Offset",
             "apiFetch('/api/jobs'",
             "reservation.upload.accessToken",
-            "reservation.upload.token",
             "'/abort'"
-          ]) assert.ok(app.includes(marker), 'Missing signed audio upload contract: ' + marker);
+          ]) assert.ok(app.includes(marker), 'Missing resumable audio upload contract: ' + marker);
+          assert.ok(!app.includes("xhr.open('PUT', signedUploadUrl)"), 'Large audio must not use a single-request signed PUT upload.');
           assert.ok(!app.includes("xhr.open('POST', apiBase + '/api/jobs')"), 'Do not POST multipart audio directly to the JSON jobs endpoint.');
-          assert.ok(!app.includes("payload.append('audio', file"), 'Audio must be uploaded through the signed private-storage URL.');
-          console.log('Signed upload reservation, private storage transfer, job queue and cleanup checks passed.');
+          assert.ok(!app.includes("payload.append('audio', file"), 'Audio must be uploaded through private storage.');
+          console.log('Resumable upload reservation, chunked private storage transfer, queue and cleanup checks passed.');
           NODE
       - name: Validate vocal layer handoff and track mapping
         run: |
