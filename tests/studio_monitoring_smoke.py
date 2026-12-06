@@ -12,7 +12,7 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select, WebDriverWait
 
 BASE = os.environ.get("STEM_BASE_URL", "http://127.0.0.1:8765/").rstrip("/") + "/"
 
@@ -46,6 +46,19 @@ def main():
         options.add_argument("--autoplay-policy=no-user-gesture-required")
         driver = webdriver.Chrome(options=options)
         try:
+            driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+                const C = window.AudioContext || window.webkitAudioContext;
+                if (C && !C.prototype.setSinkId) {
+                    C.prototype.setSinkId = async function(deviceId) { window.__stemSinkId = deviceId; };
+                }
+                if (navigator.mediaDevices) {
+                    navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+                    navigator.mediaDevices.enumerateDevices = async () => [
+                        {kind:'audioinput', deviceId:'mic-test', label:'Test microphone', groupId:'stem-test'},
+                        {kind:'audiooutput', deviceId:'headphones-test', label:'Test headphones', groupId:'stem-test'}
+                    ];
+                }
+            """})
             wait = WebDriverWait(driver, 90)
             driver.get(BASE + "engineering-room.html")
             wait.until(lambda current: current.find_element(By.ID, "studio-zip"))
@@ -54,6 +67,11 @@ def main():
             wait.until(lambda current: current.find_element(By.ID, "studio-record-output-device").is_displayed())
             assert driver.find_element(By.ID, "studio-record-sync").is_selected()
             assert driver.execute_script("return typeof window.STEMStudio.setAudioOutputDevice === 'function'")
+            driver.find_element(By.ID, "studio-mic-refresh").click()
+            wait.until(lambda current: any(option.get_attribute("value") == "headphones-test" for option in current.find_elements(By.CSS_SELECTOR, "#studio-record-output-device option")))
+            Select(driver.find_element(By.ID, "studio-record-output-device")).select_by_value("headphones-test")
+            wait.until(lambda current: current.execute_script("return window.__stemSinkId === 'headphones-test'"))
+            print("PASS Selected headphone output is routed through AudioContext.setSinkId().")
             upload = driver.find_element(By.ID, "studio-zip")
             upload.send_keys(str(package))
             wait.until(lambda current: current.execute_script("return window.STEMStudio.trackCount() === 2"))
