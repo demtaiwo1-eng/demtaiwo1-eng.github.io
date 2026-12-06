@@ -92,6 +92,11 @@ def main():
     wait = WebDriverWait(driver, 120)
     driver.get(BASE + "engineering-room.html")
     wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit"))
+    # The recorder lives inside the Vocals workflow panel, which is hidden until
+    # the user opens that stage. Match the local Selenium smoke test and exercise
+    # the real workflow transition before asserting recorder controls.
+    driver.find_element(By.CSS_SELECTOR, '.studio-workflow-step[data-workflow-step="vocals"]').click()
+    wait.until(lambda current: current.find_element(By.ID, "studio-record-output-device").is_displayed())
     check("Vocal booth exposes headphone output selection",
           driver.find_element(By.ID, "studio-record-output-device").is_displayed(),
           "Audio output can be selected separately from the microphone input")
