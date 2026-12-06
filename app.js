@@ -535,32 +535,63 @@ async function sendStemsToEngineering() {
 }
 $('#send-to-engineering')?.addEventListener('click', sendStemsToEngineering);
 
+function saveDownloadedBlob(blob, fileName) {
+  if (!blob || !blob.size) throw new Error('The server returned an empty download.');
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function downloadFileName(item, outputFormat) {
+  const type = String(item.contentType || '').toLowerCase();
+  const ext = type === 'audio/mpeg' ? 'mp3' : type === 'audio/wav' ? 'wav'
+    : (String(item.fileName || '').match(/\.([a-z0-9]+)$/i)?.[1] || outputFormat || 'wav').toLowerCase();
+  const raw = String(item.fileName || '').split('/').pop().split('\\\\').pop();
+  const stemName = raw.replace(/\.[^.]+$/, '') || [item.track, item.stem].filter(Boolean).join('_') || 'stem';
+  return stemName.replace(/[^a-z0-9._-]+/gi, '_') + '.' + ext;
+}
+
+async function downloadJobStem(index, item, outputFormat) {
+  if (!activeJob) throw new Error('No completed separation job is selected.');
+  const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/stems/' + index + '?download=1');
+  if (!response.ok) {
+    let message = 'Could not download this stem.';
+    try { const data = await response.json(); message = data.error || message; } catch (_) {}
+    throw new Error(message);
+  }
+  const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.startsWith('audio/')) throw new Error('The stem download endpoint did not return an audio file.');
+  const disposition = response.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  saveDownloadedBlob(await response.blob(), match?.[1] || downloadFileName(item, outputFormat));
+}
+
 async function downloadZip(event) {
   event.preventDefault();
   try {
-    const statusResponse = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob));
-    const status = await statusResponse.json();
-    if (!statusResponse.ok) throw new Error(status.error || 'Could not read the completed job.');
-    if (status.downloadUrl) { const archive = await fetch(assetUrl(status.downloadUrl)); if (!archive.ok) throw new Error('Could not download your private stem archive.'); const blob = await archive.blob(); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'STEM-results.zip'; document.body.appendChild(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return; }
-    const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/results');
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Could not load the completed stems.');
-    if (!window.JSZip) throw new Error('ZIP packaging is unavailable. Download the individual stems below instead.');
-    const zip = new JSZip();
-    for (const file of (data.files || [])) {
-      const audio = await fetch(assetUrl(file.streamUrl));
-      if (!audio.ok) throw new Error('Could not retrieve ' + file.fileName + ' for the ZIP.');
-      zip.file(file.fileName || (file.stem + '.wav'), await audio.blob());
+    if (!activeJob) throw new Error('No completed separation job is selected.');
+    // Download through the authenticated API proxy. Never append query parameters
+    // to a presigned object-storage URL: doing so invalidates its signature.
+    const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/download');
+    if (!response.ok) {
+      let message = 'Could not download your complete stem pack.';
+      try { const data = await response.json(); message = data.error || message; } catch (_) {}
+      throw new Error(message);
     }
-    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'STEM-results.zip';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.includes('application/zip')) throw new Error('The complete stem pack endpoint did not return a ZIP archive.');
+    const disposition = response.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^";]+)"?/i);
+    const blob = await response.blob();
+    if (blob.size < 4) throw new Error('The complete stem pack is empty or incomplete.');
+    const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The downloaded file is not a valid ZIP archive.');
+    saveDownloadedBlob(blob, match?.[1] || 'STEM-results.zip');
   } catch (error) { setMessage(error.message); }
 }
 
@@ -990,8 +1021,12 @@ async function loadResults(id) {
       const footer = document.createElement('div');
       footer.className = 'mixer-channel-footer';
       const download = document.createElement('a');
-      download.href = downloadAssetUrl(item.streamUrl);
-      download.download = item.fileName || (item.stem + '.' + data.outputFormat);
+      const fileIndex = (data.files || []).indexOf(item);
+      download.href = '#';
+      download.addEventListener('click', event => {
+        event.preventDefault();
+        downloadJobStem(fileIndex, item, data.outputFormat).catch(error => setMessage(error.message));
+      });
       download.textContent = 'Download stem ↓';
       footer.append(download);
       strip.append(channelTop, actions, channel.audio, levelLabel, panLabel, footer);
@@ -1015,8 +1050,12 @@ async function loadResults(id) {
     meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', fileFormat].filter(Boolean).join(' · ');
     const download = document.createElement('a');
     download.className = 'secondary result-download';
-    download.href = downloadAssetUrl(item.streamUrl);
-    download.download = item.fileName || (item.stem + '.' + data.outputFormat);
+    const fileIndex = (data.files || []).indexOf(item);
+    download.href = '#';
+    download.addEventListener('click', event => {
+      event.preventDefault();
+      downloadJobStem(fileIndex, item, data.outputFormat).catch(error => setMessage(error.message));
+    });
     download.textContent = 'Download ' + fileFormat;
     card.append(title, meta, download);
     grid.appendChild(card);
