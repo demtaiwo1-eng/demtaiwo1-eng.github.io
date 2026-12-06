@@ -11,6 +11,7 @@
   let autosaveTimer=null, autosaveBusy=false, autosavePending=false, restoringProject=false, pendingHandoffJobId=null, pendingHandoffCreatedAt=null;
   let vocalRecorder=null, vocalRecordStream=null, vocalRecordChunks=[], vocalRecordStartedAt=0, vocalRecordClock=null;
   let workflowStep='instruments',completedStages={instruments:false,vocals:false,mix:false};
+  let pendingEngineerZipFile=null, seniorEngineerReport=null;
   let savedMixSourceIds=[];
   let undoStack=[],redoStack=[],loopRegion={start:0,end:8,enabled:false},timelineBpm=120;
   let backingLevel=1,backingMuted=false,backingSolo=false,duckEnabled=true,duckAmount=4,duckThreshold=-32,duckAttack=25,duckRelease=260,liveDuckGain=1;
@@ -29,7 +30,7 @@
       </section></details>
       <details class="studio-account-fold" open><summary>Cloud account · sign in to save and reopen your work</summary><div class="studio-vocal-tools studio-account-panel"><label>SHARED STUDIO USERNAME<input id="studio-login-user" autocomplete="username" value="Abcdefghij"></label><label>PASSWORD<input id="studio-login-pass" type="password" autocomplete="current-password" value=""></label><button type="button" class="mixer-transport-button is-primary" id="studio-login">Sign in to save online</button><button type="button" class="mixer-transport-button" id="studio-logout" hidden>Sign out</button><span id="studio-account-status" role="status">Use the shared STEM studio account to save and reopen projects.</span></div></details>
       <section class="studio-console is-active" data-console-panel="instruments"><div class="studio-console-heading"><div><span class="studio-console-kicker">STEP 1</span><h3>Add your music</h3><p>Choose the song or audio files you want to work on.</p></div><details class="studio-optional-settings"><summary>Optional sound settings</summary><label class="studio-function-select">PROCESSING FOCUS<select id="instrument-focus"><option value="all">Full channel controls</option><option value="tone">EQ &amp; filtering</option><option value="dynamics">Compression &amp; dynamics</option><option value="space">Stereo &amp; ambience</option><option value="cleanup">AI-stem cleanup review</option></select></label></details></div>
-      <div class="studio-import"><label class="studio-file-label" for="studio-zip">Add a ZIP folder (optional)</label><input id="studio-zip" type="file" accept=".zip,application/zip"><label class="studio-file-label" for="studio-files">Choose your audio files</label><input id="studio-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add my audio</button><span class="studio-track-capacity">Up to 40 audio tracks · add more files any time</span><button type="button" id="studio-save" class="mixer-transport-button">Save my work</button><button type="button" id="studio-restore" class="mixer-transport-button">Open saved work</button></div>
+      <div class="studio-import"><label class="studio-file-label" for="studio-zip">Add a ZIP folder (optional)</label><input id="studio-zip" type="file" accept=".zip,application/zip"><button type="button" class="mixer-transport-button" id="studio-engineer-submit" disabled>Run Senior Engineer ZIP review</button><p class="studio-console-note">Upload an existing stem ZIP for private extraction, alignment inspection, vocal-role hints and an engineering rework report. This mode does not run stem separation again.</p><div id="studio-engineer-report" class="studio-report" hidden></div><label class="studio-file-label" for="studio-files">Choose your audio files</label><input id="studio-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add my audio</button><span class="studio-track-capacity">Up to 40 audio tracks · add more files any time</span><button type="button" id="studio-save" class="mixer-transport-button">Save my work</button><button type="button" id="studio-restore" class="mixer-transport-button">Open saved work</button></div>
       <div class="studio-session-meta"><label>Name your project <input id="studio-name" value="Untitled session" maxlength="80"></label><span id="studio-count">0 tracks · no audio loaded</span></div>
       <div class="studio-console-note">Tip: Play each track to hear it on its own. You can leave the advanced sound controls unchanged.</div><label class="studio-function-select studio-track-filter">SHOW TRACKS<select id="studio-track-filter"><option value="instruments">Instrument tracks only</option><option value="all">All tracks</option></select></label>
       <div id="studio-track-list" class="studio-track-list"><div class="studio-empty">Choose instrument files below, then classify and balance each channel.</div></div><div class="studio-stage-actions"><span>Next: vocals</span><button type="button" class="mixer-transport-button is-primary" id="studio-next-vocals">Save &amp; continue →</button></div></section>
@@ -108,7 +109,8 @@
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-vocal-add').addEventListener('click', addVocalFiles);
     $('#studio-vocal-files').addEventListener('change',e=>{const count=Array.from(e.target.files||[]).length;if(count)setStatus(count+' vocal file(s) selected. Press “Add selected vocal tracks” to add them to the vocal console.');});
-    $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file)importProductionZip(file);event.target.value='';});
+    $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file){pendingEngineerZipFile=file;const engineerButton=$('#studio-engineer-submit');if(engineerButton)engineerButton.disabled=false;importProductionZip(file);}event.target.value='';});
+    $('#studio-engineer-submit').addEventListener('click', submitZipForEngineerReview);
     host.addEventListener('click',event=>{
       const control=event.target.closest('.studio-console-tab, .studio-workflow-step');
       if(!control||!host.contains(control))return;
@@ -323,6 +325,65 @@
     track.audio.addEventListener('error',()=>setStatus('Could not load '+track.name+'. Try a WAV or MP3 file.',true));
     track.audio.load();
     tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
+  }
+  function renderSeniorEngineerReport(report, downloadUrl, files){
+    const panel=$('#studio-engineer-report');if(!panel)return;
+    panel.hidden=false;panel.replaceChildren();
+    const heading=document.createElement('h3');heading.textContent='Senior Engineer · Production review';panel.append(heading);
+    const summary=document.createElement('p');
+    summary.textContent=(report.processable_asset_count||0)+' of '+(report.asset_count||0)+' audio assets are readable. '+((report.rework_queue||[]).length)+' item(s) require engineering review. Release status: HOLD until listening and sign-off.';
+    panel.append(summary);
+    const gate=document.createElement('p');gate.className='studio-report-note';gate.textContent='Automated checks are complete, but the system does not certify artistic quality or automatically approve release.';panel.append(gate);
+    const queue=Array.isArray(report.rework_queue)?report.rework_queue:[];
+    if(queue.length){
+      const list=document.createElement('ol');
+      queue.forEach(item=>{const li=document.createElement('li');const title=document.createElement('strong');title.textContent=(item.severity||'review').toUpperCase()+' · '+(item.file||'Session');const detail=document.createElement('p');detail.textContent=(item.issue||'Engineering review')+' — '+(item.action||'Audition this track against the reference.');li.append(title,detail);list.append(li);});
+      panel.append(list);
+    }else{const clear=document.createElement('p');clear.textContent='No automatic ingest blockers were detected. Complete the listening and release checks before approval.';panel.append(clear);}
+    const assets=Array.isArray(report.assets)?report.assets:[];
+    if(assets.length){const list=document.createElement('ul');assets.forEach(asset=>{const li=document.createElement('li');li.textContent=asset.file+' · '+(asset.duration_seconds||0)+' s · '+(asset.sample_rate_hz||'unknown')+' Hz · '+(asset.filename_role_hint||'unclassified');list.append(li);});panel.append(list);}
+    if(downloadUrl){const link=document.createElement('a');link.href=downloadUrl;link.textContent='Download Senior Engineer report package';link.target='_blank';link.rel='noopener';panel.append(link);}
+    (files||[]).forEach(file=>{if(!file.streamUrl)return;const link=document.createElement('a');link.href=file.streamUrl;link.textContent='Download '+(file.stem==='fl_studio_import_map'?'FL Studio import map':file.stem==='session_manifest'?'session manifest':file.stem==='studio_report'?'full engineering report':'engineer guide');link.target='_blank';link.rel='noopener';panel.append(link);});
+  }
+  async function submitZipForEngineerReview(){
+    const file=pendingEngineerZipFile,button=$('#studio-engineer-submit');
+    if(!file){setStatus('Choose a ZIP package first.',true);return;}
+    if(!studioToken){setStatus('Sign in to your STEM account before sending a ZIP to the Senior Engineer.',true);$('.studio-account-fold')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+    if(file.size>50*1024*1024){setStatus('The Senior Engineer upload limit is 50 MiB per ZIP. Split the package into smaller ZIP files.',true);return;}
+    if(!window.tus?.Upload){setStatus('Resumable upload support is unavailable. Refresh the Engineering Room and try again.',true);return;}
+    button.disabled=true;const original=button.textContent;button.textContent='Preparing secure upload…';
+    try{
+      const contentType=file.type||'application/zip';
+      const reserveResponse=await studioApi('/api/jobs/upload-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,sizeBytes:file.size,contentType,sourceType:'zip',processor:'studio-engineer',outputFormat:'wav'})});
+      const reservation=await reserveResponse.json();if(!reserveResponse.ok)throw new Error(reservation.error||reservation.message||'Could not reserve the private ZIP upload.');
+      if(!reservation.upload?.accessToken||!reservation.upload?.path||!reservation.upload?.bucket)throw new Error('The secure ZIP upload reservation is incomplete.');
+      button.textContent='Uploading ZIP…';
+      await new Promise((resolve,reject)=>{
+        const upload=new window.tus.Upload(file,{endpoint:(window.STEM_STORAGE_URL||window.STEM_SUPABASE_URL).replace(/\/$/,'')+'/storage/v1/upload/resumable',chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000,10000],headers:{apikey:window.STEM_SUPABASE_KEY,Authorization:'Bearer '+reservation.upload.accessToken},metadata:{bucketName:reservation.upload.bucket,objectName:reservation.upload.path,contentType,cacheControl:'3600'},onError:reject,onProgress:(sent,total)=>{button.textContent='Uploading '+Math.round(sent/total*100)+'%';},onSuccess:resolve});
+        upload.start();
+      });
+      const finalizeResponse=await studioApi('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:reservation.id,key:reservation.key,name:file.name,sizeBytes:file.size,contentType,sourceType:'zip',processor:'studio-engineer',outputFormat:'wav'})});
+      const finalized=await finalizeResponse.json();if(!finalizeResponse.ok)throw new Error(finalized.error||finalized.message||'The ZIP upload could not be queued.');
+      const jobId=finalized.id||reservation.id;button.textContent='Senior Engineer reviewing…';setStatus('ZIP uploaded privately. The Senior Engineer is inspecting the existing stems without re-separating them.');
+      const deadline=Date.now()+45*60*1000;
+      while(Date.now()<deadline){
+        await new Promise(resolve=>setTimeout(resolve,5000));
+        const statusResponse=await studioApi('/api/jobs/'+encodeURIComponent(jobId));const status=await statusResponse.json();
+        if(!statusResponse.ok)throw new Error(status.error||'Could not read the Senior Engineer job status.');
+        if(status.status==='failed')throw new Error(status.message||'Senior Engineer processing failed.');
+        if(status.status==='completed'){
+          seniorEngineerReport=status.studioReport||{};
+          let resultFiles=[];
+          try{const resultResponse=await studioApi('/api/jobs/'+encodeURIComponent(jobId)+'/results');if(resultResponse.ok){const resultData=await resultResponse.json();resultFiles=resultData.files||[];}}catch(_){}
+          renderSeniorEngineerReport(seniorEngineerReport,status.downloadUrl,resultFiles);
+          setStatus('Senior Engineer review completed. The report and FL Studio import map are ready; the release gate remains on hold for human listening and approval.');
+          button.textContent='Review another ZIP';button.disabled=false;return;
+        }
+        button.textContent='Engineer '+Math.max(0,Math.min(99,Number(status.progress)||0))+'% · checking';
+        if(status.message)setStatus(status.message);
+      }
+      throw new Error('The Senior Engineer review is taking longer than expected. Your job remains in the private job queue.');
+    }catch(error){setStatus('Senior Engineer ZIP review failed: '+error.message,true);button.textContent='Retry Senior Engineer review';button.disabled=false;}
   }
   async function importProductionZip(file){
     if(!window.JSZip){setStatus('ZIP support could not load. Check your internet connection and refresh the page, or extract the ZIP and add its audio files individually.',true);return;}
