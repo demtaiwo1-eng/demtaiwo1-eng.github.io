@@ -884,3 +884,8 @@ footer{max-width:1440px;margin:0 auto}
  .studio-stage-actions{bottom:6px}
 }
 @media(max-width:390px){.flow-step small{display:none}.flow-step{grid-template-columns:1fr;text-align:center}.flow-step>span{margin:0 auto 4px}.flow-step strong{font-size:9px}}
+
+/* Vocal booth: selectable headphone monitoring and timeline-synchronised takes. */
+.studio-record-sync{display:flex;align-items:flex-start;gap:10px;margin:12px 0;padding:13px 15px;border:1px solid var(--line,#26364d);border-radius:12px;background:#12243a;color:var(--text,#f3f6fb);font-weight:650}
+.studio-record-sync input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent,#9bf2d0)}
+#studio-record-output-device{min-height:44px;max-width:100%}
