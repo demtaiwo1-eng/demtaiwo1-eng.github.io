@@ -19,7 +19,7 @@ import requests
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select, WebDriverWait
 
 API = os.environ["STEM_API_BASE"].rstrip("/")
 PUBLIC_KEY = os.environ["STEM_SUPABASE_KEY"]
@@ -113,6 +113,7 @@ def main():
     token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
     check("STEM account signs in in Chromium", bool(token), "Session token issued; credentials not logged")
 
+    Select(wait.until(lambda current: current.find_element(By.ID, "studio-engineer-production-type"))).select_by_value("advertisement")
     zip_input = wait.until(lambda current: current.find_element(By.ID, "studio-zip"))
     zip_input.send_keys(str(zip_path.resolve()))
     wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit").is_enabled())
@@ -164,8 +165,8 @@ def main():
     check("Engineer report, session manifest and FL Studio import map are downloadable",
           {"studio_report", "engineering_action_plan", "session_manifest", "fl_studio_import_map", "engineer_guide"}.issubset(stems),
           str(sorted(stems)))
-    wait.until(lambda current: "Production type: music" in current.page_source)
-    check("Senior Engineer receives the selected music production profile", True)
+    wait.until(lambda current: "Production type: advertisement" in current.page_source)
+    check("Senior Engineer receives the selected advertisement production profile", True)
     wait.until(lambda current: "Lead vocal reference comparison" in current.page_source)
     check("Chromium displays the lead-vocal comparison panel", True)
     wait.until(lambda current: "Track-by-track engineer work order" in current.page_source)
