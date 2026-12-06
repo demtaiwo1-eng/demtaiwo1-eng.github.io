@@ -174,6 +174,66 @@ drop.addEventListener('drop', event => {
   showFile(file);
 });
 
+async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, accessToken, apiKey, onProgress }) {
+  const endpoint = (storageBase.endsWith('/') ? storageBase.slice(0, -1) : storageBase) + '/storage/v1/upload/resumable';
+  const encode = value => btoa(unescape(encodeURIComponent(String(value))));
+  const metadata = [
+    'bucketName ' + encode(bucket),
+    'objectName ' + encode(objectPath),
+    'contentType ' + encode(file.type || 'application/octet-stream'),
+    'cacheControl ' + encode('3600')
+  ].join(',');
+  const create = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', endpoint);
+    xhr.setRequestHeader('apikey', apiKey);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+    xhr.setRequestHeader('Tus-Resumable', '1.0.0');
+    xhr.setRequestHeader('Upload-Length', String(file.size));
+    xhr.setRequestHeader('Upload-Metadata', metadata);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.onload = () => {
+      if (xhr.status !== 201) return reject(new Error('Private storage could not start a resumable upload (HTTP ' + xhr.status + '). ' + (xhr.responseText || '').slice(0, 240)));
+      const location = xhr.getResponseHeader('Location');
+      if (!location) return reject(new Error('Private storage did not return a resumable upload location.'));
+      resolve(new URL(location, endpoint).toString());
+    };
+    xhr.onerror = () => reject(new Error('Network error while opening a resumable private upload.'));
+    xhr.send(null);
+  });
+
+  const chunkSize = 6 * 1024 * 1024;
+  let offset = 0;
+  while (offset < file.size) {
+    const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
+    const start = offset;
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PATCH', create);
+      xhr.setRequestHeader('apikey', apiKey);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+      xhr.setRequestHeader('Tus-Resumable', '1.0.0');
+      xhr.setRequestHeader('Upload-Offset', String(start));
+      xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable) onProgress(Math.min(99, Math.round((start + event.loaded) / file.size * 100)));
+      };
+      xhr.onload = () => {
+        if (xhr.status !== 204) return reject(new Error('Private storage stopped a resumable audio chunk (HTTP ' + xhr.status + '). ' + (xhr.responseText || '').slice(0, 240)));
+        const nextOffset = Number(xhr.getResponseHeader('Upload-Offset'));
+        if (!Number.isFinite(nextOffset) || nextOffset <= start) return reject(new Error('Private storage did not confirm the uploaded audio chunk.'));
+        offset = nextOffset;
+        onProgress(Math.min(99, Math.round(offset / file.size * 100)));
+        resolve();
+      };
+      xhr.onerror = () => reject(new Error('Network error while transferring an audio chunk. Please retry the upload.'));
+      xhr.send(chunk);
+    });
+  }
+  if (offset !== file.size) throw new Error('Private storage received an incomplete audio file.');
+  return { uploadedBytes: offset };
+}
+
 form.addEventListener('submit', event => {
   event.preventDefault();
   const file = fileInput.files[0];
@@ -221,7 +281,7 @@ form.addEventListener('submit', event => {
           })
         });
         const reservation = await reservationResponse.json();
-        if (!reservationResponse.ok || !reservation.id || !reservation.upload?.token || !reservation.upload?.accessToken) {
+        if (!reservationResponse.ok || !reservation.id || !reservation.upload?.accessToken) {
           throw new Error(reservation.error || 'STEM could not create a secure upload session.');
         }
         uploadSession = reservation;
@@ -231,33 +291,19 @@ form.addEventListener('submit', event => {
         const storagePath = String(reservation.upload.path || '').split('/').map(encodeURIComponent).join('/');
         const storageBucket = encodeURIComponent(String(reservation.upload.bucket || ''));
         if (!storagePath || !storageBucket) throw new Error('STEM returned an incomplete private upload destination.');
-        const signedUploadUrl = storageBase + '/storage/v1/object/upload/sign/' + storageBucket + '/' +
-          storagePath + '?token=' + encodeURIComponent(reservation.upload.token);
-
-        $('#upload-stage').textContent = 'Uploading your audio to private STEM storage…';
-        const xhr = new XMLHttpRequest();
-        xhr.open('PUT', signedUploadUrl);
-        xhr.setRequestHeader('apikey', String(window.STEM_SUPABASE_KEY || ''));
-        xhr.setRequestHeader('Authorization', 'Bearer ' + reservation.upload.accessToken);
-        xhr.setRequestHeader('Content-Type', contentType);
-        xhr.setRequestHeader('x-upsert', 'false');
-        xhr.upload.onprogress = event => {
-          if (!event.lengthComputable) return;
-          const percent = Math.round(event.loaded / event.total * 90);
-          setUploadProgress(percent);
-          $('#upload-stage').textContent = 'Uploading to private STEM storage · ' + percent + '%';
-        };
-        await new Promise((resolve, reject) => {
-          xhr.onerror = () => reject(new Error('Network error while uploading your audio to private storage.'));
-          xhr.onabort = () => reject(new Error('The private audio upload was cancelled.'));
-          xhr.onload = () => {
-            if (xhr.status < 200 || xhr.status >= 300) {
-              let detail = 'Storage rejected the upload (HTTP ' + xhr.status + ').';
-              try { const body = JSON.parse(xhr.responseText || '{}'); detail = body.message || body.error || detail; } catch (_) {}
-              reject(new Error(detail));
-            } else resolve();
-          };
-          xhr.send(file);
+        $('#upload-stage').textContent = 'Opening a resumable private upload…';
+        await uploadStemFileResumable({
+          file,
+          storageBase,
+          bucket: reservation.upload.bucket,
+          objectPath: reservation.upload.path,
+          accessToken: reservation.upload.accessToken,
+          apiKey: String(window.STEM_SUPABASE_KEY || ''),
+          onProgress: percent => {
+            const overall = Math.round(percent * 0.9);
+            setUploadProgress(overall);
+            $('#upload-stage').textContent = 'Uploading to private STEM storage in secure chunks · ' + percent + '%';
+          }
         });
 
         $('#upload-stage').textContent = 'Verifying the private upload and adding it to your STEM queue…';
@@ -299,11 +345,12 @@ form.addEventListener('submit', event => {
         try { await apiFetch('/api/jobs/' + encodeURIComponent(uploadSession.id) + '/abort', { method: 'POST' }); } catch (_) {}
       }
       isUploading = false;
-      $('#upload-progress').hidden = true;
-      $('#upload-stage').textContent = error.message;
+      $('#upload-progress').hidden = false;
+      $('#job-title').textContent = 'Audio upload did not finish';
+      $('#upload-stage').textContent = error.message + ' Your audio was not queued; choose the file and retry.';
       $('#job-state').textContent = 'ERROR';
       button.disabled = false;
-      button.innerHTML = 'Upload audio <span>→</span>';
+      button.innerHTML = 'Retry upload <span>→</span>';
     }
   })();
 });
