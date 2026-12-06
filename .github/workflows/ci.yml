@@ -55,6 +55,19 @@ jobs:
           assert.ok(!app.includes("payload.append('audio', file"), 'Audio must be uploaded through private storage.');
           console.log('Resumable upload reservation, chunked private storage transfer, queue and cleanup checks passed.');
           NODE
+      - name: Validate Suno link import UI and authenticated queue
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html = fs.readFileSync('separation.html', 'utf8');
+          const app = fs.readFileSync('app.js', 'utf8');
+          for (const marker of ['id="suno-import-form"', 'id="suno-song-url"', 'id="suno-rights-confirm"', 'id="suno-import-btn"'])
+            assert.ok(html.includes(marker), 'Missing Suno import control: ' + marker);
+          for (const marker of ["apiFetch('/api/jobs/import-suno'", 'confirmRights: true', 'resumeSunoImportAfterLogin', 'poll(activeJob)'])
+            assert.ok(app.includes(marker), 'Missing Suno import app flow: ' + marker);
+          console.log('Suno link form, permission confirmation, sign-in resume and separation queue handoff passed.');
+          NODE
       - name: Validate vocal layer handoff and track mapping
         run: |
           node --input-type=module <<'NODE'

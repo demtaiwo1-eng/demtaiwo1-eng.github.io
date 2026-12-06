@@ -10,6 +10,7 @@ const accountStatus = $('#separation-account-status');
 const loginButton = $('#separation-login-button');
 let loginRequested = false;
 let resumeUploadAfterLogin = false;
+let resumeSunoImportAfterLogin = false;
 const logoutButton = $('#separation-logout');
 try { stemAccessToken = sessionStorage.getItem('stemSeparationToken') || ''; stemAccount = JSON.parse(sessionStorage.getItem('stemSeparationAccount') || 'null'); } catch (_) {}
 function updateAccountUI() {
@@ -20,6 +21,7 @@ function updateAccountUI() {
   if (logoutButton) logoutButton.hidden = !signedIn;
   if (loginForm) loginForm.querySelectorAll('label').forEach(label => label.hidden = signedIn);
   if (button) button.disabled = !jobServiceOnline || isUploading;
+  if (sunoImportButton) sunoImportButton.disabled = !jobServiceOnline || isUploading;
 }
 if (loginForm) loginForm.addEventListener('submit', async event => {
   event.preventDefault();
@@ -42,6 +44,7 @@ if (loginForm) loginForm.addEventListener('submit', async event => {
     await loadAccountJobs();
     await offerResumeTask();
     if (resumeUploadAfterLogin) { resumeUploadAfterLogin = false; form.requestSubmit(); }
+    if (resumeSunoImportAfterLogin) { resumeSunoImportAfterLogin = false; sunoImportForm.requestSubmit(); }
   } catch (error) { accountStatus.textContent = error.message; }
   finally { loginButton.disabled = false; loginButton.textContent = 'Sign in to STEM storage →'; }
 });
@@ -57,6 +60,10 @@ const form = $('#upload-form');
 const fileInput = $('#audio-file');
 const selected = $('#selected-file');
 const button = $('#submit-btn');
+const sunoImportForm = $('#suno-import-form');
+const sunoSongUrl = $('#suno-song-url');
+const sunoImportButton = $('#suno-import-btn');
+const sunoImportStatus = $('#suno-import-status');
 const jobPanel = $('#job');
 const drop = $('#dropzone');
 const serverStatus = $('#server-status');
@@ -83,6 +90,7 @@ function setServiceState(online, message) {
   servicePill.classList.toggle('is-online', online);
   servicePill.classList.toggle('is-offline', !online);
   button.disabled = !online || isUploading;
+  if (sunoImportButton) sunoImportButton.disabled = !online || isUploading;
 }
 
 function askToSeparateUploaded(file){
@@ -363,6 +371,58 @@ form.addEventListener('submit', event => {
   })();
 });
 
+if (sunoImportForm) sunoImportForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const url = String(sunoSongUrl?.value || '').trim();
+  const confirmRights = $('#suno-rights-confirm')?.checked === true;
+  if (!url) { if (sunoImportStatus) sunoImportStatus.textContent = 'Paste your Suno song or share link first.'; return; }
+  if (!confirmRights) { if (sunoImportStatus) sunoImportStatus.textContent = 'Please confirm that you own this song or have permission to process it.'; return; }
+  if (!stemAccessToken) {
+    loginRequested = true; resumeSunoImportAfterLogin = true;
+    if (separationAccountPanel) separationAccountPanel.hidden = false;
+    if (accountStatus) accountStatus.textContent = 'Sign in to import this Suno song into your private STEM library.';
+    separationAccountPanel?.scrollIntoView({behavior:'smooth',block:'center'});
+    $('#separation-username')?.focus();
+    return;
+  }
+  if (!apiBase) { if (sunoImportStatus) sunoImportStatus.textContent = 'The STEM separation API is not connected.'; return; }
+  isUploading = true;
+  updateAccountUI();
+  sunoImportButton.textContent = 'Importing Suno audio…';
+  if (sunoImportStatus) sunoImportStatus.textContent = 'Checking the public Suno link and importing its audio to your private STEM storage…';
+  try {
+    const response = await apiFetch('/api/jobs/import-suno', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, confirmRights: true, outputFormat: $('#output-format').value })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.id) throw new Error(data.error || 'STEM could not import this Suno song.');
+    activeJob = data.id;
+    rememberCompletedJob(activeJob, 'Suno-' + (url.match(/([0-9a-f-]{36})/i)?.[1] || 'song') + '.mp3');
+    try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
+    jobPanel.hidden = false;
+    $('#results-panel').hidden = true;
+    $('#download-link').hidden = true;
+    $('#send-to-engineering').hidden = true;
+    $('#upload-progress').hidden = true;
+    $('#job-title').textContent = 'Suno audio saved and queued';
+    $('#job-state').textContent = 'QUEUED';
+    setProgress(3);
+    setMessage(data.message || 'Your Suno audio is saved privately and queued for separation.');
+    sunoImportButton.textContent = 'Suno audio queued ✓';
+    if (sunoImportStatus) sunoImportStatus.textContent = 'Import complete. STEM is now processing the song; your results will appear here.';
+    poll(activeJob);
+    loadAccountJobs();
+    jobPanel.scrollIntoView({behavior:'smooth',block:'start'});
+  } catch (error) {
+    isUploading = false;
+    updateAccountUI();
+    sunoImportButton.textContent = 'Import Suno audio →';
+    if (sunoImportStatus) sunoImportStatus.textContent = error.message + ' If the link is unavailable, download the audio from Suno and use the file upload above.';
+  }
+});
+
 function setUploadProgress(value) {
   const percent = Math.max(0, Math.min(100, value));
   $('#upload-progress-bar').style.width = percent + '%';
@@ -468,6 +528,7 @@ function poll(id) {
         isUploading = false;
         button.disabled = false;
         button.innerHTML = 'Separate another song <span>→</span>';
+        if (sunoImportButton) { sunoImportButton.disabled = false; sunoImportButton.textContent = 'Import another Suno song →'; }
         const link = $('#download-link');
         link.hidden = false;
         link.onclick = downloadZip;
@@ -478,6 +539,7 @@ function poll(id) {
         isUploading = false;
         button.disabled = false;
         button.innerHTML = 'Try another upload <span>→</span>';
+        if (sunoImportButton) { sunoImportButton.disabled = false; sunoImportButton.textContent = 'Import Suno audio →'; }
       }
     } catch (error) {
       clearInterval(pollHandle);
@@ -485,6 +547,7 @@ function poll(id) {
       $('#job-state').textContent = 'DISCONNECTED';
       button.disabled = false;
       button.innerHTML = 'Try again <span>→</span>';
+      if (sunoImportButton) { sunoImportButton.disabled = false; sunoImportButton.textContent = 'Import Suno audio →'; }
     }
   };
   check();
