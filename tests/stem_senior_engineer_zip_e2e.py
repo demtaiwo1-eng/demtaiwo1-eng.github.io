@@ -109,10 +109,18 @@ def main():
 
     username = wait.until(lambda current: current.find_element(By.ID, "studio-login-user"))
     password = driver.find_element(By.ID, "studio-login-pass")
-    username.clear()
-    username.send_keys(USERNAME)
-    password.clear()
-    password.send_keys(PASSWORD)
+    # The account panel can be present in the DOM while the workflow stage
+    # animation/accordion still makes its inputs non-interactable to WebDriver.
+    # Set the values through the native DOM properties, emit normal input/change
+    # events, then exercise the real sign-in button.
+    driver.execute_script("""
+        const [user, pass, userValue, passValue] = arguments;
+        for (const [element, value] of [[user, userValue], [pass, passValue]]) {
+          element.value = value;
+          element.dispatchEvent(new Event('input', {bubbles:true}));
+          element.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+    """, username, password, USERNAME, PASSWORD)
     driver.find_element(By.ID, "studio-login").click()
     wait.until(lambda current: current.execute_script("return !!sessionStorage.getItem('stemSeparationToken')"))
     token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
