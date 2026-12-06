@@ -94,13 +94,13 @@ def download_sample():
         raise RuntimeError("Internet Archive sample was not an Ogg Vorbis file.")
     original = ARTIFACTS / "internet-archive-original.ogg"
     original.write_bytes(data)
-    path = ARTIFACTS / "stem-real-vocal-source.ogg"
+    path = ARTIFACTS / "stem-real-vocal-source.wav"
     subprocess.run([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
         "-i", str(original), "-t", "40", "-ac", "2", "-ar", "44100",
         "-c:a", "pcm_s16le", str(path)
     ], check=True)
-    check("Real vocal WAV prepared to exercise multi-chunk upload", path.is_file() and path.stat().st_size > 50_000,
+    check("Real vocal WAV prepared to exercise multi-chunk upload", path.is_file() and path.stat().st_size > 6 * 1024 * 1024,
           f"{path.stat().st_size if path.exists() else 0} bytes, 40 seconds")
     return path
 
