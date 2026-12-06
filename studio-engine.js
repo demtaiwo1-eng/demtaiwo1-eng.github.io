@@ -329,6 +329,22 @@
     track.audio.load();
     tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
   }
+  function applySeniorEngineerStarterChains(plan){
+    const presets={lead_vocal:"lead",backing_vocal:"backing",drums_percussion:"drums",bass:"bass",guitar:"guitar",keys_synth:"keys"};
+    let applied=0,skippedExisting=0,notLoaded=0;
+    (plan?.track_actions||[]).forEach(item=>{
+      const preset=presets[item.role];
+      if(!preset)return;
+      const fileName=String(item.file||"").split(/[\\/]/).pop().replace(/\\.[^.]+$/,"").toLowerCase();
+      const track=tracks.find(candidate=>candidate.name.toLowerCase()===fileName);
+      if(!track){notLoaded++;return;}
+      if(track.plugins?.length){skippedExisting++;return;}
+      applyPluginPreset(track,preset);
+      applied++;
+    });
+    if(applied)scheduleCloudAutosave();
+    setStatus("Senior Engineer starter chains applied to "+applied+" matching track(s). "+skippedExisting+" track(s) with existing effects were left untouched; "+notLoaded+" report track(s) were not loaded in this session. Audition and adjust every chain before release.");
+  }
   function renderSeniorEngineerReport(report, downloadUrl, files){
     const panel=$('#studio-engineer-report');if(!panel)return;
     panel.hidden=false;panel.replaceChildren();
@@ -358,6 +374,12 @@
         section.append(list);planDetails.append(section);
       });
       panel.append(planDetails);
+      const applyButton=document.createElement('button');
+      applyButton.type='button';applyButton.id='studio-engineer-apply-chains';
+      applyButton.className='mixer-transport-button is-primary';
+      applyButton.textContent='Apply Senior Engineer starter chains to matching tracks';
+      applyButton.addEventListener('click',()=>applySeniorEngineerStarterChains(actionPlan));
+      panel.append(applyButton);
     }
     const assets=Array.isArray(report.assets)?report.assets:[];
     if(assets.length){const list=document.createElement('ul');assets.forEach(asset=>{const li=document.createElement('li');li.textContent=asset.file+' · '+(asset.duration_seconds||0)+' s · '+(asset.sample_rate_hz||'unknown')+' Hz · '+(asset.filename_role_hint||'unclassified');list.append(li);});panel.append(list);}
