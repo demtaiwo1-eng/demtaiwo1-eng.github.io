@@ -343,6 +343,22 @@
       queue.forEach(item=>{const li=document.createElement('li');const title=document.createElement('strong');title.textContent=(item.severity||'review').toUpperCase()+' · '+(item.file||'Session');const detail=document.createElement('p');detail.textContent=(item.issue||'Engineering review')+' — '+(item.action||'Audition this track against the reference.');li.append(title,detail);list.append(li);});
       panel.append(list);
     }else{const clear=document.createElement('p');clear.textContent='No automatic ingest blockers were detected. Complete the listening and release checks before approval.';panel.append(clear);}
+    const actionPlan=report.engineering_action_plan;
+    if(actionPlan){
+      const planDetails=document.createElement('details');planDetails.className='studio-engineer-action-plan';
+      const planSummary=document.createElement('summary');planSummary.textContent='Track-by-track engineer work order · '+((actionPlan.track_actions||[]).length)+' track(s)';planDetails.append(planSummary);
+      const planNote=document.createElement('p');planNote.textContent='Evidence-led recommendations only. No audio has been changed automatically; approve each adjustment and retain the original source.';planDetails.append(planNote);
+      if(actionPlan.timeline_alignment){
+        const alignment=document.createElement('p');alignment.textContent='Timeline check: '+actionPlan.timeline_alignment.status+' · duration spread '+(actionPlan.timeline_alignment.duration_spread_seconds??'unknown')+' seconds. '+actionPlan.timeline_alignment.note;planDetails.append(alignment);
+      }
+      (actionPlan.track_actions||[]).forEach(track=>{
+        const section=document.createElement('section'),title=document.createElement('h4'),list=document.createElement('ul');
+        title.textContent=(track.role||'Track')+' · '+track.file;section.append(title);
+        (track.actions||[]).forEach(action=>{const li=document.createElement('li');li.textContent=action;list.append(li);});
+        section.append(list);planDetails.append(section);
+      });
+      panel.append(planDetails);
+    }
     const assets=Array.isArray(report.assets)?report.assets:[];
     if(assets.length){const list=document.createElement('ul');assets.forEach(asset=>{const li=document.createElement('li');li.textContent=asset.file+' · '+(asset.duration_seconds||0)+' s · '+(asset.sample_rate_hz||'unknown')+' Hz · '+(asset.filename_role_hint||'unclassified');list.append(li);});panel.append(list);}
     const comparison=report.lead_vocal_comparison;
@@ -354,7 +370,7 @@
       (comparison.review_rubric||[]).forEach(item=>{const li=document.createElement('p');li.textContent='Engineer review: '+item;panel.append(li);});
     }
     if(downloadUrl){const link=document.createElement('a');link.href=downloadUrl;link.textContent='Download Senior Engineer report package';link.target='_blank';link.rel='noopener';panel.append(link);}
-    (files||[]).forEach(file=>{if(!file.streamUrl)return;const link=document.createElement('a');link.href=file.streamUrl;link.textContent='Download '+(file.stem==='fl_studio_import_map'?'FL Studio import map':file.stem==='session_manifest'?'session manifest':file.stem==='studio_report'?'full engineering report':'engineer guide');link.target='_blank';link.rel='noopener';panel.append(link);});
+    (files||[]).forEach(file=>{if(!file.streamUrl)return;const link=document.createElement('a');link.href=file.streamUrl;link.textContent='Download '+(file.stem==='fl_studio_import_map'?'FL Studio import map':file.stem==='engineering_action_plan'?'Senior Engineer action plan':file.stem==='session_manifest'?'session manifest':file.stem==='studio_report'?'full engineering report':'engineer guide');link.target='_blank';link.rel='noopener';panel.append(link);});
   }
   // Existing-stem ZIPs use the dedicated inspection processor; they are never sent through Demucs again.
   async function submitZipForEngineerReview(){
