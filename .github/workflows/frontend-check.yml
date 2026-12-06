@@ -41,6 +41,21 @@ jobs:
           node --check /tmp/stem-upload-page.js
       - name: Validate Selenium test scripts
         run: python3 -m py_compile tests/stem_real_audio_upload.py tests/stem_senior_engineer_zip_e2e.py
+      - name: Verify authenticated stem download contract
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const app = fs.readFileSync('app.js', 'utf8');
+          assert.ok(app.includes('async function downloadJobStem('), 'Individual stem download helper is missing');
+          assert.ok(app.includes("'/stems/' + index + '?download=1'"), 'Individual downloads must use the authenticated API stem route');
+          assert.ok(app.includes("'/api/jobs/' + encodeURIComponent(activeJob) + '/download'"), 'Complete pack must use the authenticated API download route');
+          assert.ok(app.includes("contentType.includes('application/zip')"), 'Complete pack must validate its ZIP content type');
+          assert.ok(app.includes('signature[0] !== 0x50 || signature[1] !== 0x4b'), 'Complete pack must validate ZIP magic bytes');
+          assert.ok(!app.includes('fetch(assetUrl(status.downloadUrl))'), 'Do not fetch the authenticated archive route without API authorization');
+          assert.ok(!app.includes('download.href = downloadAssetUrl(item.streamUrl)'), 'Do not mutate presigned URLs for individual stem downloads');
+          console.log('Authenticated WAV/MP3 and complete ZIP download contract passed.');
+          NODE
       - name: Verify studio production gates
         run: |
           node --input-type=module <<'NODE'
