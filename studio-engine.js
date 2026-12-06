@@ -335,7 +335,7 @@
     (plan?.track_actions||[]).forEach(item=>{
       const preset=presets[item.role];
       if(!preset)return;
-      const fileName=String(item.file||"").split(/[\\/]/).pop().replace(/\\.[^.]+$/,"").toLowerCase();
+      const fileName=String(item.file||"").split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase();
       const track=tracks.find(candidate=>candidate.name.toLowerCase()===fileName);
       if(!track){notLoaded++;return;}
       if(track.plugins?.length){skippedExisting++;return;}
