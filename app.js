@@ -281,7 +281,7 @@ form.addEventListener('submit', event => {
           })
         });
         const reservation = await reservationResponse.json();
-        if (!reservationResponse.ok || !reservation.id || !reservation.upload?.token || !reservation.upload?.accessToken) {
+        if (!reservationResponse.ok || !reservation.id || !reservation.upload?.accessToken) {
           throw new Error(reservation.error || 'STEM could not create a secure upload session.');
         }
         uploadSession = reservation;
