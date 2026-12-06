@@ -889,3 +889,8 @@ footer{max-width:1440px;margin:0 auto}
 .studio-record-sync{display:flex;align-items:flex-start;gap:10px;margin:12px 0;padding:13px 15px;border:1px solid var(--line,#26364d);border-radius:12px;background:#12243a;color:var(--text,#f3f6fb);font-weight:650}
 .studio-record-sync input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent,#9bf2d0)}
 #studio-record-output-device{min-height:44px;max-width:100%}
+
+.studio-engineer-action-plan{margin:16px 0;padding:14px;border:1px solid var(--line,#26364d);border-radius:12px;background:#101d31;color:var(--text,#f3f6fb)}
+.studio-engineer-action-plan>summary{cursor:pointer;font-weight:800;color:var(--accent,#9bf2d0)}
+.studio-engineer-action-plan section{margin:12px 0;padding:10px;border-top:1px solid #ffffff18}
+.studio-engineer-action-plan li{margin:6px 0}
