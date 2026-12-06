@@ -130,7 +130,15 @@ def main():
     token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
     check("STEM account signs in in Chromium", bool(token), "Session token issued; credentials not logged")
 
-    Select(wait.until(lambda current: current.find_element(By.ID, "studio-engineer-production-type"))).select_by_value("advertisement")
+    production_type = wait.until(lambda current: current.find_element(By.ID, "studio-engineer-production-type"))
+    # The production selector can be visually collapsed in responsive layouts.
+    # Set its actual value and dispatch native events so app listeners run.
+    driver.execute_script(
+        "arguments[0].value = 'advertisement';"
+        "arguments[0].dispatchEvent(new Event('input', {bubbles: true}));"
+        "arguments[0].dispatchEvent(new Event('change', {bubbles: true}));",
+        production_type,
+    )
     zip_input = wait.until(lambda current: current.find_element(By.ID, "studio-zip"))
     zip_input.send_keys(str(zip_path.resolve()))
     wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit").is_enabled())
