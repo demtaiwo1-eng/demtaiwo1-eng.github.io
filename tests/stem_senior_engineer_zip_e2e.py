@@ -19,7 +19,7 @@ import requests
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select, WebDriverWait
 
 API = os.environ["STEM_API_BASE"].rstrip("/")
 PUBLIC_KEY = os.environ["STEM_SUPABASE_KEY"]
@@ -92,6 +92,15 @@ def main():
     wait = WebDriverWait(driver, 120)
     driver.get(BASE + "engineering-room.html")
     wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit"))
+    check("Vocal booth exposes headphone output selection",
+          driver.find_element(By.ID, "studio-record-output-device").is_displayed(),
+          "Audio output can be selected separately from the microphone input")
+    check("Vocal booth supports timeline-synchronised recording",
+          driver.find_element(By.ID, "studio-record-sync").is_selected(),
+          "Selected backing tracks play while the microphone is captured separately")
+    check("Studio API exposes output routing",
+          driver.execute_script("return typeof window.STEMStudio?.setAudioOutputDevice === 'function'"),
+          "AudioContext output routing is exposed for browser-supported devices")
 
     username = wait.until(lambda current: current.find_element(By.ID, "studio-login-user"))
     password = driver.find_element(By.ID, "studio-login-pass")
@@ -104,6 +113,7 @@ def main():
     token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
     check("STEM account signs in in Chromium", bool(token), "Session token issued; credentials not logged")
 
+    Select(wait.until(lambda current: current.find_element(By.ID, "studio-engineer-production-type"))).select_by_value("advertisement")
     zip_input = wait.until(lambda current: current.find_element(By.ID, "studio-zip"))
     zip_input.send_keys(str(zip_path.resolve()))
     wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit").is_enabled())
@@ -153,10 +163,16 @@ def main():
     result_data = result_response.json()
     stems = {item.get("stem") for item in result_data.get("files", [])}
     check("Engineer report, session manifest and FL Studio import map are downloadable",
-          {"studio_report", "session_manifest", "fl_studio_import_map", "engineer_guide"}.issubset(stems),
+          {"studio_report", "engineering_action_plan", "session_manifest", "fl_studio_import_map", "engineer_guide"}.issubset(stems),
           str(sorted(stems)))
+    wait.until(lambda current: "Production type: advertisement" in current.page_source)
+    check("Senior Engineer receives the selected advertisement production profile", True)
     wait.until(lambda current: "Lead vocal reference comparison" in current.page_source)
     check("Chromium displays the lead-vocal comparison panel", True)
+    wait.until(lambda current: "Track-by-track engineer work order" in current.page_source)
+    check("Chromium displays track-specific engineering recommendations", True)
+    wait.until(lambda current: current.find_element(By.ID, "studio-engineer-apply-chains").is_displayed())
+    check("Senior Engineer can apply starter effect chains to matching tracks", True)
     report["success"] = True
 
 

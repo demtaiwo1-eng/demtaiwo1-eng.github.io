@@ -13,6 +13,18 @@ After import, organise vocal roles and song sections, build choir and chorus com
 **What is not available without a working compute service:** automatic Demucs separation of a finished stereo mix into six stems. The app must not pretend this has happened. The Render API currently exits because the account/project quota is exceeded. This local workflow is the no-cost fallback for multitrack ZIP packages; automatic AI separation can be restored later if a free compute host with sufficient capacity becomes available.
 
 
+## Post-production and artist vocal booth
+
+The Engineering Room can import a supplied production ZIP locally into independent timeline tracks, then submit the same package to the private Senior Engineer processor for a server-side asset inspection and track-by-track work order. The submission includes a production brief for music, advertisement/commercial, jingle/sonic branding, voiceover/narration, podcast/spoken audio or other production. The report includes role hints, duration/sample-rate checks, loudness/peak measurements where available, a rework queue and a lead-vocal A/B review rubric. The report does not invent subjective quality scores or certify a release.
+
+When the report is available, the engineer can apply conservative built-in starter effect chains to matching imported tracks. Tracks that already contain insert effects are left untouched. These are editable starting points: audition, adjust and re-check the mix; the original source files remain available.
+
+The vocal booth separates microphone capture from session playback. On browsers that support `AudioContext.setSinkId()`, choose a headphone output device for the backing mix. Otherwise set headphones as the operating-system default output. Browser APIs cannot verify that physical headphones are actually worn, so the performer must confirm this to avoid backing-track bleed. With timeline sync enabled, the selected unmuted/soloed backing tracks play from the current playhead while the microphone is recorded as a separate take and aligned to that position.
+
+The current browser mastering path exports a lossless WAV and a 320 kbps MP3 after its release gates. Its built-in meter and sample-peak checks are not a substitute for EBU R128 / ITU-R BS.1770 integrated-loudness and oversampled true-peak verification against the specific distributor or broadcaster delivery brief.
+
+A native FL Studio `.flp` is not fabricated by the worker. The current handoff contains the extracted audio, session manifest and FL Studio import map. A genuine FL Studio project is version-sensitive and requires a compatible FL Studio-authored template or a validated FL Studio project-generation workflow.
+
 ## Additional vocal tracks
 
 The cloud worker preserves the six original Demucs stems and then attempts a second-stage vocal extraction. Successful jobs add separate dry vocal, reverb, lead vocal and backing vocal WAVs. These are model estimates, not guaranteed isolated performances. They arrive in the Engineering Room as separate aligned, downloadable tracks with lead/backing roles ready for editing. The original combined vocals stem remains available.

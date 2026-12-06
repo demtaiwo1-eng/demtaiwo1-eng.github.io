@@ -1,6 +1,13 @@
 name: STEM Senior Engineer ZIP and post-production verification
 
 on:
+  pull_request:
+    paths:
+      - 'studio-engine.js'
+      - 'engineering-room.html'
+      - 'tests/stem_senior_engineer_zip_e2e.py'
+      - '.github/workflows/stem-senior-engineer-zip-e2e.yml'
+      - 'tests/studio_monitoring_smoke.py'
   push:
     branches: [main]
     paths:
@@ -18,7 +25,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pull-request-browser-smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium and Selenium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+          python -m pip install --upgrade pip
+          python -m pip install selenium
+      - name: Serve the pull-request build locally
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/stem-local-server.log 2>&1 &
+          echo $! > /tmp/stem-local-server.pid
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8765/engineering-room.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/stem-local-server.log
+          exit 1
+      - name: Verify ZIP import and vocal booth controls in Chromium
+        env:
+          STEM_BASE_URL: http://127.0.0.1:8765/
+        run: python tests/studio_monitoring_smoke.py
+
   browser-zip-review:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

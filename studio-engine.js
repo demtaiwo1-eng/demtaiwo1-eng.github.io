@@ -30,7 +30,7 @@
       </section></details>
       <details class="studio-account-fold" open><summary>Cloud account · sign in to save and reopen your work</summary><div class="studio-vocal-tools studio-account-panel"><label>SHARED STUDIO USERNAME<input id="studio-login-user" autocomplete="username" value="Abcdefghij"></label><label>PASSWORD<input id="studio-login-pass" type="password" autocomplete="current-password" value=""></label><button type="button" class="mixer-transport-button is-primary" id="studio-login">Sign in to save online</button><button type="button" class="mixer-transport-button" id="studio-logout" hidden>Sign out</button><span id="studio-account-status" role="status">Use the shared STEM studio account to save and reopen projects.</span></div></details>
       <section class="studio-console is-active" data-console-panel="instruments"><div class="studio-console-heading"><div><span class="studio-console-kicker">STEP 1</span><h3>Add your music</h3><p>Choose the song or audio files you want to work on.</p></div><details class="studio-optional-settings"><summary>Optional sound settings</summary><label class="studio-function-select">PROCESSING FOCUS<select id="instrument-focus"><option value="all">Full channel controls</option><option value="tone">EQ &amp; filtering</option><option value="dynamics">Compression &amp; dynamics</option><option value="space">Stereo &amp; ambience</option><option value="cleanup">AI-stem cleanup review</option></select></label></details></div>
-      <div class="studio-import"><label class="studio-file-label" for="studio-zip">Add a ZIP folder (optional)</label><input id="studio-zip" type="file" accept=".zip,application/zip"><button type="button" class="mixer-transport-button" id="studio-engineer-submit" disabled>Run Senior Engineer ZIP review</button><p class="studio-console-note">Upload an existing stem ZIP for private extraction, alignment inspection, vocal-role hints and an engineering rework report. This mode does not run stem separation again.</p><div id="studio-engineer-report" class="studio-report" hidden></div><label class="studio-file-label" for="studio-files">Choose your audio files</label><input id="studio-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add my audio</button><span class="studio-track-capacity">Up to 40 audio tracks · add more files any time</span><button type="button" id="studio-save" class="mixer-transport-button">Save my work</button><button type="button" id="studio-restore" class="mixer-transport-button">Open saved work</button></div>
+      <div class="studio-import"><label class="studio-file-label" for="studio-zip">Add a ZIP folder (optional)</label><input id="studio-zip" type="file" accept=".zip,application/zip"><label class="studio-function-select">PRODUCTION TYPE<select id="studio-engineer-production-type"><option value="music">Music / song production</option><option value="advertisement">Advertisement / commercial</option><option value="jingle">Jingle / sonic branding</option><option value="voiceover">Voiceover / narration</option><option value="podcast">Podcast / spoken audio</option><option value="other">Other audio production</option></select></label><button type="button" class="mixer-transport-button" id="studio-engineer-submit" disabled>Run Senior Engineer ZIP review</button><p class="studio-console-note">Upload an existing stem ZIP for private extraction, alignment inspection, vocal-role hints and a production-specific engineering work order. This mode does not run stem separation again.</p><div id="studio-engineer-report" class="studio-report" hidden></div><label class="studio-file-label" for="studio-files">Choose your audio files</label><input id="studio-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add my audio</button><span class="studio-track-capacity">Up to 40 audio tracks · add more files any time</span><button type="button" id="studio-save" class="mixer-transport-button">Save my work</button><button type="button" id="studio-restore" class="mixer-transport-button">Open saved work</button></div>
       <div class="studio-session-meta"><label>Name your project <input id="studio-name" value="Untitled session" maxlength="80"></label><span id="studio-count">0 tracks · no audio loaded</span></div>
       <div class="studio-console-note">Tip: Play each track to hear it on its own. You can leave the advanced sound controls unchanged.</div><label class="studio-function-select studio-track-filter">SHOW TRACKS<select id="studio-track-filter"><option value="instruments">Instrument tracks only</option><option value="all">All tracks</option></select></label>
       <div id="studio-track-list" class="studio-track-list"><div class="studio-empty">Choose instrument files below, then classify and balance each channel.</div></div><div class="studio-stage-actions"><span>Next: vocals</span><button type="button" class="mixer-transport-button is-primary" id="studio-next-vocals">Save &amp; continue →</button></div></section>
@@ -42,11 +42,13 @@
           <label><span>Recording name</span><input id="studio-record-name" type="text" maxlength="80" placeholder="e.g. Lead vocal verse 1" value="Lead vocal take 1"></label>
           <details class="studio-record-options"><summary>More recording settings</summary><label><span>Voice part · optional</span><select id="studio-record-role"><option value="lead">Lead vocal</option><option value="harmony">Double / harmony</option><option value="backing">Backing vocal / choir</option><option value="adlib">Ad-libs / fills</option><option value="full">Full vocal / reference</option></select></label>
           <label><span>Song section · optional</span><select id="studio-record-section"><option value="verse1">Verse 1</option><option value="chorus">Chorus / hook</option><option value="verse2">Verse 2</option><option value="prechorus">Pre-chorus</option><option value="bridge">Bridge</option><option value="intro">Intro</option><option value="finalchorus">Final chorus</option><option value="outro">Outro</option><option value="full">Full song</option></select></label>
-          <label><span>Microphone · optional</span><select id="studio-record-device"><option value="">Default microphone</option></select></label>
-          <label><span>Start time · seconds</span><input id="studio-record-offset" type="number" min="0" max="3600" step="0.01" value="0"></label></details>
+          <label><span>Microphone input</span><select id="studio-record-device"><option value="">Default microphone</option></select></label>
+          <label><span>Start time · seconds (manual if sync is off)</span><input id="studio-record-offset" type="number" min="0" max="3600" step="0.01" value="0"></label></details>
+          <label class="studio-record-output"><span>Headphone / monitor output</span><select id="studio-record-output-device"><option value="">System default output</option></select></label>
         </div>
+        <label class="studio-record-sync"><input id="studio-record-sync" type="checkbox" checked> Play the selected instrumental / backing tracks while recording and align my take to the current timeline playhead</label>
         <details class="studio-record-checks"><summary>Quick recording tips</summary>
-          <label><input id="studio-record-headphones" type="checkbox"> I am using headphones</label>
+          <label><input id="studio-record-headphones" type="checkbox"> I am physically wearing headphones (required to avoid backing-track bleed into the microphone)</label>
           <label><input id="studio-record-level" type="checkbox"> My voice is not too loud or distorted</label>
           <label><input id="studio-record-room" type="checkbox"> My room is quiet</label>
         </details>
@@ -182,6 +184,7 @@
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
     $('#studio-vocal-files').addEventListener('change',addVocalFiles);
     $('#studio-mic-refresh').addEventListener('click',refreshRecordingDevices);
+    $('#studio-record-output-device').addEventListener('change',()=>applyAudioOutputDevice().catch(error=>setRecordStatus('Could not select the headphone output: '+error.message,true)));
     $('#studio-record-start').addEventListener('click',startVocalRecording);
     $('#studio-record-stop').addEventListener('click',stopVocalRecording);
     $('#studio-vocal-save').addEventListener('click',saveSettings);
@@ -326,12 +329,28 @@
     track.audio.load();
     tracks.push(track); drawTrack(track); updateCount(); invalidateMasterQC(); return track;
   }
+  function applySeniorEngineerStarterChains(plan){
+    const presets={lead_vocal:"lead",backing_vocal:"backing",drums_percussion:"drums",bass:"bass",guitar:"guitar",keys_synth:"keys"};
+    let applied=0,skippedExisting=0,notLoaded=0;
+    (plan?.track_actions||[]).forEach(item=>{
+      const preset=presets[item.role];
+      if(!preset)return;
+      const fileName=String(item.file||"").split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase();
+      const track=tracks.find(candidate=>candidate.name.toLowerCase()===fileName);
+      if(!track){notLoaded++;return;}
+      if(track.plugins?.length){skippedExisting++;return;}
+      applyPluginPreset(track,preset);
+      applied++;
+    });
+    if(applied)scheduleCloudAutosave();
+    setStatus("Senior Engineer starter chains applied to "+applied+" matching track(s). "+skippedExisting+" track(s) with existing effects were left untouched; "+notLoaded+" report track(s) were not loaded in this session. Audition and adjust every chain before release.");
+  }
   function renderSeniorEngineerReport(report, downloadUrl, files){
     const panel=$('#studio-engineer-report');if(!panel)return;
     panel.hidden=false;panel.replaceChildren();
     const heading=document.createElement('h3');heading.textContent='Senior Engineer · Production review';panel.append(heading);
     const summary=document.createElement('p');
-    summary.textContent=(report.processable_asset_count||0)+' of '+(report.asset_count||0)+' audio assets are readable. '+((report.rework_queue||[]).length)+' item(s) require engineering review. Release status: HOLD until listening and sign-off.';
+    summary.textContent='Production type: '+(report.production_type||report.engineering_action_plan?.production_type||'music')+'. '+(report.processable_asset_count||0)+' of '+(report.asset_count||0)+' audio assets are readable. '+((report.rework_queue||[]).length)+' item(s) require engineering review. Release status: HOLD until listening and sign-off.';
     panel.append(summary);
     const gate=document.createElement('p');gate.className='studio-report-note';gate.textContent='Automated checks are complete, but the system does not certify artistic quality or automatically approve release.';panel.append(gate);
     const queue=Array.isArray(report.rework_queue)?report.rework_queue:[];
@@ -340,6 +359,29 @@
       queue.forEach(item=>{const li=document.createElement('li');const title=document.createElement('strong');title.textContent=(item.severity||'review').toUpperCase()+' · '+(item.file||'Session');const detail=document.createElement('p');detail.textContent=(item.issue||'Engineering review')+' — '+(item.action||'Audition this track against the reference.');li.append(title,detail);list.append(li);});
       panel.append(list);
     }else{const clear=document.createElement('p');clear.textContent='No automatic ingest blockers were detected. Complete the listening and release checks before approval.';panel.append(clear);}
+    const actionPlan=report.engineering_action_plan;
+    if(actionPlan){
+      const planDetails=document.createElement('details');planDetails.className='studio-engineer-action-plan';
+      const planSummary=document.createElement('summary');planSummary.textContent='Track-by-track engineer work order · '+((actionPlan.track_actions||[]).length)+' track(s)';planDetails.append(planSummary);
+      const planNote=document.createElement('p');planNote.textContent='Evidence-led recommendations only. No audio has been changed automatically; approve each adjustment and retain the original source.';planDetails.append(planNote);
+      (actionPlan.production_directives||report.production_directives||[]).forEach(item=>{const directive=document.createElement('p');directive.textContent='Production brief: '+item;planDetails.append(directive);});
+      if(actionPlan.timeline_alignment){
+        const alignment=document.createElement('p');alignment.textContent='Timeline check: '+actionPlan.timeline_alignment.status+' · duration spread '+(actionPlan.timeline_alignment.duration_spread_seconds??'unknown')+' seconds. '+actionPlan.timeline_alignment.note;planDetails.append(alignment);
+      }
+      (actionPlan.track_actions||[]).forEach(track=>{
+        const section=document.createElement('section'),title=document.createElement('h4'),list=document.createElement('ul');
+        title.textContent=(track.role||'Track')+' · '+track.file;section.append(title);
+        (track.actions||[]).forEach(action=>{const li=document.createElement('li');li.textContent=action;list.append(li);});
+        section.append(list);planDetails.append(section);
+      });
+      panel.append(planDetails);
+      const applyButton=document.createElement('button');
+      applyButton.type='button';applyButton.id='studio-engineer-apply-chains';
+      applyButton.className='mixer-transport-button is-primary';
+      applyButton.textContent='Apply Senior Engineer starter chains to matching tracks';
+      applyButton.addEventListener('click',()=>applySeniorEngineerStarterChains(actionPlan));
+      panel.append(applyButton);
+    }
     const assets=Array.isArray(report.assets)?report.assets:[];
     if(assets.length){const list=document.createElement('ul');assets.forEach(asset=>{const li=document.createElement('li');li.textContent=asset.file+' · '+(asset.duration_seconds||0)+' s · '+(asset.sample_rate_hz||'unknown')+' Hz · '+(asset.filename_role_hint||'unclassified');list.append(li);});panel.append(list);}
     const comparison=report.lead_vocal_comparison;
@@ -351,18 +393,25 @@
       (comparison.review_rubric||[]).forEach(item=>{const li=document.createElement('p');li.textContent='Engineer review: '+item;panel.append(li);});
     }
     if(downloadUrl){const link=document.createElement('a');link.href=downloadUrl;link.textContent='Download Senior Engineer report package';link.target='_blank';link.rel='noopener';panel.append(link);}
-    (files||[]).forEach(file=>{if(!file.streamUrl)return;const link=document.createElement('a');link.href=file.streamUrl;link.textContent='Download '+(file.stem==='fl_studio_import_map'?'FL Studio import map':file.stem==='session_manifest'?'session manifest':file.stem==='studio_report'?'full engineering report':'engineer guide');link.target='_blank';link.rel='noopener';panel.append(link);});
+    (files||[]).forEach(file=>{if(!file.streamUrl)return;const link=document.createElement('a');link.href=file.streamUrl;link.textContent='Download '+(file.stem==='fl_studio_import_map'?'FL Studio import map':file.stem==='engineering_action_plan'?'Senior Engineer action plan':file.stem==='session_manifest'?'session manifest':file.stem==='studio_report'?'full engineering report':'engineer guide');link.target='_blank';link.rel='noopener';panel.append(link);});
   }
   // Existing-stem ZIPs use the dedicated inspection processor; they are never sent through Demucs again.
   async function submitZipForEngineerReview(){
-    const file=pendingEngineerZipFile,button=$('#studio-engineer-submit');
-    if(!file){setStatus('Choose a ZIP package first.',true);return;}
+    const sourceFile=pendingEngineerZipFile,button=$('#studio-engineer-submit');
+    if(!sourceFile){setStatus('Choose a ZIP package first.',true);return;}
     if(!studioToken){setStatus('Sign in to your STEM account before sending a ZIP to the Senior Engineer.',true);$('.studio-account-fold')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
-    if(file.size>50*1024*1024){setStatus('The Senior Engineer upload limit is 50 MiB per ZIP. Split the package into smaller ZIP files.',true);return;}
+    if(sourceFile.size>50*1024*1024){setStatus('The Senior Engineer upload limit is 50 MiB per ZIP. Split the package into smaller ZIP files.',true);return;}
     if(!window.tus?.Upload){setStatus('Resumable upload support is unavailable. Refresh the Engineering Room and try again.',true);return;}
-    button.disabled=true;let reservationId=null,uploadFinalized=false;button.textContent='Preparing secure upload…';
+    if(!window.JSZip){setStatus('ZIP metadata support is unavailable. Refresh the Engineering Room and try again.',true);return;}
+    button.disabled=true;let reservationId=null,uploadFinalized=false;button.textContent='Preparing production brief…';
     try{
-      const contentType=file.type||'application/zip';
+      const productionType=$('#studio-engineer-production-type')?.value||'music';
+      const archive=await window.JSZip.loadAsync(sourceFile,{checkCRC32:true});
+      archive.file('STEM-Studio-Session/production-brief.json',JSON.stringify({schema_version:'1.0',production_type:productionType}));
+      const preparedBlob=await archive.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:1}});
+      const file=new File([preparedBlob],sourceFile.name,{type:'application/zip',lastModified:Date.now()});
+      if(file.size>50*1024*1024)throw new Error('The ZIP with its production brief exceeds 50 MiB. Split the package into smaller ZIP files.');
+      const contentType='application/zip';
       const reserveResponse=await studioApi('/api/jobs/upload-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,sizeBytes:file.size,contentType,sourceType:'zip',processor:'studio-engineer',outputFormat:'wav'})});
       const reservation=await reserveResponse.json();if(!reserveResponse.ok)throw new Error(reservation.error||reservation.message||'Could not reserve the private ZIP upload.');reservationId=reservation.id;
       if(!reservation.upload?.accessToken||!reservation.upload?.path||!reservation.upload?.bucket)throw new Error('The secure ZIP upload reservation is incomplete.');
@@ -436,25 +485,42 @@
     input.value=''; setStatus(valid.length+' track(s) added. Your progress will save automatically.');scheduleCloudAutosave();
   }
   async function refreshRecordingDevices(){
-    const button=$('#studio-mic-refresh'),select=$('#studio-record-device');
+    const button=$('#studio-mic-refresh'),inputSelect=$('#studio-record-device'),outputSelect=$('#studio-record-output-device');
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setRecordStatus('This browser does not support microphone recording. Use a current Chrome, Edge or Safari browser over HTTPS.',true);return;}
-    button.disabled=true;button.textContent='Checking microphone…';
+    button.disabled=true;button.textContent='Checking audio devices…';
     try{
       const permission=await navigator.mediaDevices.getUserMedia({audio:true});
       permission.getTracks().forEach(track=>track.stop());
-      const devices=await navigator.mediaDevices.enumerateDevices(),inputs=devices.filter(device=>device.kind==='audioinput'),selected=select.value;
-      select.replaceChildren();const fallback=document.createElement('option');fallback.value='';fallback.textContent='Default microphone';select.append(fallback);
-      inputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||'Microphone '+(index+1);select.append(option);});
-      if(selected&&inputs.some(device=>device.deviceId===selected))select.value=selected;
-      setRecordStatus(inputs.length+' microphone input(s) available. Choose the input you want to record from.');
-    }catch(error){setRecordStatus('Microphone permission was not granted: '+error.message,true);}
-    finally{button.disabled=false;button.textContent='Enable microphone & list devices';}
+      const devices=await navigator.mediaDevices.enumerateDevices();
+      const inputs=devices.filter(device=>device.kind==='audioinput'),outputs=devices.filter(device=>device.kind==='audiooutput');
+      const selectedInput=inputSelect.value,selectedOutput=outputSelect.value;
+      inputSelect.replaceChildren();const inputFallback=document.createElement('option');inputFallback.value='';inputFallback.textContent='Default microphone';inputSelect.append(inputFallback);
+      inputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||'Microphone '+(index+1);inputSelect.append(option);});
+      if(selectedInput&&inputs.some(device=>device.deviceId===selectedInput))inputSelect.value=selectedInput;
+      outputSelect.replaceChildren();const outputFallback=document.createElement('option');outputFallback.value='';outputFallback.textContent='System default output';outputSelect.append(outputFallback);
+      outputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||'Audio output '+(index+1);outputSelect.append(option);});
+      if(selectedOutput&&outputs.some(device=>device.deviceId===selectedOutput))outputSelect.value=selectedOutput;
+      const canRoute=typeof audioContext().setSinkId==='function';
+      outputSelect.disabled=!canRoute;
+      setRecordStatus(inputs.length+' microphone input(s) and '+outputs.length+' output device(s) found. '+(canRoute?'Choose your headphones in Monitor output; STEM will route the backing mix there.':'This browser cannot select an output from Web Audio. Use your operating system’s headphone output, then continue.'));
+    }catch(error){setRecordStatus('Audio-device permission or discovery failed: '+error.message,true);}
+    finally{button.disabled=false;button.textContent='Enable microphone & list audio devices';}
+  }
+  async function applyAudioOutputDevice(){
+    const select=$('#studio-record-output-device'),deviceId=select?.value||'';
+    if(!deviceId)return true;
+    const c=graph();
+    if(typeof c.setSinkId!=='function'){setRecordStatus('This browser cannot route Web Audio to a selected output. Set your headphones as the system output instead.',true);return false;}
+    await c.setSinkId(deviceId);
+    setRecordStatus('Session playback is routed to '+(select.selectedOptions[0]?.textContent||'the selected output')+'.');
+    return true;
   }
   function setRecordStatus(message,error=false){const status=$('#studio-record-status');if(status){status.textContent=message;status.classList.toggle('is-error',error);}const badge=$('#studio-record-indicator');if(badge){badge.textContent=error?'CHECK INPUT':vocalRecorder?.state==='recording'?'RECORDING':'READY';badge.classList.toggle('is-recording',vocalRecorder?.state==='recording');}}
   async function startVocalRecording(){
     if(!studioToken){setRecordStatus('Sign in to your STEM account before recording so the take can be saved to your private cloud project.',true);return;}
     if(tracks.length>=40){setRecordStatus('This project has reached the 40-track limit. Save or remove a track before recording another take.',true);return;}
-    const name=$('#studio-record-name').value.trim(),role=$('#studio-record-role').value,section=$('#studio-record-section').value,offset=Number($('#studio-record-offset').value);
+    const name=$('#studio-record-name').value.trim(),role=$('#studio-record-role').value,section=$('#studio-record-section').value,manualOffset=Number($('#studio-record-offset').value),syncToTimeline=$('#studio-record-sync').checked;
+    let offset=syncToTimeline?clamp(timelinePlayhead,0,3600):manualOffset;
     if(!name||!Number.isFinite(offset)||offset<0||offset>3600){setRecordStatus('Enter a take name and a valid timeline start position.',true);return;}
     if(!$('#studio-record-headphones').checked||!$('#studio-record-level').checked||!$('#studio-record-room').checked){setRecordStatus('Complete all three recording checks before starting: headphones, input level and quiet recording space.',true);return;}
     if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){setRecordStatus('Microphone recording is not supported in this browser. Open STEM over HTTPS in a current browser.',true);return;}
@@ -462,14 +528,24 @@
     try{
       const deviceId=$('#studio-record-device').value;
       vocalRecordStream=await navigator.mediaDevices.getUserMedia({audio:{...(deviceId?{deviceId:{exact:deviceId}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      if(!await applyAudioOutputDevice())throw new Error('Select headphones as the system output before recording.');
+      if(syncToTimeline){
+        previewTrackId=null;
+        const active=activePlaybackTracks();
+        if(!active.length)throw new Error('No backing tracks are selected for monitoring. Unmute the instrumentals/backing tracks or turn off timeline sync.');
+        await Promise.all(active.map(waitForTrackReady));
+        offset=clamp(timelinePlayhead,0,3600);
+      }
       const mimeTypes=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
       const mimeType=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
       vocalRecorder=new MediaRecorder(vocalRecordStream,mimeType?{mimeType}:undefined);vocalRecordChunks=[];
+      let discardVocalRecording=false;
       vocalRecorder.addEventListener('dataavailable',event=>{if(event.data?.size)vocalRecordChunks.push(event.data);});
       vocalRecorder.addEventListener('error',event=>setRecordStatus('Recording error: '+(event.error?.message||'microphone capture failed'),true),{once:true});
       vocalRecordStartedAt=Date.now();vocalRecorder.addEventListener('stop',async()=>{
         clearInterval(vocalRecordClock);vocalRecordClock=null;
         vocalRecordStream?.getTracks().forEach(track=>track.stop());vocalRecordStream=null;
+        if(discardVocalRecording){discardVocalRecording=false;vocalRecordChunks=[];return;}
         const blob=new Blob(vocalRecordChunks,{type:vocalRecorder?.mimeType||vocalRecordChunks[0]?.type||'audio/webm'});
         vocalRecordChunks=[];
         if(!blob.size){setRecordStatus('No audio data was captured. Check the microphone permission and try again.',true);return;}
@@ -492,7 +568,14 @@
         $('#studio-record-start').disabled=false;$('#studio-record-stop').disabled=true;
       },{once:true});
       vocalRecorder.start(250);$('#studio-record-stop').disabled=false;
-      setRecordStatus('Recording… speak or sing into your selected microphone. Press Stop & add take when finished.');
+      if(syncToTimeline&&playbackMode!=='session'){
+        await playAll();
+        if(playbackMode!=='session'){
+          discardVocalRecording=true;vocalRecorder.stop();
+          throw new Error('The selected backing tracks could not start. Check the timeline playback and try recording again.');
+        }
+      }
+      setRecordStatus(syncToTimeline?'Recording with the selected timeline mix in your headphone output. The microphone is captured separately, and the take is aligned to the playhead. Press Stop & add take when finished.':'Recording microphone only at the manually selected timeline offset. Press Stop & add take when finished.');
       vocalRecordClock=setInterval(()=>{const seconds=Math.floor((Date.now()-vocalRecordStartedAt)/1000);$('#studio-record-indicator').textContent='REC '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');},500);
     }catch(error){
       vocalRecordStream?.getTracks().forEach(track=>track.stop());vocalRecordStream=null;button.disabled=false;
@@ -1482,7 +1565,7 @@
   // same-origin handoff so a same-tab return from separation.html does not lose
   // the newly generated tracks. Signed stream URLs last one hour.
   const resumeProjectId=null;
-  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
+  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate,setAudioOutputDevice:applyAudioOutputDevice};
   try{
     const raw=localStorage.getItem('stemPendingSeparationHandoff');
     if(raw){
