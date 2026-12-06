@@ -109,6 +109,14 @@ function assetUrl(value) {
   return /^https?:\/\//i.test(path) ? path : apiBase + path;
 }
 
+// Signed Supabase URLs already contain a token query parameter. Use URLSearchParams
+// so the download flag is appended correctly instead of corrupting that token.
+function downloadAssetUrl(value) {
+  const url = new URL(assetUrl(value), window.location.href);
+  url.searchParams.set('download', '1');
+  return url.toString();
+}
+
 async function checkService() {
   if (!apiBase) {
     setServiceState(false, 'The secure STEM processing API is not configured.');
@@ -696,8 +704,7 @@ function renderStudioQc(data){
     const sub=document.createElement('h4');sub.textContent='Vocal composites';panel.append(sub);
     const list=document.createElement('div');list.className='studio-server-assets';
     assets.forEach(asset=>{
-      const link=document.createElement('a');link.href=assetUrl(asset.streamUrl)+'?download=1';
-      if(!asset.streamUrl&&asset.downloadUrl)link.href=asset.downloadUrl;
+      const link=document.createElement('a');link.href=downloadAssetUrl(asset.streamUrl || asset.downloadUrl);
       link.textContent=String(asset.fileName||'Vocal composite').split('/').pop()+' · Download WAV';
       link.className='secondary result-download';list.append(link);
     });
@@ -983,7 +990,7 @@ async function loadResults(id) {
       const footer = document.createElement('div');
       footer.className = 'mixer-channel-footer';
       const download = document.createElement('a');
-      download.href = (String(item.streamUrl).startsWith('http') ? item.streamUrl : assetUrl(item.streamUrl)) + '?download=1';
+      download.href = downloadAssetUrl(item.streamUrl);
       download.download = item.fileName || (item.stem + '.' + data.outputFormat);
       download.textContent = 'Download stem ↓';
       footer.append(download);
@@ -1008,7 +1015,7 @@ async function loadResults(id) {
     meta.textContent = [item.track, (Number(item.sizeBytes || 0) / 1048576).toFixed(1) + ' MB', fileFormat].filter(Boolean).join(' · ');
     const download = document.createElement('a');
     download.className = 'secondary result-download';
-    download.href = assetUrl(item.streamUrl) + '?download=1';
+    download.href = downloadAssetUrl(item.streamUrl);
     download.download = item.fileName || (item.stem + '.' + data.outputFormat);
     download.textContent = 'Download ' + fileFormat;
     card.append(title, meta, download);
