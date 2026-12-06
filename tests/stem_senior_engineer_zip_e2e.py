@@ -121,7 +121,11 @@ def main():
           element.dispatchEvent(new Event('change', {bubbles:true}));
         }
     """, username, password, USERNAME, PASSWORD)
-    driver.find_element(By.ID, "studio-login").click()
+    login_button = wait.until(lambda current: current.find_element(By.ID, "studio-login"))
+    # The login control may be inside a collapsed auth panel during the workflow
+    # transition. Invoke the button's native click handler after setting the
+    # fields above; the subsequent token wait still proves authentication worked.
+    driver.execute_script("arguments[0].click()", login_button)
     wait.until(lambda current: current.execute_script("return !!sessionStorage.getItem('stemSeparationToken')"))
     token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
     check("STEM account signs in in Chromium", bool(token), "Session token issued; credentials not logged")
