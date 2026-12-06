@@ -351,11 +351,11 @@
     if(!studioToken){setStatus('Sign in to your STEM account before sending a ZIP to the Senior Engineer.',true);$('.studio-account-fold')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
     if(file.size>50*1024*1024){setStatus('The Senior Engineer upload limit is 50 MiB per ZIP. Split the package into smaller ZIP files.',true);return;}
     if(!window.tus?.Upload){setStatus('Resumable upload support is unavailable. Refresh the Engineering Room and try again.',true);return;}
-    button.disabled=true;const original=button.textContent;button.textContent='Preparing secure upload…';
+    button.disabled=true;let reservationId=null,uploadFinalized=false;button.textContent='Preparing secure upload…';
     try{
       const contentType=file.type||'application/zip';
       const reserveResponse=await studioApi('/api/jobs/upload-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,sizeBytes:file.size,contentType,sourceType:'zip',processor:'studio-engineer',outputFormat:'wav'})});
-      const reservation=await reserveResponse.json();if(!reserveResponse.ok)throw new Error(reservation.error||reservation.message||'Could not reserve the private ZIP upload.');
+      const reservation=await reserveResponse.json();if(!reserveResponse.ok)throw new Error(reservation.error||reservation.message||'Could not reserve the private ZIP upload.');reservationId=reservation.id;
       if(!reservation.upload?.accessToken||!reservation.upload?.path||!reservation.upload?.bucket)throw new Error('The secure ZIP upload reservation is incomplete.');
       button.textContent='Uploading ZIP…';
       await new Promise((resolve,reject)=>{
@@ -363,7 +363,7 @@
         upload.start();
       });
       const finalizeResponse=await studioApi('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:reservation.id,key:reservation.key,name:file.name,sizeBytes:file.size,contentType,sourceType:'zip',processor:'studio-engineer',outputFormat:'wav'})});
-      const finalized=await finalizeResponse.json();if(!finalizeResponse.ok)throw new Error(finalized.error||finalized.message||'The ZIP upload could not be queued.');
+      const finalized=await finalizeResponse.json();if(!finalizeResponse.ok)throw new Error(finalized.error||finalized.message||'The ZIP upload could not be queued.');uploadFinalized=true;
       const jobId=finalized.id||reservation.id;button.textContent='Senior Engineer reviewing…';setStatus('ZIP uploaded privately. The Senior Engineer is inspecting the existing stems without re-separating them.');
       const deadline=Date.now()+45*60*1000;
       while(Date.now()<deadline){
@@ -383,7 +383,7 @@
         if(status.message)setStatus(status.message);
       }
       throw new Error('The Senior Engineer review is taking longer than expected. Your job remains in the private job queue.');
-    }catch(error){setStatus('Senior Engineer ZIP review failed: '+error.message,true);button.textContent='Retry Senior Engineer review';button.disabled=false;}
+    }catch(error){if(reservationId&&!uploadFinalized){try{await studioApi('/api/jobs/'+encodeURIComponent(reservationId)+'/abort',{method:'POST'});}catch(_){}}setStatus('Senior Engineer ZIP review failed: '+error.message,true);button.textContent='Retry Senior Engineer review';button.disabled=false;}
   }
   async function importProductionZip(file){
     if(!window.JSZip){setStatus('ZIP support could not load. Check your internet connection and refresh the page, or extract the ZIP and add its audio files individually.',true);return;}
