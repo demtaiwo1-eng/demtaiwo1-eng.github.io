@@ -73,7 +73,7 @@ def wait_for_release():
                 studio_script = requests.get(BASE + "studio-engine.js", params={"v": release}, timeout=30)
                 if (app_script.ok and studio_script.ok and
                     "api/jobs/upload-url" in app_script.text and
-                    "storage/v1/object/upload/sign/" in app_script.text and
+                    "storage/v1/upload/resumable" in app_script.text and
                     "lead_vocals" in studio_script.text and
                     "backing_vocals" in studio_script.text):
                     report["release"] = release
@@ -97,11 +97,11 @@ def download_sample():
     path = ARTIFACTS / "stem-real-vocal-source.ogg"
     subprocess.run([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(original), "-t", "30", "-ac", "2", "-ar", "44100",
-        "-c:a", "libvorbis", "-q:a", "4", str(path)
+        "-i", str(original), "-t", "40", "-ac", "2", "-ar", "44100",
+        "-c:a", "pcm_s16le", str(path)
     ], check=True)
-    check("Real vocal excerpt prepared for CPU test", path.is_file() and path.stat().st_size > 50_000,
-          f"{path.stat().st_size if path.exists() else 0} bytes, 30 seconds")
+    check("Real vocal WAV prepared to exercise multi-chunk upload", path.is_file() and path.stat().st_size > 50_000,
+          f"{path.stat().st_size if path.exists() else 0} bytes, 40 seconds")
     return path
 
 
