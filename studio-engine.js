@@ -519,7 +519,8 @@
   async function startVocalRecording(){
     if(!studioToken){setRecordStatus('Sign in to your STEM account before recording so the take can be saved to your private cloud project.',true);return;}
     if(tracks.length>=40){setRecordStatus('This project has reached the 40-track limit. Save or remove a track before recording another take.',true);return;}
-    const name=$('#studio-record-name').value.trim(),role=$('#studio-record-role').value,section=$('#studio-record-section').value,manualOffset=Number($('#studio-record-offset').value),syncToTimeline=$('#studio-record-sync').checked,offset=syncToTimeline?clamp(timelinePlayhead,0,3600):manualOffset;
+    const name=$('#studio-record-name').value.trim(),role=$('#studio-record-role').value,section=$('#studio-record-section').value,manualOffset=Number($('#studio-record-offset').value),syncToTimeline=$('#studio-record-sync').checked;
+    let offset=syncToTimeline?clamp(timelinePlayhead,0,3600):manualOffset;
     if(!name||!Number.isFinite(offset)||offset<0||offset>3600){setRecordStatus('Enter a take name and a valid timeline start position.',true);return;}
     if(!$('#studio-record-headphones').checked||!$('#studio-record-level').checked||!$('#studio-record-room').checked){setRecordStatus('Complete all three recording checks before starting: headphones, input level and quiet recording space.',true);return;}
     if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){setRecordStatus('Microphone recording is not supported in this browser. Open STEM over HTTPS in a current browser.',true);return;}
@@ -529,20 +530,22 @@
       vocalRecordStream=await navigator.mediaDevices.getUserMedia({audio:{...(deviceId?{deviceId:{exact:deviceId}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
       if(!await applyAudioOutputDevice())throw new Error('Select headphones as the system output before recording.');
       if(syncToTimeline){
+        previewTrackId=null;
         const active=activePlaybackTracks();
         if(!active.length)throw new Error('No backing tracks are selected for monitoring. Unmute the instrumentals/backing tracks or turn off timeline sync.');
         await Promise.all(active.map(waitForTrackReady));
-        if(playbackMode!=='session'&&playbackMode!=='preview')await playAll();
-        if(playbackMode!=='session'&&playbackMode!=='preview')throw new Error('The selected backing tracks could not start. Check the timeline playback first.');
+        offset=clamp(timelinePlayhead,0,3600);
       }
       const mimeTypes=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
       const mimeType=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
       vocalRecorder=new MediaRecorder(vocalRecordStream,mimeType?{mimeType}:undefined);vocalRecordChunks=[];
+      let discardVocalRecording=false;
       vocalRecorder.addEventListener('dataavailable',event=>{if(event.data?.size)vocalRecordChunks.push(event.data);});
       vocalRecorder.addEventListener('error',event=>setRecordStatus('Recording error: '+(event.error?.message||'microphone capture failed'),true),{once:true});
       vocalRecordStartedAt=Date.now();vocalRecorder.addEventListener('stop',async()=>{
         clearInterval(vocalRecordClock);vocalRecordClock=null;
         vocalRecordStream?.getTracks().forEach(track=>track.stop());vocalRecordStream=null;
+        if(discardVocalRecording){discardVocalRecording=false;vocalRecordChunks=[];return;}
         const blob=new Blob(vocalRecordChunks,{type:vocalRecorder?.mimeType||vocalRecordChunks[0]?.type||'audio/webm'});
         vocalRecordChunks=[];
         if(!blob.size){setRecordStatus('No audio data was captured. Check the microphone permission and try again.',true);return;}
@@ -565,7 +568,14 @@
         $('#studio-record-start').disabled=false;$('#studio-record-stop').disabled=true;
       },{once:true});
       vocalRecorder.start(250);$('#studio-record-stop').disabled=false;
-      setRecordStatus(syncToTimeline?'Recording with the selected timeline mix in your headphone output. Your microphone is captured separately; the backing mix is not intentionally written into the vocal take. Press Stop & add take when finished.':'Recording microphone only at the manually selected timeline offset. Press Stop & add take when finished.');
+      if(syncToTimeline&&playbackMode!=='session'){
+        await playAll();
+        if(playbackMode!=='session'){
+          discardVocalRecording=true;vocalRecorder.stop();
+          throw new Error('The selected backing tracks could not start. Check the timeline playback and try recording again.');
+        }
+      }
+      setRecordStatus(syncToTimeline?'Recording with the selected timeline mix in your headphone output. The microphone is captured separately, and the take is aligned to the playhead. Press Stop & add take when finished.':'Recording microphone only at the manually selected timeline offset. Press Stop & add take when finished.');
       vocalRecordClock=setInterval(()=>{const seconds=Math.floor((Date.now()-vocalRecordStartedAt)/1000);$('#studio-record-indicator').textContent='REC '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');},500);
     }catch(error){
       vocalRecordStream?.getTracks().forEach(track=>track.stop());vocalRecordStream=null;button.disabled=false;
