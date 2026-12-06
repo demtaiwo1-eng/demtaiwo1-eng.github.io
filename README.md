@@ -15,7 +15,7 @@ After import, organise vocal roles and song sections, build choir and chorus com
 
 ## Post-production and artist vocal booth
 
-The Engineering Room can import a supplied production ZIP locally into independent timeline tracks, then submit the same package to the private Senior Engineer processor for a server-side asset inspection and track-by-track work order. The report includes role hints, duration/sample-rate checks, loudness/peak measurements where available, a rework queue and a lead-vocal A/B review rubric. The report does not invent subjective quality scores or certify a release.
+The Engineering Room can import a supplied production ZIP locally into independent timeline tracks, then submit the same package to the private Senior Engineer processor for a server-side asset inspection and track-by-track work order. The submission includes a production brief for music, advertisement/commercial, jingle/sonic branding, voiceover/narration, podcast/spoken audio or other production. The report includes role hints, duration/sample-rate checks, loudness/peak measurements where available, a rework queue and a lead-vocal A/B review rubric. The report does not invent subjective quality scores or certify a release.
 
 When the report is available, the engineer can apply conservative built-in starter effect chains to matching imported tracks. Tracks that already contain insert effects are left untouched. These are editable starting points: audition, adjust and re-check the mix; the original source files remain available.
 
