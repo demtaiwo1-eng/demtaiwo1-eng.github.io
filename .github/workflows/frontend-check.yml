@@ -55,7 +55,7 @@ jobs:
             'value="lead"', 'value="backing"', 'value="chorus"', 'value="bridge"',
             'studio-console-nav', 'data-console-panel="instruments"', 'data-console-panel="vocals"', 'data-console-panel="master"',
             'studio-output-meter-fill', 'function showConsole', 'function filterTrackLists', 'encodeWav(b,depth)',
-            'function analyzeSources', 'function runQC', 'function buildVocalComposite', 'studio-final-approval', 'lastQcPassed',
+            'function analyzeSources', 'function runQC', 'function buildVocalComposite', 'function encodeMp3', 'new window.lamejs.Mp3Encoder', 'FINAL_MASTER_320kbps.mp3', 'studio-final-approval', 'lastQcPassed',
             'reviewRendered', 'exportReviewMix', 'updateFinalGateStatus', 'setEngineeringGate', 'engineeringGateReviewed',
             'engineeringGateTotal', 'data-engineering-check', 'peakDb<=-1.0', 'Final export is locked',
             'studio-build-choir', 'studio-build-chorus', "const label=kind==='choir'?'choir':'chorus'",
