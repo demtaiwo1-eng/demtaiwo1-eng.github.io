@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stem-senior-engineer-zip-e2e
+  group: stem-senior-engineer-zip-e2e-v2
   cancel-in-progress: false
 
 jobs:
