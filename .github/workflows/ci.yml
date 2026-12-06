@@ -78,7 +78,9 @@ jobs:
             'studio-record-sync',
             'function applyAudioOutputDevice()',
             'setAudioOutputDevice:applyAudioOutputDevice',
-            'await playAll()'
+            'await playAll()',
+            'Track-by-track engineer work order',
+            'engineering_action_plan'
           ]) assert.ok(studio.includes(marker), 'Missing headphone-monitor / synced vocal-recording feature: ' + marker);
           console.log('Headphone output routing and timeline-synchronised vocal recording contract passed.');
           NODE
