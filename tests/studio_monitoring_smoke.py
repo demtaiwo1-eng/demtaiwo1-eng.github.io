@@ -46,23 +46,28 @@ def main():
         options.add_argument("--autoplay-policy=no-user-gesture-required")
         driver = webdriver.Chrome(options=options)
         try:
-            driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
-                const C = window.AudioContext || window.webkitAudioContext;
-                if (C && !C.prototype.setSinkId) {
-                    C.prototype.setSinkId = async function(deviceId) { window.__stemSinkId = deviceId; };
-                }
-                if (navigator.mediaDevices) {
-                    navigator.mediaDevices.getUserMedia = async () => new MediaStream();
-                    navigator.mediaDevices.enumerateDevices = async () => [
-                        {kind:'audioinput', deviceId:'mic-test', label:'Test microphone', groupId:'stem-test'},
-                        {kind:'audiooutput', deviceId:'headphones-test', label:'Test headphones', groupId:'stem-test'}
-                    ];
-                }
-            """})
             wait = WebDriverWait(driver, 90)
             driver.get(BASE + "engineering-room.html")
             wait.until(lambda current: current.find_element(By.ID, "studio-zip"))
             wait.until(lambda current: current.execute_script("return !!window.JSZip && !!window.STEMStudio"))
+            driver.execute_script("""
+                const C = window.AudioContext || window.webkitAudioContext;
+                Object.defineProperty(C.prototype, 'setSinkId', {
+                    configurable: true,
+                    value: async function(deviceId) { window.__stemSinkId = deviceId; }
+                });
+                Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+                    configurable: true,
+                    value: async () => new MediaStream()
+                });
+                Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+                    configurable: true,
+                    value: async () => [
+                        {kind:'audioinput', deviceId:'mic-test', label:'Test microphone', groupId:'stem-test'},
+                        {kind:'audiooutput', deviceId:'headphones-test', label:'Test headphones', groupId:'stem-test'}
+                    ]
+                });
+            """)
             profile_values = [option.get_attribute("value") for option in driver.find_elements(By.CSS_SELECTOR, "#studio-engineer-production-type option")]
             assert {"music", "advertisement", "jingle", "voiceover", "podcast"}.issubset(set(profile_values)), profile_values
             driver.find_element(By.CSS_SELECTOR, '.studio-workflow-step[data-workflow-step="vocals"]').click()
