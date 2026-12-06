@@ -896,3 +896,5 @@ footer{max-width:1440px;margin:0 auto}
 .studio-engineer-action-plan li{margin:6px 0}
 
 .studio-record-output{display:grid;gap:6px;margin:10px 0;color:var(--text,#f3f6fb);font-weight:650}
+
+#studio-engineer-apply-chains{margin:12px 0;min-height:46px;max-width:100%;white-space:normal}
