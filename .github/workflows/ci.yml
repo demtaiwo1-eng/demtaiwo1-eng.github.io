@@ -86,5 +86,10 @@ jobs:
             'studio-engineer-production-type',
             'production-brief.json'
           ]) assert.ok(studio.includes(marker), 'Missing headphone-monitor / synced vocal-recording feature: ' + marker);
+          const recordStart = studio.indexOf('async function startVocalRecording');
+          const recorderStart = studio.indexOf('vocalRecorder.start(250)', recordStart);
+          const monitorPlaybackStart = studio.indexOf('await playAll()', recordStart);
+          assert.ok(recordStart >= 0 && recorderStart > recordStart && monitorPlaybackStart > recorderStart,
+            'The microphone recorder must start before synced backing playback to preserve the timeline pre-roll.');
           console.log('Headphone output routing and timeline-synchronised vocal recording contract passed.');
           NODE
