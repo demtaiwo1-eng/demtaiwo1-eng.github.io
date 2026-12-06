@@ -353,6 +353,7 @@
     if(downloadUrl){const link=document.createElement('a');link.href=downloadUrl;link.textContent='Download Senior Engineer report package';link.target='_blank';link.rel='noopener';panel.append(link);}
     (files||[]).forEach(file=>{if(!file.streamUrl)return;const link=document.createElement('a');link.href=file.streamUrl;link.textContent='Download '+(file.stem==='fl_studio_import_map'?'FL Studio import map':file.stem==='session_manifest'?'session manifest':file.stem==='studio_report'?'full engineering report':'engineer guide');link.target='_blank';link.rel='noopener';panel.append(link);});
   }
+  // Existing-stem ZIPs use the dedicated inspection processor; they are never sent through Demucs again.
   async function submitZipForEngineerReview(){
     const file=pendingEngineerZipFile,button=$('#studio-engineer-submit');
     if(!file){setStatus('Choose a ZIP package first.',true);return;}
