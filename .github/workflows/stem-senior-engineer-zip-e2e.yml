@@ -32,6 +32,25 @@ jobs:
           sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
           python -m pip install requests selenium
+      - name: Wait for the exact GitHub Pages release
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA:0:12}"
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error "${STEM_BASE_URL}engineering-room.html?release=${short}" -o /tmp/stem-engineering-room.html &&
+               grep -q "v=${short}" /tmp/stem-engineering-room.html &&
+               curl --fail --silent --show-error "${STEM_BASE_URL}studio-engine.js?v=${short}" -o /tmp/studio-engine.js &&
+               grep -q "studio-engineer-submit" /tmp/studio-engine.js; then
+              echo "Live Engineering Room is serving the Senior Engineer ZIP workflow in release ${short}."
+              exit 0
+            fi
+            echo "Waiting for exact Pages release ${short} (${attempt}/60)…"
+            sleep 5
+          done
+          echo "::error::The exact Senior Engineer release did not reach GitHub Pages."
+          exit 1
       - name: Verify ZIP review through Chromium and Selenium
         env:
           STEM_API_BASE: https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api

@@ -91,7 +91,7 @@ def main():
     driver = webdriver.Chrome(options=options)
     wait = WebDriverWait(driver, 120)
     driver.get(BASE + "engineering-room.html")
-    wait.until(lambda current: "studio-engineer-submit" in current.page_source)
+    wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit"))
 
     username = wait.until(lambda current: current.find_element(By.ID, "studio-login-user"))
     password = driver.find_element(By.ID, "studio-login-pass")
@@ -170,6 +170,7 @@ if __name__ == "__main__":
         if driver:
             try:
                 driver.save_screenshot(str(ARTIFACTS / "senior-engineer-zip-failure.png"))
+                (ARTIFACTS / "senior-engineer-zip-failure.html").write_text(driver.page_source, encoding="utf-8")
             except Exception:
                 pass
         raise
