@@ -11,7 +11,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlparse
 import wave
 
 import requests
@@ -35,6 +35,8 @@ EXPECTED = {
 }
 ARTIFACTS = Path("artifacts")
 ARTIFACTS.mkdir(exist_ok=True)
+BROWSER_DOWNLOADS = ARTIFACTS / "browser-downloads"
+BROWSER_DOWNLOADS.mkdir(exist_ok=True)
 session = requests.Session()
 session.headers.update({"apikey": PUBLIC_KEY, "Origin": ORIGIN, "User-Agent": "STEM-vocal-upload-e2e/1.0"})
 job_id = None
@@ -146,7 +148,17 @@ def browser_upload(sample_path):
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--window-size=1440,1100")
+    options.add_experimental_option("prefs", {
+        "download.default_directory": str(BROWSER_DOWNLOADS.resolve()),
+        "download.prompt_for_download": False,
+        "download.directory_upgrade": True,
+        "safebrowsing.enabled": True,
+    })
     driver = webdriver.Chrome(options=options)
+    driver.execute_cdp_cmd("Page.setDownloadBehavior", {
+        "behavior": "allow",
+        "downloadPath": str(BROWSER_DOWNLOADS.resolve()),
+    })
     wait = WebDriverWait(driver, 120)
     driver.get(BASE + "separation.html")
 
@@ -238,6 +250,35 @@ def wait_for_processing_and_download():
     result_data = results_response.json()
     files = result_data.get("files") or []
     stems = {str(item.get("stem", "")).lower() for item in files}
+    wait = WebDriverWait(driver, 180)
+    download_links = wait.until(lambda current: [
+        link for link in current.find_elements(By.CSS_SELECTOR, "#results-panel a.result-download")
+        if link.is_displayed()
+    ] if len(current.find_elements(By.CSS_SELECTOR, "#results-panel a.result-download")) >= 10 else False)
+    check("Browser displays individual clickable stem download links", len(download_links) >= 10,
+          str(len(download_links)) + " individual stem links")
+    first_link = download_links[0]
+    signed_url = urlparse(first_link.get_attribute("href"))
+    query = parse_qs(signed_url.query)
+    check("Download link preserves its Supabase token and download flag",
+          bool(query.get("token")) and query.get("download") == ["1"],
+          "Signed URL query parameters retained")
+    first_link.click()
+    deadline = time.time() + 90
+    downloaded = None
+    while time.time() < deadline:
+        candidates = [path for path in BROWSER_DOWNLOADS.iterdir()
+                      if path.is_file() and not path.name.endswith(".crdownload")]
+        if candidates:
+            downloaded = max(candidates, key=lambda path: path.stat().st_mtime)
+            break
+        time.sleep(1)
+    check("Clicking an individual stem download saves a local file",
+          bool(downloaded and downloaded.exists()),
+          str(downloaded.name if downloaded else "No browser download detected"))
+    check("Downloaded stem is a valid WAV file",
+          bool(downloaded and downloaded.stat().st_size > 44 and downloaded.read_bytes()[:4] == b"RIFF"),
+          str(downloaded.stat().st_size if downloaded else 0) + " bytes")
     check("All original six stems and four specialist vocal layers exist",
           EXPECTED.issubset(stems),
           "missing=" + ", ".join(sorted(EXPECTED - stems)) + "; received=" + ", ".join(sorted(stems)))
