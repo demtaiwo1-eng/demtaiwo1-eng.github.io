@@ -551,7 +551,7 @@ function downloadFileName(item, outputFormat) {
   const type = String(item.contentType || '').toLowerCase();
   const ext = type === 'audio/mpeg' ? 'mp3' : type === 'audio/wav' ? 'wav'
     : (String(item.fileName || '').match(/\.([a-z0-9]+)$/i)?.[1] || outputFormat || 'wav').toLowerCase();
-  const raw = String(item.fileName || '').split('/').pop().split('\\\\').pop();
+  const raw = String(item.fileName || '').replace(/^.*[\\/]/, '');
   const stemName = raw.replace(/\.[^.]+$/, '') || [item.track, item.stem].filter(Boolean).join('_') || 'stem';
   return stemName.replace(/[^a-z0-9._-]+/gi, '_') + '.' + ext;
 }
