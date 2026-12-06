@@ -70,7 +70,7 @@ def make_test_zip():
         ("artist_rerecord_lead_vocals.wav", 494),
         ("drums.wav", 110),
     ]
-    zip_path = ARTIFACTS / "senior-engineer-session.zip"
+    zip_path = ARTIFACTS / ("senior-engineer-session-" + str(time.time_ns()) + ".zip")
     for name, frequency in files:
         write_wav(folder / name, frequency)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
