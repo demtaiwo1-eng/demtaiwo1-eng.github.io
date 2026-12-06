@@ -92,6 +92,15 @@ def main():
     wait = WebDriverWait(driver, 120)
     driver.get(BASE + "engineering-room.html")
     wait.until(lambda current: current.find_element(By.ID, "studio-engineer-submit"))
+    check("Vocal booth exposes headphone output selection",
+          driver.find_element(By.ID, "studio-record-output-device").is_displayed(),
+          "Audio output can be selected separately from the microphone input")
+    check("Vocal booth supports timeline-synchronised recording",
+          driver.find_element(By.ID, "studio-record-sync").is_selected(),
+          "Selected backing tracks play while the microphone is captured separately")
+    check("Studio API exposes output routing",
+          driver.execute_script("return typeof window.STEMStudio?.setAudioOutputDevice === 'function'"),
+          "AudioContext output routing is exposed for browser-supported devices")
 
     username = wait.until(lambda current: current.find_element(By.ID, "studio-login-user"))
     password = driver.find_element(By.ID, "studio-login-pass")
