@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           for attempt in $(seq 1 60); do
             if curl --fail --silent --show-error "${STEM_BASE_URL}engineering-room.html?release-check=${GITHUB_RUN_ID}" -o /tmp/stem-engineering-room.html; then
-              asset_version="$(grep -oE 'studio-engine\\.js\\?v=[a-f0-9]{12}' /tmp/stem-engineering-room.html | head -n1 | cut -d= -f2 || true)"
+              asset_version="$(grep -oE 'studio-engine\.js\?v=[a-f0-9]{12}' /tmp/stem-engineering-room.html | head -n1 | cut -d= -f2 || true)"
               if [ -n "$asset_version" ] &&
                  curl --fail --silent --show-error "${STEM_BASE_URL}studio-engine.js?v=${asset_version}" -o /tmp/studio-engine.js &&
                  grep -q "studio-engineer-submit" /tmp/studio-engine.js; then
