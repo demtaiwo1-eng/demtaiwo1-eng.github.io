@@ -162,8 +162,10 @@ def main():
     result_data = result_response.json()
     stems = {item.get("stem") for item in result_data.get("files", [])}
     check("Engineer report, session manifest and FL Studio import map are downloadable",
-          {"studio_report", "session_manifest", "fl_studio_import_map", "engineer_guide"}.issubset(stems),
+          {"studio_report", "engineering_action_plan", "session_manifest", "fl_studio_import_map", "engineer_guide"}.issubset(stems),
           str(sorted(stems)))
+    wait.until(lambda current: "Production type: music" in current.page_source)
+    check("Senior Engineer receives the selected music production profile", True)
     wait.until(lambda current: "Lead vocal reference comparison" in current.page_source)
     check("Chromium displays the lead-vocal comparison panel", True)
     wait.until(lambda current: "Track-by-track engineer work order" in current.page_source)
