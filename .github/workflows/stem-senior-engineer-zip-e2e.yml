@@ -1,6 +1,12 @@
 name: STEM Senior Engineer ZIP and post-production verification
 
 on:
+  pull_request:
+    paths:
+      - 'studio-engine.js'
+      - 'engineering-room.html'
+      - 'tests/stem_senior_engineer_zip_e2e.py'
+      - '.github/workflows/stem-senior-engineer-zip-e2e.yml'
   push:
     branches: [main]
     paths:
