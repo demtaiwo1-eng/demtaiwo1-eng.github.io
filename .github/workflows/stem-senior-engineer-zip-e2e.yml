@@ -1,0 +1,50 @@
+name: STEM Senior Engineer ZIP and post-production verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'studio-engine.js'
+      - 'engineering-room.html'
+      - 'tests/stem_senior_engineer_zip_e2e.py'
+      - '.github/workflows/stem-senior-engineer-zip-e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stem-senior-engineer-zip-e2e
+  cancel-in-progress: false
+
+jobs:
+  browser-zip-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium dependencies and test packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium-browser ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install requests selenium
+      - name: Verify ZIP review through Chromium and Selenium
+        env:
+          STEM_API_BASE: https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api
+          STEM_SUPABASE_KEY: sb_publishable_g87GblqXdWCxKLbxkI6i6w_Tn_En2sR
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/stem_senior_engineer_zip_e2e.py
+      - name: Upload browser report and screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stem-senior-engineer-zip-e2e
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
