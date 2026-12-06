@@ -43,8 +43,8 @@
           <details class="studio-record-options"><summary>More recording settings</summary><label><span>Voice part · optional</span><select id="studio-record-role"><option value="lead">Lead vocal</option><option value="harmony">Double / harmony</option><option value="backing">Backing vocal / choir</option><option value="adlib">Ad-libs / fills</option><option value="full">Full vocal / reference</option></select></label>
           <label><span>Song section · optional</span><select id="studio-record-section"><option value="verse1">Verse 1</option><option value="chorus">Chorus / hook</option><option value="verse2">Verse 2</option><option value="prechorus">Pre-chorus</option><option value="bridge">Bridge</option><option value="intro">Intro</option><option value="finalchorus">Final chorus</option><option value="outro">Outro</option><option value="full">Full song</option></select></label>
           <label><span>Microphone input</span><select id="studio-record-device"><option value="">Default microphone</option></select></label>
-          <label><span>Headphone / monitor output</span><select id="studio-record-output-device"><option value="">System default output</option></select></label>
           <label><span>Start time · seconds (manual if sync is off)</span><input id="studio-record-offset" type="number" min="0" max="3600" step="0.01" value="0"></label></details>
+          <label class="studio-record-output"><span>Headphone / monitor output</span><select id="studio-record-output-device"><option value="">System default output</option></select></label>
         </div>
         <label class="studio-record-sync"><input id="studio-record-sync" type="checkbox" checked> Play the selected instrumental / backing tracks while recording and align my take to the current timeline playhead</label>
         <details class="studio-record-checks"><summary>Quick recording tips</summary>
