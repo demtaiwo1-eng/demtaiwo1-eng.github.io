@@ -82,7 +82,9 @@ jobs:
             'Track-by-track engineer work order',
             'engineering_action_plan',
             'studio-engineer-apply-chains',
-            'applySeniorEngineerStarterChains'
+            'applySeniorEngineerStarterChains',
+            'studio-engineer-production-type',
+            'production-brief.json'
           ]) assert.ok(studio.includes(marker), 'Missing headphone-monitor / synced vocal-recording feature: ' + marker);
           console.log('Headphone output routing and timeline-synchronised vocal recording contract passed.');
           NODE
