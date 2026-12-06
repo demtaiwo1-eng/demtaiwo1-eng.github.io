@@ -56,7 +56,6 @@ jobs:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
-          STEM_TEST_EXISTING_JOB_ID: 91f601b2-eb4c-4e30-9173-2a81b2a293e5
         run: python tests/stem_real_audio_upload.py
 
       - name: Upload real-audio test report and browser evidence
