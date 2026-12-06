@@ -81,6 +81,21 @@
         <button class="primary" id="submit-btn" type="submit" disabled>Upload audio <span>→</span></button>
       </form>
 
+      <section class="suno-import-card" aria-labelledby="suno-import-heading">
+        <div class="suno-import-heading">
+          <span class="suno-import-icon" aria-hidden="true">♫</span>
+          <div><div class="eyebrow">ANOTHER WAY TO ADD AUDIO</div><h2 id="suno-import-heading">Import from a Suno link</h2></div>
+        </div>
+        <p>Paste an individual public Suno song or share link. STEM will retrieve the accessible MP3 and add it to your private separation queue.</p>
+        <form id="suno-import-form">
+          <label for="suno-song-url">Suno song or share URL</label>
+          <input id="suno-song-url" name="sunoUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://suno.com/song/… or https://suno.com/s/…" maxlength="2048" required>
+          <label class="suno-rights-confirm"><input id="suno-rights-confirm" type="checkbox" required> I own this song or have permission to download and process it.</label>
+          <button class="primary suno-import-button" id="suno-import-btn" type="submit" disabled>Import Suno audio <span>→</span></button>
+          <p class="suno-import-status" id="suno-import-status" role="status" aria-live="polite">Public Suno song/share links only. Private or restricted songs cannot be imported. Maximum audio size: 50 MiB.</p>
+        </form>
+      </section>
+
       <div class="job" id="job" hidden aria-live="polite">
         <div class="job-top">
           <div><div class="eyebrow">02 / PROCESSING</div><h3 id="job-title">Preparing your stems</h3></div>
