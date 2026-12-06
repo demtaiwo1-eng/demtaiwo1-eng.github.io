@@ -175,7 +175,7 @@ drop.addEventListener('drop', event => {
 });
 
 async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, accessToken, apiKey, onProgress }) {
-  const endpoint = storageBase.replace(/\\/$/, '') + '/storage/v1/upload/resumable';
+  const endpoint = (storageBase.endsWith('/') ? storageBase.slice(0, -1) : storageBase) + '/storage/v1/upload/resumable';
   const encode = value => btoa(unescape(encodeURIComponent(String(value))));
   const metadata = [
     'bucketName ' + encode(bucket),
