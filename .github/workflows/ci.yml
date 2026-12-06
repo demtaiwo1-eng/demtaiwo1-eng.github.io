@@ -73,4 +73,12 @@ jobs:
           ]) assert.ok(studio.includes(marker), 'Missing Engineering Room vocal handoff feature: ' + marker);
           for (const marker of ["lead_vocals:'Lead Vocals'","backing_vocals:'Backing Vocals'","vocals_dry:'Dry Vocal Layer'","vocals_reverb:'Vocal Reverb Residual'"]) assert.ok(app.includes(marker), 'Missing readable vocal result label: ' + marker);
           console.log('Vocal layer labels, editable track roles and same-tab handoff passed.');
+          for (const marker of [
+            'studio-record-output-device',
+            'studio-record-sync',
+            'function applyAudioOutputDevice()',
+            'setAudioOutputDevice:applyAudioOutputDevice',
+            'await playAll()'
+          ]) assert.ok(studio.includes(marker), 'Missing headphone-monitor / synced vocal-recording feature: ' + marker);
+          console.log('Headphone output routing and timeline-synchronised vocal recording contract passed.');
           NODE
