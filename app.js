@@ -575,9 +575,37 @@ async function downloadZip(event) {
   event.preventDefault();
   try {
     if (!activeJob) throw new Error('No completed separation job is selected.');
-    // Download through the authenticated API proxy. Never append query parameters
-    // to a presigned object-storage URL: doing so invalidates its signature.
-    const response = await apiFetch('/api/jobs/' + encodeURIComponent(activeJob) + '/download');
+    // Use the authenticated API proxy. Never append query parameters to a
+    // presigned storage URL: doing so can invalidate its signature.
+    const jobPath = '/api/jobs/' + encodeURIComponent(activeJob);
+    const response = await apiFetch(jobPath + '/download');
+    if (response.status === 404) {
+      // Large result packs are not stored as a single object. Build the ZIP
+      // from authenticated per-stem downloads so this also works without
+      // cross-origin access to private signed storage URLs.
+      const resultsResponse = await apiFetch(jobPath + '/results');
+      const data = await resultsResponse.json();
+      if (!resultsResponse.ok) throw new Error(data.error || 'Could not load the completed stems.');
+      if (!window.JSZip) throw new Error('ZIP packaging is unavailable. Please retry when the download library is available.');
+      if (!(data.files || []).length) throw new Error('No separated stems are available to package.');
+      const zip = new JSZip();
+      for (const [index, file] of data.files.entries()) {
+        const audio = await apiFetch(jobPath + '/stems/' + index + '?download=1');
+        if (!audio.ok) {
+          let message = 'Could not retrieve ' + (file.fileName || file.stem) + ' for the ZIP.';
+          try { const detail = await audio.json(); message = detail.error || message; } catch (_) {}
+          throw new Error(message);
+        }
+        const contentType = String(audio.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.startsWith('audio/')) throw new Error('A stem download returned a non-audio response.');
+        zip.file(downloadFileName(file, data.outputFormat), await audio.blob());
+      }
+      const archive = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      const signature = new Uint8Array(await archive.slice(0, 4).arrayBuffer());
+      if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The generated stem pack is not a valid ZIP archive.');
+      saveDownloadedBlob(archive, 'STEM-results.zip');
+      return;
+    }
     if (!response.ok) {
       let message = 'Could not download your complete stem pack.';
       try { const data = await response.json(); message = data.error || message; } catch (_) {}
