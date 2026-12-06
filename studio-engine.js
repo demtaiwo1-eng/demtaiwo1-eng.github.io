@@ -42,11 +42,13 @@
           <label><span>Recording name</span><input id="studio-record-name" type="text" maxlength="80" placeholder="e.g. Lead vocal verse 1" value="Lead vocal take 1"></label>
           <details class="studio-record-options"><summary>More recording settings</summary><label><span>Voice part · optional</span><select id="studio-record-role"><option value="lead">Lead vocal</option><option value="harmony">Double / harmony</option><option value="backing">Backing vocal / choir</option><option value="adlib">Ad-libs / fills</option><option value="full">Full vocal / reference</option></select></label>
           <label><span>Song section · optional</span><select id="studio-record-section"><option value="verse1">Verse 1</option><option value="chorus">Chorus / hook</option><option value="verse2">Verse 2</option><option value="prechorus">Pre-chorus</option><option value="bridge">Bridge</option><option value="intro">Intro</option><option value="finalchorus">Final chorus</option><option value="outro">Outro</option><option value="full">Full song</option></select></label>
-          <label><span>Microphone · optional</span><select id="studio-record-device"><option value="">Default microphone</option></select></label>
-          <label><span>Start time · seconds</span><input id="studio-record-offset" type="number" min="0" max="3600" step="0.01" value="0"></label></details>
+          <label><span>Microphone input</span><select id="studio-record-device"><option value="">Default microphone</option></select></label>
+          <label><span>Headphone / monitor output</span><select id="studio-record-output-device"><option value="">System default output</option></select></label>
+          <label><span>Start time · seconds (manual if sync is off)</span><input id="studio-record-offset" type="number" min="0" max="3600" step="0.01" value="0"></label></details>
         </div>
+        <label class="studio-record-sync"><input id="studio-record-sync" type="checkbox" checked> Play the selected instrumental / backing tracks while recording and align my take to the current timeline playhead</label>
         <details class="studio-record-checks"><summary>Quick recording tips</summary>
-          <label><input id="studio-record-headphones" type="checkbox"> I am using headphones</label>
+          <label><input id="studio-record-headphones" type="checkbox"> I am physically wearing headphones (required to avoid backing-track bleed into the microphone)</label>
           <label><input id="studio-record-level" type="checkbox"> My voice is not too loud or distorted</label>
           <label><input id="studio-record-room" type="checkbox"> My room is quiet</label>
         </details>
@@ -182,6 +184,7 @@
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
     $('#studio-vocal-files').addEventListener('change',addVocalFiles);
     $('#studio-mic-refresh').addEventListener('click',refreshRecordingDevices);
+    $('#studio-record-output-device').addEventListener('change',()=>applyAudioOutputDevice().catch(error=>setRecordStatus('Could not select the headphone output: '+error.message,true)));
     $('#studio-record-start').addEventListener('click',startVocalRecording);
     $('#studio-record-stop').addEventListener('click',stopVocalRecording);
     $('#studio-vocal-save').addEventListener('click',saveSettings);
@@ -436,25 +439,41 @@
     input.value=''; setStatus(valid.length+' track(s) added. Your progress will save automatically.');scheduleCloudAutosave();
   }
   async function refreshRecordingDevices(){
-    const button=$('#studio-mic-refresh'),select=$('#studio-record-device');
+    const button=$('#studio-mic-refresh'),inputSelect=$('#studio-record-device'),outputSelect=$('#studio-record-output-device');
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setRecordStatus('This browser does not support microphone recording. Use a current Chrome, Edge or Safari browser over HTTPS.',true);return;}
-    button.disabled=true;button.textContent='Checking microphone…';
+    button.disabled=true;button.textContent='Checking audio devices…';
     try{
       const permission=await navigator.mediaDevices.getUserMedia({audio:true});
       permission.getTracks().forEach(track=>track.stop());
-      const devices=await navigator.mediaDevices.enumerateDevices(),inputs=devices.filter(device=>device.kind==='audioinput'),selected=select.value;
-      select.replaceChildren();const fallback=document.createElement('option');fallback.value='';fallback.textContent='Default microphone';select.append(fallback);
-      inputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||'Microphone '+(index+1);select.append(option);});
-      if(selected&&inputs.some(device=>device.deviceId===selected))select.value=selected;
-      setRecordStatus(inputs.length+' microphone input(s) available. Choose the input you want to record from.');
-    }catch(error){setRecordStatus('Microphone permission was not granted: '+error.message,true);}
-    finally{button.disabled=false;button.textContent='Enable microphone & list devices';}
+      const devices=await navigator.mediaDevices.enumerateDevices();
+      const inputs=devices.filter(device=>device.kind==='audioinput'),outputs=devices.filter(device=>device.kind==='audiooutput');
+      const selectedInput=inputSelect.value,selectedOutput=outputSelect.value;
+      inputSelect.replaceChildren();const inputFallback=document.createElement('option');inputFallback.value='';inputFallback.textContent='Default microphone';inputSelect.append(inputFallback);
+      inputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||'Microphone '+(index+1);inputSelect.append(option);});
+      if(selectedInput&&inputs.some(device=>device.deviceId===selectedInput))inputSelect.value=selectedInput;
+      outputSelect.replaceChildren();const outputFallback=document.createElement('option');outputFallback.value='';outputFallback.textContent='System default output';outputSelect.append(outputFallback);
+      outputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||'Audio output '+(index+1);outputSelect.append(option);});
+      if(selectedOutput&&outputs.some(device=>device.deviceId===selectedOutput))outputSelect.value=selectedOutput;
+      const canRoute=typeof audioContext().setSinkId==='function';
+      outputSelect.disabled=!canRoute;
+      setRecordStatus(inputs.length+' microphone input(s) and '+outputs.length+' output device(s) found. '+(canRoute?'Choose your headphones in Monitor output; STEM will route the backing mix there.':'This browser cannot select an output from Web Audio. Use your operating system’s headphone output, then continue.'));
+    }catch(error){setRecordStatus('Audio-device permission or discovery failed: '+error.message,true);}
+    finally{button.disabled=false;button.textContent='Enable microphone & list audio devices';}
+  }
+  async function applyAudioOutputDevice(){
+    const select=$('#studio-record-output-device'),deviceId=select?.value||'';
+    if(!deviceId)return true;
+    const c=graph();
+    if(typeof c.setSinkId!=='function'){setRecordStatus('This browser cannot route Web Audio to a selected output. Set your headphones as the system output instead.',true);return false;}
+    await c.setSinkId(deviceId);
+    setRecordStatus('Session playback is routed to '+(select.selectedOptions[0]?.textContent||'the selected output')+'.');
+    return true;
   }
   function setRecordStatus(message,error=false){const status=$('#studio-record-status');if(status){status.textContent=message;status.classList.toggle('is-error',error);}const badge=$('#studio-record-indicator');if(badge){badge.textContent=error?'CHECK INPUT':vocalRecorder?.state==='recording'?'RECORDING':'READY';badge.classList.toggle('is-recording',vocalRecorder?.state==='recording');}}
   async function startVocalRecording(){
     if(!studioToken){setRecordStatus('Sign in to your STEM account before recording so the take can be saved to your private cloud project.',true);return;}
     if(tracks.length>=40){setRecordStatus('This project has reached the 40-track limit. Save or remove a track before recording another take.',true);return;}
-    const name=$('#studio-record-name').value.trim(),role=$('#studio-record-role').value,section=$('#studio-record-section').value,offset=Number($('#studio-record-offset').value);
+    const name=$('#studio-record-name').value.trim(),role=$('#studio-record-role').value,section=$('#studio-record-section').value,manualOffset=Number($('#studio-record-offset').value),syncToTimeline=$('#studio-record-sync').checked,offset=syncToTimeline?clamp(timelinePlayhead,0,3600):manualOffset;
     if(!name||!Number.isFinite(offset)||offset<0||offset>3600){setRecordStatus('Enter a take name and a valid timeline start position.',true);return;}
     if(!$('#studio-record-headphones').checked||!$('#studio-record-level').checked||!$('#studio-record-room').checked){setRecordStatus('Complete all three recording checks before starting: headphones, input level and quiet recording space.',true);return;}
     if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){setRecordStatus('Microphone recording is not supported in this browser. Open STEM over HTTPS in a current browser.',true);return;}
@@ -462,6 +481,14 @@
     try{
       const deviceId=$('#studio-record-device').value;
       vocalRecordStream=await navigator.mediaDevices.getUserMedia({audio:{...(deviceId?{deviceId:{exact:deviceId}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      if(!await applyAudioOutputDevice())throw new Error('Select headphones as the system output before recording.');
+      if(syncToTimeline){
+        const active=activePlaybackTracks();
+        if(!active.length)throw new Error('No backing tracks are selected for monitoring. Unmute the instrumentals/backing tracks or turn off timeline sync.');
+        await Promise.all(active.map(waitForTrackReady));
+        if(playbackMode!=='session'&&playbackMode!=='preview')await playAll();
+        if(playbackMode!=='session'&&playbackMode!=='preview')throw new Error('The selected backing tracks could not start. Check the timeline playback first.');
+      }
       const mimeTypes=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
       const mimeType=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
       vocalRecorder=new MediaRecorder(vocalRecordStream,mimeType?{mimeType}:undefined);vocalRecordChunks=[];
@@ -492,7 +519,7 @@
         $('#studio-record-start').disabled=false;$('#studio-record-stop').disabled=true;
       },{once:true});
       vocalRecorder.start(250);$('#studio-record-stop').disabled=false;
-      setRecordStatus('Recording… speak or sing into your selected microphone. Press Stop & add take when finished.');
+      setRecordStatus(syncToTimeline?'Recording with the selected timeline mix in your headphone output. Your microphone is captured separately; the backing mix is not intentionally written into the vocal take. Press Stop & add take when finished.':'Recording microphone only at the manually selected timeline offset. Press Stop & add take when finished.');
       vocalRecordClock=setInterval(()=>{const seconds=Math.floor((Date.now()-vocalRecordStartedAt)/1000);$('#studio-record-indicator').textContent='REC '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');},500);
     }catch(error){
       vocalRecordStream?.getTracks().forEach(track=>track.stop());vocalRecordStream=null;button.disabled=false;
@@ -1482,7 +1509,7 @@
   // same-origin handoff so a same-tab return from separation.html does not lose
   // the newly generated tracks. Signed stream URLs last one hour.
   const resumeProjectId=null;
-  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate};
+  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate,setAudioOutputDevice:applyAudioOutputDevice};
   try{
     const raw=localStorage.getItem('stemPendingSeparationHandoff');
     if(raw){
