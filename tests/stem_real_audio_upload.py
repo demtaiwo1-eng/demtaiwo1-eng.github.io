@@ -300,7 +300,12 @@ def wait_for_processing_and_download():
                 zip_ok = archive.testzip() is None
         except (OSError, zipfile.BadZipFile):
             zip_ok = False
-    zip_stems = {Path(name).stem.rsplit("_", 1)[-1].lower() for name in zip_members}
+    zip_stems = set()
+    for name in zip_members:
+        base = Path(name).stem.lower()
+        for stem in EXPECTED:
+            if base == stem or base.endswith("_" + stem):
+                zip_stems.add(stem)
     check("Complete stem pack downloads as a valid ZIP",
           bool(zip_download and zip_ok),
           str(zip_download.name if zip_download else "No ZIP download detected"))
