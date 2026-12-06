@@ -894,3 +894,5 @@ footer{max-width:1440px;margin:0 auto}
 .studio-engineer-action-plan>summary{cursor:pointer;font-weight:800;color:var(--accent,#9bf2d0)}
 .studio-engineer-action-plan section{margin:12px 0;padding:10px;border-top:1px solid #ffffff18}
 .studio-engineer-action-plan li{margin:6px 0}
+
+.studio-record-output{display:grid;gap:6px;margin:10px 0;color:var(--text,#f3f6fb);font-weight:650}
