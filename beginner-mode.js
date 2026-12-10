@@ -6,22 +6,27 @@
 
     const heading=host.querySelector('.pro-studio-head');
     const account=host.querySelector('.studio-account-fold');
+    const menu=host.querySelector('.studio-menu');
     if(heading){
       const title=heading.querySelector('h2');
       if(title) title.textContent='Make a new song';
       const intro=heading.querySelector('p');
       if(intro) intro.textContent='Start with your music. Add a voice, shape the sound and finish your song when you’re ready.';
       if(account){
-        account.removeAttribute('open');
-        const summary=account.querySelector('summary');
-        if(summary) summary.textContent='Sign in or save your work';
-        const menu=document.createElement('details');
-        menu.className='studio-menu';
-        const menuSummary=document.createElement('summary');
-        menuSummary.textContent='Menu';
-        menu.appendChild(menuSummary);
-        menu.appendChild(account);
-        heading.appendChild(menu);
+        const toggle=account.querySelector('.studio-account-toggle');
+        const panel=account.querySelector('.studio-account-panel');
+        if(panel) panel.hidden=true;
+        if(toggle){toggle.setAttribute('aria-expanded','false');toggle.textContent='Sign in or save your work';}
+        if(menu && !menu.contains(account)) menu.appendChild(account);
+        if(!menu){
+          const fallbackMenu=document.createElement('details');
+          fallbackMenu.className='studio-menu';
+          const menuSummary=document.createElement('summary');
+          menuSummary.textContent='Menu';
+          fallbackMenu.appendChild(menuSummary);
+          fallbackMenu.appendChild(account);
+          host.appendChild(fallbackMenu);
+        }
       }
     }
 
