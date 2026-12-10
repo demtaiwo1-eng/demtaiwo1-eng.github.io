@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Real Chromium test for three-vocal import, instrumental preservation, playback and cloud round-trip."""
+import json
+import math
+import os
+import struct
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+BASE = os.environ.get("STEM_BASE_URL", "http://127.0.0.1:8765/engineering-room.html")
+USERNAME = os.environ["STEM_TEST_USERNAME"]
+PASSWORD = os.environ["STEM_TEST_PASSWORD"]
+OUT = Path("artifacts")
+OUT.mkdir(exist_ok=True)
+report = {"base": BASE, "checks": [], "errors": []}
+INSTRUMENTS = ["Drums.wav", "Bass.wav", "Guitar.wav", "Piano.wav", "Strings.wav", "Other.wav"]
+VOCALS = ["Lead.wav", "Backup 1.wav", "Backup 2.wav"]
+EXPECTED = INSTRUMENTS + ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"]
+
+
+def check(name, passed, detail=""):
+    report["checks"].append({"name": name, "passed": bool(passed), "detail": str(detail)})
+    if not passed:
+        raise AssertionError(f"{name}: {detail}")
+
+
+def wait_status(driver, phrase, timeout=180):
+    WebDriverWait(driver, timeout).until(
+        lambda d: phrase.lower() in d.find_element(By.ID, "studio-status").text.lower()
+    )
+
+
+def create_fixture(name, frequency):
+    path = Path(tempfile.gettempdir()) / ("stem-three-vocal-" + name.replace(" ", "_"))
+    rate, duration = 44100, 3
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        frames = bytearray()
+        for index in range(rate * duration):
+            sample = int(5500 * math.sin(2 * math.pi * frequency * index / rate))
+            frames.extend(struct.pack("<hh", sample, sample))
+        wav.writeframes(frames)
+    return path
+
+
+def track_names(driver, selector):
+    return driver.execute_script(
+        "return Array.from(document.querySelectorAll(arguments[0]+' .studio-track-top strong')).map(x=>x.textContent.trim())",
+        selector,
+    )
+
+
+def assert_aligned(driver, expected_count):
+    rows = driver.execute_script("""
+      return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-track-label small'))
+        .map(node => node.textContent.trim());
+    """)
+    check("All tracks start at the common 0:00 alignment origin",
+          len(rows) == expected_count and all("0.00 s" in row for row in rows), rows)
+
+
+def verify_playback(driver, stage):
+    clock_before = driver.find_element(By.ID, "studio-clock").text
+    driver.find_element(By.ID, "studio-play").click()
+    WebDriverWait(driver, 15).until(
+        lambda d: "session playback" in d.find_element(By.ID, "studio-status").text.lower()
+    )
+    check(f"{stage}: session playback starts with all tracks",
+          "9 track(s)" in driver.find_element(By.ID, "studio-status").text,
+          driver.find_element(By.ID, "studio-status").text)
+    WebDriverWait(driver, 8).until(
+        lambda d: d.find_element(By.ID, "studio-clock").text != clock_before
+    )
+    check(f"{stage}: timeline playhead advances",
+          driver.find_element(By.ID, "studio-clock").text != clock_before,
+          driver.find_element(By.ID, "studio-clock").text)
+    driver.find_element(By.ID, "studio-stop").click()
+    WebDriverWait(driver, 8).until(
+        lambda d: "stopped" in d.find_element(By.ID, "studio-status").text.lower()
+    )
+
+
+options = Options()
+options.add_argument("--headless=new")
+options.add_argument("--no-sandbox")
+options.add_argument("--disable-dev-shm-usage")
+options.add_argument("--autoplay-policy=no-user-gesture-required")
+options.add_argument("--window-size=1500,1200")
+options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+driver = webdriver.Chrome(options=options)
+
+try:
+    driver.get(BASE)
+    WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.ID, "engineering-room-mount")))
+    WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.ID, "pro-studio")))
+    check("Engineering Room loads from the pull-request build", True, driver.current_url)
+
+    driver.find_element(By.ID, "studio-login-user").clear()
+    driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
+    driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
+    driver.find_element(By.ID, "studio-login").click()
+    WebDriverWait(driver, 60).until(
+        lambda d: d.execute_script(
+            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
+        )
+    )
+    account = driver.find_element(By.ID, "studio-account-status").text
+    check("Dedicated STEM test account signs in", "signed in as" in account.lower(), account)
+
+    fixtures = []
+    for index, name in enumerate(INSTRUMENTS + VOCALS):
+        fixtures.append(create_fixture(name, 180 + index * 65))
+
+    project_name = "AUTOMATED THREE VOCAL ROUNDTRIP " + str(int(time.time()))
+    driver.execute_script(
+        "const f=document.getElementById('studio-name');f.value=arguments[0];f.dispatchEvent(new Event('input',{bubbles:true}));",
+        project_name,
+    )
+
+    # Import six instrumental source tracks first.
+    driver.find_element(By.ID, "studio-files").send_keys("\\n".join(str(p) for p in fixtures[:6]))
+    driver.execute_script("document.getElementById('studio-add').click()")
+    WebDriverWait(driver, 30).until(
+        lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 6
+    )
+    initial_instruments = track_names(driver, "#studio-track-list")
+    check("Six original instrumental tracks are imported",
+          sorted(initial_instruments) == sorted([Path(x).stem for x in INSTRUMENTS]), initial_instruments)
+
+    # Add the three separately recorded performances using the guided vocal uploader.
+    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="vocals"]').click()
+    WebDriverWait(driver, 10).until(
+        lambda d: d.find_element(By.CSS_SELECTOR, '[data-console-panel="vocals"]').is_displayed()
+    )
+    driver.find_element(By.ID, "studio-vocal-files").send_keys("\\n".join(str(p) for p in fixtures[6:]))
+    driver.execute_script("document.getElementById('studio-vocal-add').click()")
+    WebDriverWait(driver, 30).until(
+        lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 9
+    )
+    vocals = track_names(driver, "#studio-vocal-list")
+    instruments_after = track_names(driver, "#studio-track-list")
+    check("Lead and both backup vocal lanes are assigned",
+          vocals == ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"], vocals)
+    check("All six original instrument tracks remain untouched",
+          sorted(instruments_after) == sorted([Path(x).stem for x in INSTRUMENTS]), instruments_after)
+    check("Combined session contains exactly nine tracks",
+          driver.execute_script("return window.STEMStudio.trackCount()") == 9,
+          driver.find_element(By.ID, "studio-count").text)
+
+    driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
+    assert_aligned(driver, 9)
+    verify_playback(driver, "Before cloud save")
+
+    # Save through the production control, then verify the project appears in the private library.
+    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="master"]').click()
+    driver.execute_script("document.getElementById('studio-master-save').click()")
+    wait_status(driver, "Cloud project saved", 240)
+    saved_status = driver.find_element(By.ID, "studio-status").text
+    check("Nine-track project committed to private cloud storage",
+          "9 audio file(s)" in saved_status and project_name in saved_status, saved_status)
+
+    def project_option(d):
+        return d.execute_script("""
+          const s=document.getElementById('studio-master-session');
+          const o=s && Array.from(s.options).find(x=>x.textContent.includes(arguments[0]));
+          return o ? o.value : null;
+        """, project_name)
+
+    WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
+    project_id = project_option(driver)
+    check("Saved project is listed in the private project library", bool(project_id), project_name)
+
+    # A hard refresh verifies that data is read back from the backend, not browser memory.
+    driver.refresh()
+    WebDriverWait(driver, 60).until(EC.presence_of_element_located((By.ID, "pro-studio")))
+    WebDriverWait(driver, 60).until(
+        lambda d: d.execute_script(
+            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
+        )
+    )
+    WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
+    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="mix"]').click()
+    driver.execute_script("document.getElementById('studio-master-session').value=arguments[0];", project_id)
+    driver.execute_script("document.getElementById('studio-master-restore').click()")
+    wait_status(driver, "Restored 9 audio track(s)", 240)
+    restored_status = driver.find_element(By.ID, "studio-status").text
+    check("Cloud project reopens with all nine audio assets",
+          project_name in restored_status, restored_status)
+    check("All six instrumental stems survive save and reopen",
+          sorted(track_names(driver, "#studio-track-list")) == sorted([Path(x).stem for x in INSTRUMENTS]),
+          track_names(driver, "#studio-track-list"))
+    check("Lead and two backup vocals survive save and reopen",
+          track_names(driver, "#studio-vocal-list") == ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"],
+          track_names(driver, "#studio-vocal-list"))
+    check("Restored session contains exactly nine tracks",
+          driver.execute_script("return window.STEMStudio.trackCount()") == 9,
+          driver.find_element(By.ID, "studio-count").text)
+
+    driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
+    assert_aligned(driver, 9)
+    verify_playback(driver, "After cloud restore")
+
+    report["project_name"] = project_name
+    report["project_id"] = project_id
+    report["browser_console_errors"] = [
+        entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"
+    ]
+    report["result"] = "passed"
+except Exception as exc:
+    report["result"] = "failed"
+    report["failure"] = str(exc)
+    try:
+        driver.save_screenshot(str(OUT / "three-vocal-roundtrip-failure.png"))
+        report["page_status"] = driver.find_element(By.ID, "studio-status").text
+        report["account_status"] = driver.find_element(By.ID, "studio-account-status").text
+        report["instrument_tracks"] = track_names(driver, "#studio-track-list")
+        report["vocal_tracks"] = track_names(driver, "#studio-vocal-list")
+    except Exception:
+        pass
+    raise
+finally:
+    (OUT / "three-vocal-roundtrip-report.json").write_text(json.dumps(report, indent=2))
+    driver.quit()
