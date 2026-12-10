@@ -658,26 +658,37 @@ async function downloadZip(event) {
   try {
     if (!activeJob) throw new Error('No completed separation job is selected.');
     setMessage('Preparing your complete stem pack…');
-    // Prefer the server-side archive when the worker was able to store one.
+    // Check the job manifest first. When the worker skipped the single-object
+    // ZIP because it exceeded the storage limit, downloadUrl is null and we can
+    // go straight to browser packaging instead of waiting on a failing archive
+    // request (which may time out at the edge gateway).
     const jobPath = '/api/jobs/' + encodeURIComponent(activeJob);
-    const response = await apiFetch(jobPath + '/download');
-    if (response.ok) {
-      const contentType = String(response.headers.get('content-type') || '').toLowerCase();
-      if (!contentType.includes('application/zip')) throw new Error('The complete stem pack endpoint did not return a ZIP archive.');
-      const disposition = response.headers.get('content-disposition') || '';
-      const match = disposition.match(/filename="?([^";]+)"?/i);
-      const blob = await response.blob();
-      if (blob.size < 4) throw new Error('The downloaded stem pack is empty or incomplete.');
-      const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-      if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The downloaded file is not a valid ZIP archive.');
-      saveDownloadedBlob(blob, match?.[1] || 'STEM-results.zip');
-      setMessage('Complete stem pack downloaded.');
-      return;
-    }
-    if (response.status !== 404) {
-      let message = 'Could not download your complete stem pack.';
-      try { const detail = await response.json(); message = detail.error || message; } catch (_) {}
-      throw new Error(message);
+    const statusResponse = await apiFetch(jobPath);
+    const job = await statusResponse.json();
+    if (!statusResponse.ok) throw new Error(job.error || 'Could not inspect the completed STEM job.');
+    if (job.status !== 'completed') throw new Error('The stem pack is not ready yet.');
+
+    if (job.downloadUrl) {
+      const response = await apiFetch(jobPath + '/download');
+      if (response.ok) {
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('application/zip')) throw new Error('The complete stem pack endpoint did not return a ZIP archive.');
+        const disposition = response.headers.get('content-disposition') || '';
+        const match = disposition.match(/filename="?([^";]+)"?/i);
+        const blob = await response.blob();
+        if (blob.size < 4) throw new Error('The downloaded stem pack is empty or incomplete.');
+        const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The downloaded file is not a valid ZIP archive.');
+        saveDownloadedBlob(blob, match?.[1] || 'STEM-results.zip');
+        setMessage('Complete stem pack downloaded.');
+        return;
+      }
+      // A transient edge/storage failure must not block the per-stem fallback.
+      if (response.status !== 404 && response.status < 500) {
+        let message = 'Could not download your complete stem pack.';
+        try { const detail = await response.json(); message = detail.error || message; } catch (_) {}
+        throw new Error(message);
+      }
     }
 
     // Large packs are assembled in the browser from authenticated individual
