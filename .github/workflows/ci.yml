@@ -89,6 +89,7 @@ jobs:
           const e2e = fs.readFileSync('tests/stem_real_audio_upload.py', 'utf8');
           for (const marker of ['function askToSeparateUploaded(file)', 'await askToSeparateUploaded(file)', 'async function queuePendingUpload(pending)', "sessionStorage.setItem('stemPendingUpload'", 'function restorePendingUpload()'])
             assert.ok(app.includes(marker), 'Missing post-upload choice flow: ' + marker);
+          assert.ok(app.includes('const savedJob = stemAccessToken && !pendingUpload'), 'Private job restoration must remain behind sign-in and must not override a deferred upload.');
           assert.ok(html.includes('id="start-separation-later"'), 'The uploaded-but-not-separated state needs a visible Start separation action.');
           assert.ok(e2e.includes('uploaded-separate-go'), 'Real-audio browser test must choose the explicit separation action.');
           console.log('Upload choice, deferred queue, session restore and immediate-start contract passed.');
