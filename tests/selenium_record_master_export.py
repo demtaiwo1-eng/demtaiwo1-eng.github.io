@@ -29,9 +29,8 @@ def wait_downloads(timeout=180):
         time.sleep(1)
     raise TimeoutError("Expected final WAV and MP3 downloads; found "+str([p.name for p in DOWNLOADS.iterdir()]))
 
-# Prepare deterministic PCM audio before Chrome starts; Chromium uses this as its fake microphone input.
+# Prepare the WAV source track used by the mix. The mic signal is injected as a live WebAudio stream below.
 wav=Path(tempfile.gettempdir())/"stem-record-master-fixture.wav"
-mic_wav=Path(tempfile.gettempdir())/"stem-fake-microphone.wav"
 rate=44100
 with wave.open(str(wav),"wb") as f:
     f.setnchannels(2); f.setsampwidth(2); f.setframerate(rate)
@@ -40,16 +39,9 @@ with wave.open(str(wav),"wb") as f:
         v=int(3500*math.sin(2*math.pi*440*n/rate))
         frames.extend(struct.pack("<hh",v,v))
     f.writeframes(frames)
-with wave.open(str(mic_wav),"wb") as f:
-    f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate)
-    frames=bytearray()
-    for n in range(rate*8):
-        v=int(9000*math.sin(2*math.pi*660*n/rate))
-        frames.extend(struct.pack("<h",v))
-    f.writeframes(frames)
 
 options=Options()
-for arg in ["--headless=new","--no-sandbox","--disable-dev-shm-usage","--window-size=1440,1100","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=no-user-gesture-required",f"--use-file-for-fake-audio-capture={mic_wav}"]:
+for arg in ["--headless=new","--no-sandbox","--disable-dev-shm-usage","--window-size=1440,1100","--use-fake-ui-for-media-stream","--autoplay-policy=no-user-gesture-required"]:
     options.add_argument(arg)
 options.add_experimental_option("prefs",{"download.default_directory":str(DOWNLOADS),"download.prompt_for_download":False,"download.directory_upgrade":True,"safebrowsing.enabled":True})
 options.set_capability("goog:loggingPrefs",{"browser":"ALL"})
@@ -84,6 +76,27 @@ try:
       document.getElementById('studio-record-name').value='CI Microphone Take';
       document.getElementById('studio-record-name').dispatchEvent(new Event('input',{bubbles:true}));
     """)
+    mic_source=driver.execute_async_script("""
+      const done=arguments[0];
+      (async()=>{
+        const AudioCtx=window.AudioContext||window.webkitAudioContext;
+        const ctx=new AudioCtx();
+        await ctx.resume();
+        const oscillator=ctx.createOscillator(),gain=ctx.createGain(),destination=ctx.createMediaStreamDestination();
+        oscillator.type='sine';oscillator.frequency.value=660;gain.gain.value=0.2;
+        oscillator.connect(gain);gain.connect(destination);oscillator.start();
+        const stream=destination.stream;
+        const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia=async constraints=>{
+          if(constraints&&constraints.audio)return stream;
+          return original(constraints);
+        };
+        window.__stemSyntheticMic={ctx,oscillator,gain,stream,original};
+        done({contextState:ctx.state,trackCount:stream.getAudioTracks().length,readyState:stream.getAudioTracks()[0]?.readyState});
+      })().catch(error=>done({error:String(error)}));
+    """)
+    check("Synthetic microphone signal is live",mic_source.get("trackCount")==1 and mic_source.get("readyState")=="live",mic_source)
+    report["microphone_source"]="WebAudio oscillator routed through MediaStreamDestination (CI synthetic microphone)"
     driver.execute_script("""
       const buttons=[...document.querySelectorAll('#studio-record-stop')];
       const host=document.querySelector('#pro-studio');
