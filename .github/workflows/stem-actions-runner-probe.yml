@@ -1,0 +1,19 @@
+name: STEM Actions runner startup probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stem-actions-runner-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runner-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prove a hosted runner was provisioned
+        run: |
+          echo "STEM_ACTIONS_RUNNER_STARTED"
+          uname -a
+          python3 --version
