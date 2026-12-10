@@ -2,14 +2,18 @@ name: STEM mastering cloud save and reopen
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/stem-cloud-roundtrip.yml"
 
 permissions:
   contents: read
 
 jobs:
   cloud-roundtrip:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
