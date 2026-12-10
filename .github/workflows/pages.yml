@@ -134,7 +134,7 @@ jobs:
             require_stamp="$3"
             target="${BASE_URL}${path}?release=${short}"
             output="/tmp/stem-live-$(echo "${path:-home}" | tr '/.' '__').html"
-            if ! curl --fail --silent --show-error "${target}" -o "${output}"; then
+            if ! curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "${target}" -o "${output}"; then
               return 1
             fi
             grep -q "${marker}" "${output}" || return 1
