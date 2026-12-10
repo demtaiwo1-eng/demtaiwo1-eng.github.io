@@ -699,22 +699,33 @@ async function downloadZip(event) {
     if (!(data.files || []).length) throw new Error('No separated stems are available to package.');
     const JSZipClass = await ensureZipLibrary();
     const zip = new JSZipClass();
-    for (const [index, file] of data.files.entries()) {
-      setMessage('Adding ' + (file.fileName || file.stem || ('stem ' + (index + 1))) + ' to your ZIP · ' + (index + 1) + '/' + data.files.length);
-      let audio = await apiFetch(jobPath + '/stems/' + index);
-      // The private API proxy is preferred; use the short-lived signed URL
-      // supplied by the same authenticated results response if the proxy fails.
-      if (!audio.ok && file.streamUrl) audio = await fetch(file.streamUrl, { cache: 'no-store' });
-      if (!audio.ok) {
-        let message = 'Could not retrieve ' + (file.fileName || file.stem) + ' for the ZIP.';
-        try { const detail = await audio.json(); message = detail.error || message; } catch (_) {}
-        throw new Error(message);
+    const files = data.files || [];
+    // Fetch a few audio files at a time. A sequential loop can take longer
+    // than browser download timeouts for a full ten-stem session.
+    const batchSize = 3;
+    for (let offset = 0; offset < files.length; offset += batchSize) {
+      const batch = files.slice(offset, offset + batchSize);
+      const downloaded = await Promise.all(batch.map(async (file, batchIndex) => {
+        const index = offset + batchIndex;
+        setMessage('Downloading ' + (file.fileName || file.stem || ('stem ' + (index + 1))) +
+          ' · ' + (index + 1) + '/' + files.length);
+        let audio = await apiFetch(jobPath + '/stems/' + index);
+        // A signed private URL is returned with this same authenticated manifest.
+        if (!audio.ok && file.streamUrl) audio = await fetch(file.streamUrl, { cache: 'no-store' });
+        if (!audio.ok) {
+          let message = 'Could not retrieve ' + (file.fileName || file.stem) + ' for the ZIP.';
+          try { const detail = await audio.json(); message = detail.error || message; } catch (_) {}
+          throw new Error(message);
+        }
+        const contentType = String(audio.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.startsWith('audio/')) throw new Error('A stem download returned a non-audio response.');
+        const bytes = await audio.blob();
+        if (bytes.size <= 44) throw new Error('A stem download was empty: ' + (file.fileName || file.stem));
+        return { file, bytes };
+      }));
+      for (const item of downloaded) {
+        zip.file(downloadFileName(item.file, data.outputFormat), item.bytes);
       }
-      const contentType = String(audio.headers.get('content-type') || '').toLowerCase();
-      if (!contentType.startsWith('audio/')) throw new Error('A stem download returned a non-audio response.');
-      const bytes = await audio.blob();
-      if (bytes.size <= 44) throw new Error('A stem download was empty: ' + (file.fileName || file.stem));
-      zip.file(downloadFileName(file, data.outputFormat), bytes);
     }
     setMessage('Building your ZIP archive…');
     const archive = await zip.generateAsync(
