@@ -53,6 +53,7 @@ try:
     menu = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".studio-menu")))
     check("Menu is collapsed by default", menu.get_attribute("open") is None)
     account = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".studio-menu .studio-account-fold")))
+    check("cloud account panel is collapsed until requested", account.get_attribute("open") is None)
     check("cloud account is nested inside Menu", account.find_element(By.ID, "studio-login").get_attribute("type") == "button")
     check("username is not prefilled", driver.find_element(By.ID, "studio-login-user").get_attribute("value") == "")
     menu.find_element(By.TAG_NAME, "summary").click()
