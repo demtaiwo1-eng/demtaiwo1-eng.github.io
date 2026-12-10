@@ -185,10 +185,17 @@ def browser_upload(sample_path):
     user_token = driver.execute_script("return sessionStorage.getItem('stemSeparationToken')")
     check("STEM account signs in through the browser", bool(user_token), "Session token issued; credentials not logged")
 
-    separate_now = wait.until(lambda current: current.find_element(By.ID, "uploaded-separate-go"))
-    wait.until(lambda current: separate_now.is_displayed())
+    not_now = wait.until(lambda current: current.find_element(By.ID, "uploaded-separate-later"))
+    wait.until(lambda current: not_now.is_displayed())
     check("Completed upload asks before starting separation", True, "User receives an explicit separation choice")
-    separate_now.click()
+    not_now.click()
+    start_later = wait.until(lambda current: current.find_element(By.ID, "start-separation-later"))
+    wait.until(lambda current: start_later.is_displayed())
+    check("Not now keeps the uploaded file available without queueing it",
+          driver.find_element(By.ID, "job-state").text == "UPLOADED" and
+          not driver.execute_script("return !!localStorage.getItem('stemActiveJob')"),
+          "Upload remains private and unqueued until the user chooses Start separation.")
+    start_later.click()
     wait.until(lambda current: current.execute_script("return !!localStorage.getItem('stemActiveJob')"))
     job_id = driver.execute_script("return localStorage.getItem('stemActiveJob')")
     report["job_id"] = job_id
