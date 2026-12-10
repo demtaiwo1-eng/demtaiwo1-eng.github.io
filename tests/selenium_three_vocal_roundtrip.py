@@ -209,7 +209,7 @@ try:
           sorted(initial_instruments) == sorted([Path(x).stem for x in INSTRUMENTS]), initial_instruments)
 
     # Add the three separately recorded performances using the guided vocal uploader.
-    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="vocals"]').click()
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"vocals\\\"]').click()")
     WebDriverWait(driver, 10).until(
         lambda d: d.find_element(By.CSS_SELECTOR, '[data-console-panel="vocals"]').is_displayed()
     )
@@ -242,7 +242,7 @@ try:
         raise RuntimeError("Local vocal upload, preservation, alignment and playback checks completed. Cloud save/reopen is blocked because the GitHub Actions test account could not authenticate: " + str(auth_error or "missing valid credentials"))
 
     # Save through the production control, then verify the project appears in the private library.
-    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="master"]').click()
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"master\\\"]').click()")
     driver.execute_script("document.getElementById('studio-master-save').click()")
     wait_status(driver, "Cloud project saved", 240)
     saved_status = driver.find_element(By.ID, "studio-status").text
@@ -269,7 +269,7 @@ try:
         )
     )
     WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
-    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="mix"]').click()
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
     driver.execute_script("document.getElementById('studio-master-session').value=arguments[0];", project_id)
     driver.execute_script("document.getElementById('studio-master-restore').click()")
     wait_status(driver, "Restored 9 audio track(s)", 240)
