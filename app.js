@@ -124,6 +124,9 @@ function renderPendingUpload(pending){
   $('#upload-progress').hidden=true;
   $('#job-title').textContent='Your audio is uploaded';
   $('#job-state').textContent='UPLOADED';
+  fileInput.value='';
+  selected.hidden=true;
+  selected.textContent='';
   setProgress(0);
   setMessage('Your audio is stored privately. Start separation now, or return to this tab later. The upload reservation is kept for up to six hours.');
   if(startSeparationLater){startSeparationLater.hidden=false;startSeparationLater.disabled=false;startSeparationLater.textContent='Start separation now →';}
