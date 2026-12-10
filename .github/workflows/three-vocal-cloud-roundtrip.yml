@@ -46,8 +46,8 @@ jobs:
       - name: Verify six instruments plus three vocals, playback and cloud reopen
         env:
           STEM_BASE_URL: http://127.0.0.1:8765/engineering-room.html
-          STEM_TEST_USERNAME: \${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: \${{ secrets.STEM_TEST_PASSWORD }}
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_three_vocal_roundtrip.py
       - name: Upload three-vocal browser evidence
         if: always()
