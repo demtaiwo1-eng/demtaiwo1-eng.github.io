@@ -1,35 +1,35 @@
-name: STEM read-only browser recovery
+name: STEM production deploy and Chromium recovery
 
 on:
-  pull_request:
-    paths:
-      - 'tests/selenium_existing_project_recovery.py'
-      - '.github/workflows/stem-browser-recovery.yml'
-      - 'engineering-room.html'
-      - 'studio-engine.js'
-      - 'styles.css'
-      - 'api-config.js'
   push:
     branches: [main]
     paths:
-      - 'tests/selenium_existing_project_recovery.py'
+      - '**'
+      - '!.github/workflows/**'
       - '.github/workflows/stem-browser-recovery.yml'
-      - 'engineering-room.html'
-      - 'studio-engine.js'
-      - 'styles.css'
-      - 'api-config.js'
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages-production-v2
+  cancel-in-progress: false
 
 jobs:
-  chromium-selenium-recovery:
+  production:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out STEM frontend
+      - name: Check out exact production commit
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -42,27 +42,159 @@ jobs:
       - name: Install Selenium
         run: python -m pip install --disable-pip-version-check selenium
 
-      - name: Verify test credentials are configured
+      - name: Validate STEM site files, scripts and local assets
         shell: bash
-        env:
-          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: |
-          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME repository secret is missing"; exit 1; }
-          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD repository secret is missing"; exit 1; }
+          set -euo pipefail
+          for file in index.html engineering-room.html separation.html styles.css app.js studio-engine.js api-config.js; do
+            test -f "$file"
+          done
+          node --check app.js
+          node --check studio-engine.js
+          node --check api-config.js
+          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          pages = list(Path('.').glob('*.html'))
+          assert pages, 'No HTML pages found'
+          missing = []
+          for page in pages:
+              html = page.read_text(encoding='utf-8')
+              for ref in re.findall(r"""(?:src|href)=['"]([^'"]+)['"]""", html):
+                  if ref.startswith(('http://','https://','data:','#','mailto:','tel:','javascript:')):
+                      continue
+                  local = ref.split('?',1)[0].split('#',1)[0]
+                  if local and not (page.parent / local).exists():
+                      missing.append(f'{page}: {ref}')
+          if missing:
+              raise SystemExit('Missing local assets:\n' + '\n'.join(missing))
+          print(f'Validated {len(pages)} HTML pages and their local assets.')
+          PY
 
-      - name: Test read-only restore of an existing project
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Stamp local CSS and JavaScript URLs with this release
         shell: bash
         env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/engineering-room.html
-          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+          GITHUB_SHA: \${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          version = os.environ['GITHUB_SHA'][:12]
+          attr = re.compile(r"(?P<prefix>\b(?:src|href)=['\"])(?P<url>[^'\"]+)(?P<suffix>['\"])")
+          for page in Path('.').glob('*.html'):
+              source = page.read_text(encoding='utf-8')
+              def stamp(match):
+                  url = match.group('url')
+                  if url.startswith(('http://','https://','data:','#','mailto:','tel:','javascript:')):
+                      return match.group(0)
+                  path = url.split('?',1)[0].split('#',1)[0]
+                  if not path.lower().endswith(('.css','.js')):
+                      return match.group(0)
+                  clean = re.sub(r'([?&])v=[^&]*&?', r'\1', url).rstrip('?&')
+                  join = '&' if '?' in clean else '?'
+                  return match.group('prefix') + clean + join + 'v=' + version + match.group('suffix')
+              page.write_text(attr.sub(stamp, source), encoding='utf-8')
+          Path('.nojekyll').touch()
+          print('Stamped release ' + version)
+          PY
+
+      - name: Upload production Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages
+          path: .
+          retention-days: 1
+
+      - name: Deploy exact production artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
+
+      - name: Verify homepage, Engineering Room and Prepare Audio are live
+        shell: bash
+        env:
+          BASE_URL: \${{ steps.deployment.outputs.page_url }}
+          RELEASE: \${{ github.sha }}
+        run: |
+          set -euo pipefail
+          short="\${RELEASE:0:12}"
+          verify_page() {
+            path="$1"
+            marker="$2"
+            stamp="$3"
+            target="\${BASE_URL}\${path}?release=\${short}"
+            output="/tmp/stem-live-$(echo "\${path:-home}" | tr '/.' '__').html"
+            curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "$target" -o "$output" || return 1
+            grep -q "$marker" "$output" || return 1
+            if [ "$stamp" = "yes" ]; then grep -q "v=\${short}" "$output" || return 1; fi
+          }
+          for attempt in $(seq 1 24); do
+            if verify_page "" "Make a new song" "no" &&
+               verify_page "engineering-room.html" "engineering-room-mount" "yes" &&
+               verify_page "separation.html" "audio-file" "yes"; then
+              echo "All public STEM pages serve release \${short}."
+              exit 0
+            fi
+            echo "Waiting for Pages propagation (\${attempt}/24)..."
+            sleep 5
+          done
+          echo "::error::The published STEM pages do not match release \${short}."
+          exit 1
+
+      - name: Verify production API, database, private storage and CPU worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --connect-timeout 8 --max-time 20 --fail --silent --show-error \
+            "https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api/health")"
+          printf '%s' "$response" | node --input-type=module -e '
+            let raw = "";
+            for await (const chunk of process.stdin) raw += chunk;
+            const health = JSON.parse(raw);
+            const checks = {
+              api: health.ok === true,
+              database: health.database === "connected",
+              privateStorage: health.objectStorage === true,
+              cpuWorker: health.workerConfigured === true && health.processing === "github-actions-cpu"
+            };
+            for (const [name, passed] of Object.entries(checks)) console.log((passed ? "PASS " : "FAIL ") + name);
+            if (Object.values(checks).some(value => !value)) process.exit(1);
+          '
+
+      - name: Audit production landing, Menu sign-in, audio preparation and mobile layout
+        env:
+          STEM_BASE_URL: \${{ steps.deployment.outputs.page_url }}
+        run: python tests/selenium_ux_audit.py
+
+      - name: Verify read-only recovery credentials are configured
+        shell: bash
+        env:
+          STEM_TEST_USERNAME: \${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: \${{ secrets.STEM_TEST_PASSWORD }}
+        run: |
+          test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is missing"; exit 1; }
+          test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
+
+      - name: Verify existing cloud projects restore without mutation
+        shell: bash
+        env:
+          STEM_BASE_URL: \${{ steps.deployment.outputs.page_url }}engineering-room.html
+          STEM_TEST_USERNAME: \${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: \${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_existing_project_recovery.py
 
-      - name: Upload browser evidence
+      - name: Upload production Chromium evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stem-chromium-read-only-recovery
+          name: stem-production-chromium-evidence
           path: artifacts/
           if-no-files-found: warn
+          retention-days: 7
