@@ -111,6 +111,9 @@ jobs:
           path: .
           retention-days: 1
 
+      - name: Allow Pages artifact metadata to become available
+        run: sleep 20
+
       - name: Deploy exact production artifact
         id: deployment
         uses: actions/deploy-pages@v4
