@@ -42,7 +42,8 @@ if (loginForm) loginForm.addEventListener('submit', async event => {
     loginRequested = false;
     if (separationAccountPanel) separationAccountPanel.hidden = false;
     await loadAccountJobs();
-    await offerResumeTask();
+    if (!readPendingUpload()) await offerResumeTask();
+    await restorePendingUpload();
     if (resumeUploadAfterLogin) { resumeUploadAfterLogin = false; form.requestSubmit(); }
     if (resumeSunoImportAfterLogin) { resumeSunoImportAfterLogin = false; sunoImportForm.requestSubmit(); }
   } catch (error) { accountStatus.textContent = error.message; }
@@ -65,6 +66,7 @@ const sunoSongUrl = $('#suno-song-url');
 const sunoImportButton = $('#suno-import-btn');
 const sunoImportStatus = $('#suno-import-status');
 const jobPanel = $('#job');
+const startSeparationLater = $('#start-separation-later');
 const drop = $('#dropzone');
 const serverStatus = $('#server-status');
 const servicePill = $('#service-pill');
@@ -75,7 +77,12 @@ let activeSessions = [];
 let resumeCandidate = null;
 let mixerAudioContext = null;
 updateAccountUI();
-if (stemAccessToken) { loadAccountJobs().then(offerResumeTask); }
+if (stemAccessToken) {
+  loadAccountJobs().then(async () => {
+    if (!readPendingUpload()) await offerResumeTask();
+    await restorePendingUpload();
+  });
+}
 
 function rememberCompletedJob(id, name) {
   try {
@@ -104,6 +111,81 @@ function askToSeparateUploaded(file){
     layer.querySelector('#uploaded-separate-later').onclick=()=>finish(false);
   });
 }
+function readPendingUpload(){
+  try{return JSON.parse(sessionStorage.getItem('stemPendingUpload')||'null');}catch(_){return null;}
+}
+function renderPendingUpload(pending){
+  if(!pending||!stemAccessToken||!stemAccount)return false;
+  if(pending.ownerUsername&&pending.ownerUsername!==stemAccount.username){
+    setMessage('A pending upload belongs to a different STEM account. Sign in to the account that uploaded it to continue.');
+    return false;
+  }
+  jobPanel.hidden=false;
+  $('#upload-progress').hidden=true;
+  $('#job-title').textContent='Your audio is uploaded';
+  $('#job-state').textContent='UPLOADED';
+  setProgress(0);
+  setMessage('Your audio is stored privately. Start separation now, or return to this tab later. The upload reservation is kept for up to six hours.');
+  if(startSeparationLater){startSeparationLater.hidden=false;startSeparationLater.disabled=false;startSeparationLater.textContent='Start separation now →';}
+  button.disabled=!jobServiceOnline;
+  button.textContent='Upload another audio →';
+  return true;
+}
+async function restorePendingUpload(){
+  const pending=readPendingUpload();
+  if(!pending){if(startSeparationLater)startSeparationLater.hidden=true;return false;}
+  return renderPendingUpload(pending);
+}
+async function queuePendingUpload(pending){
+  if(!stemAccessToken)throw new Error('Sign in to your STEM account before starting separation.');
+  if(!pending||!pending.id||!pending.key)throw new Error('The saved upload reservation is incomplete. Please upload your audio again.');
+  const response=await apiFetch('/api/jobs',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      id:pending.id,key:pending.key,name:pending.name,
+      sizeBytes:pending.sizeBytes,contentType:pending.contentType,
+      outputFormat:pending.outputFormat,sourceType:pending.sourceType
+    })
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'STEM could not queue your uploaded audio.');
+  if(!data.id)throw new Error('The upload finished but STEM did not return a saved job.');
+  try{sessionStorage.removeItem('stemPendingUpload');}catch(_){}
+  if(startSeparationLater)startSeparationLater.hidden=true;
+  activeJob=data.id;
+  rememberCompletedJob(activeJob,pending.name);
+  try{localStorage.setItem('stemActiveJob',activeJob);}catch(_){}
+  setUploadProgress(100);
+  jobPanel.hidden=false;
+  $('#upload-progress').hidden=true;
+  $('#job-title').textContent='Your song is saved and queued';
+  $('#job-state').textContent='QUEUED';
+  setProgress(5);
+  setMessage(data.message||'Your song is saved to your STEM account and queued for separation.');
+  button.disabled=true;
+  button.textContent='Processing in queue…';
+  poll(activeJob);
+  loadAccountJobs();
+  return data;
+}
+if(startSeparationLater)startSeparationLater.addEventListener('click',async()=>{
+  const pending=readPendingUpload();
+  if(!pending){startSeparationLater.hidden=true;return;}
+  startSeparationLater.disabled=true;
+  startSeparationLater.textContent='Starting separation…';
+  isUploading=true;
+  button.disabled=true;
+  try{await queuePendingUpload(pending);}
+  catch(error){
+    isUploading=false;
+    startSeparationLater.disabled=false;
+    startSeparationLater.textContent='Retry separation →';
+    button.disabled=!jobServiceOnline;
+    button.textContent='Upload audio →';
+    setMessage('Your audio is still uploaded, but separation did not start: '+error.message);
+  }
+});
 async function apiFetch(path, options = {}) {
   if (!apiBase) throw new Error('The secure processing service has not been connected yet.');
   return fetch(apiBase + path, {
@@ -283,6 +365,8 @@ form.addEventListener('submit', event => {
   (async () => {
     let uploadSession = null;
     let jobQueued = false;
+    let keepUploadReservation = false;
+    let pendingUpload = null;
     try {
       const outputFormat = $('#output-format').value;
       const extension = (file.name.split('.').pop() || '').toLowerCase();
@@ -330,51 +414,48 @@ form.addEventListener('submit', event => {
           }
         });
 
-        $('#upload-stage').textContent = 'Verifying the private upload and adding it to your STEM queue…';
+        $('#upload-stage').textContent = 'Verifying the private upload before you choose what happens next…';
         setUploadProgress(96);
-        const queueResponse = await apiFetch('/api/jobs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: reservation.id,
-            key: reservation.key,
-            name: file.name,
-            sizeBytes: file.size,
-            contentType,
-            outputFormat,
-            sourceType
-          })
-        });
-        const data = await queueResponse.json();
-        if (!queueResponse.ok) throw new Error(data.error || 'STEM could not queue your uploaded audio.');
-        jobQueued = true;
-        setUploadProgress(100);
-      if (!data.id) throw new Error('The upload finished but STEM did not return a saved job.');
-      activeJob = data.id;
-      rememberCompletedJob(activeJob, file.name);
-      try { localStorage.setItem('stemActiveJob', activeJob); } catch (_) {}
-      setUploadProgress(100);
-      jobPanel.hidden = false;
-      $('#upload-progress').hidden = true;
-      $('#job-title').textContent = 'Your song is saved and queued';
-      $('#job-state').textContent = 'QUEUED';
-      setProgress(5);
-      setMessage(data.message || 'Your song is saved to your STEM account and queued for separation.');
-      button.disabled = true;
-      button.textContent = 'Processing in queue…';
-      poll(activeJob);
-      loadAccountJobs();
+        pendingUpload = {
+          id: reservation.id, key: reservation.key, name: file.name,
+          sizeBytes: file.size, contentType, outputFormat, sourceType,
+          ownerUsername: stemAccount?.username || ''
+        };
+        try {
+          sessionStorage.setItem('stemPendingUpload', JSON.stringify(pendingUpload));
+          keepUploadReservation = true;
+        } catch (_) {}
+        const separateNow = await askToSeparateUploaded(file);
+        if (!separateNow && !keepUploadReservation) {
+          throw new Error('This browser could not keep the uploaded file ready for later. Please choose “Go ahead and separate” or retry in a browser that allows session storage.');
+        }
+        if (separateNow) {
+          await queuePendingUpload(pendingUpload);
+          jobQueued = true;
+        } else {
+          isUploading = false;
+          renderPendingUpload(pendingUpload);
+          return;
+        }
     } catch(error) {
-      if (uploadSession?.id && !jobQueued) {
+      if (uploadSession?.id && !jobQueued && !keepUploadReservation) {
         try { await apiFetch('/api/jobs/' + encodeURIComponent(uploadSession.id) + '/abort', { method: 'POST' }); } catch (_) {}
       }
       isUploading = false;
-      $('#upload-progress').hidden = false;
-      $('#job-title').textContent = 'Audio upload did not finish';
-      $('#upload-stage').textContent = error.message + ' Your audio was not queued; choose the file and retry.';
-      $('#job-state').textContent = 'ERROR';
-      button.disabled = false;
-      button.innerHTML = 'Retry upload <span>→</span>';
+      if (keepUploadReservation && pendingUpload) {
+        renderPendingUpload(pendingUpload);
+        $('#job-state').textContent = 'NOT QUEUED';
+        setMessage('Your upload is safely stored, but separation has not started: ' + error.message + ' Choose Start separation to retry.');
+        button.disabled = !jobServiceOnline;
+        button.textContent = 'Upload another audio →';
+      } else {
+        $('#upload-progress').hidden = false;
+        $('#job-title').textContent = 'Audio upload did not finish';
+        $('#upload-stage').textContent = error.message + ' Your audio was not queued; choose the file and retry.';
+        $('#job-state').textContent = 'ERROR';
+        button.disabled = !jobServiceOnline;
+        button.innerHTML = 'Retry upload <span>→</span>';
+      }
     }
   })();
 });
@@ -457,7 +538,9 @@ async function loadAccountJobs() {
       history.forEach(job => {
         const item=document.createElement('button'); item.type='button'; item.className='separation-library-item';
         const name=document.createElement('strong'); name.textContent=job.name || 'Untitled recording';
-        const meta=document.createElement('small'); meta.textContent=String(job.status||'queued').toUpperCase()+' · '+new Date(job.createdAt).toLocaleString();
+        const meta=document.createElement('small');
+      const pending=readPendingUpload();
+      meta.textContent=(pending&&pending.id===job.id?'UPLOADED · NOT SEPARATED':String(job.status||'queued').toUpperCase())+' · '+new Date(job.createdAt).toLocaleString();
         item.dataset.jobId=job.id; item.append(name,meta);
         item.addEventListener('click', async () => {
           activeJob=job.id; jobPanel.hidden=false; $('#results-panel').hidden=true;
