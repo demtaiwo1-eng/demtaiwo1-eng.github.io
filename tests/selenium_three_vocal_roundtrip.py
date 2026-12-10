@@ -107,8 +107,8 @@ options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
 # Authenticate the dedicated test account directly against the production API using the official origin.
 # The browser then receives that short-lived session before the local PR build boots.
 config = Path("api-config.js").read_text(encoding="utf-8")
-api_base = re.search(r"window\\.STEM_API_BASE\\s*=\\s*'([^']+)'", config).group(1)
-public_key = re.search(r"window\\.STEM_SUPABASE_KEY\\s*=\\s*'([^']+)'", config).group(1)
+api_base = re.search(r"window\.STEM_API_BASE\s*=\s*'([^']+)'", config).group(1)
+public_key = re.search(r"window\.STEM_SUPABASE_KEY\s*=\s*'([^']+)'", config).group(1)
 login = requests.post(
     api_base + "/api/auth/login",
     headers={"apikey": public_key, "Origin": "https://demtaiwo1-eng.github.io", "Accept": "application/json"},
