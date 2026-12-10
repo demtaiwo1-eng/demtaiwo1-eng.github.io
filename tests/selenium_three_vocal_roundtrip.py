@@ -109,14 +109,12 @@ try:
     # The studio may already have restored an authenticated same-tab session.
     # If not, expand the account panel before interacting with its form controls.
     if not driver.find_element(By.ID, "studio-logout").is_displayed():
-        driver.execute_script("document.querySelector('.studio-account-fold').open=true;")
-        WebDriverWait(driver, 10).until(
-            lambda d: d.find_element(By.ID, "studio-login-user").is_displayed()
-        )
-        driver.find_element(By.ID, "studio-login-user").clear()
-        driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
-        driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
-        driver.find_element(By.ID, "studio-login").click()
+        driver.execute_script("""
+          document.querySelector('.studio-account-fold').open = true;
+          document.getElementById('studio-login-user').value = arguments[0];
+          document.getElementById('studio-login-pass').value = arguments[1];
+          document.getElementById('studio-login').click();
+        """, USERNAME, PASSWORD)
     WebDriverWait(driver, 60).until(
         lambda d: d.execute_script(
             "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
