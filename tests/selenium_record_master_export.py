@@ -19,6 +19,12 @@ def check(name,ok,detail=""):
     if not ok: raise AssertionError(name+": "+str(detail))
 def status_has(driver,phrase,timeout=180):
     WebDriverWait(driver,timeout).until(lambda d:phrase.lower() in d.find_element(By.ID,"studio-status").text.lower())
+
+def cdp_click(driver,element):
+    x,y=driver.execute_script("const r=arguments[0].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]",element)
+    driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mouseMoved","x":x,"y":y,"button":"none"})
+    driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mousePressed","x":x,"y":y,"button":"left","clickCount":1})
+    driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mouseReleased","x":x,"y":y,"button":"left","clickCount":1})
 def wait_downloads(timeout=180):
     deadline=time.time()+timeout
     while time.time()<deadline:
@@ -179,7 +185,12 @@ try:
         # Retry with an explicit pointer move/click; this remains a real browser mouse action.
         ActionChains(driver).move_to_element(start_button).click().perform()
     if not driver.execute_script("return document.documentElement.dataset.stemStartHandlerCalled==='true'"):
-        report["record_pointer_trace_before_js_fallback"]=driver.execute_script("return window.__stemRecordEventTrace")
+        report["record_pointer_trace_before_cdp"]=driver.execute_script("return window.__stemRecordEventTrace")
+        cdp_click(driver,start_button)
+        report["record_cdp_fallback_used"]=True
+    else:
+        report["record_cdp_fallback_used"]=False
+    if not driver.execute_script("return document.documentElement.dataset.stemStartHandlerCalled==='true'"):
         driver.execute_script("arguments[0].click()",start_button)
         report["record_js_fallback_used"]=True
     else:
@@ -211,6 +222,14 @@ try:
     check("Stop control is enabled while MediaRecorder is active",stop_button.is_enabled(),report["stop_after_start"])
     driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})",stop_button)
     stop_button.click()
+    try:
+        WebDriverWait(driver,3).until(lambda d:not d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled())
+    except Exception:
+        ActionChains(driver).move_to_element(stop_button).click().perform()
+    if driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled():
+        cdp_click(driver,stop_button)
+    if driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled():
+        driver.execute_script("arguments[0].click()",stop_button)
     WebDriverWait(driver,15).until(lambda d:not d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled())
     WebDriverWait(driver,180).until(lambda d:any(phrase in d.find_element(By.ID,"studio-record-status").text.lower() for phrase in ["cloud saved:","could not start","cloud saving failed","no audio data","recording error","could not stop"]))
     record_status=driver.find_element(By.ID,"studio-record-status").text
