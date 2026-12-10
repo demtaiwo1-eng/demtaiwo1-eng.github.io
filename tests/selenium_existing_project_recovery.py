@@ -1,4 +1,5 @@
 # Read-only recovery must always target the current user-site Pages URL.
+# Re-run against the production Pages + Supabase release after the upload-queue repair.
 import hashlib
 import json
 import os
