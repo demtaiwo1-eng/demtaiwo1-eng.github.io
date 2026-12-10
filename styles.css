@@ -932,3 +932,15 @@ footer{max-width:1440px;margin:0 auto}
 #engineering-room-mount .studio-menu>.studio-account-fold .studio-account-toggle[aria-expanded="true"]:after{content:"−"}
 #engineering-room-mount .studio-account-panel[hidden]{display:none!important}
 #engineering-room-mount .studio-account-panel:not([hidden]){display:grid;grid-template-columns:1fr;gap:10px}
+
+
+/* Mobile workflow navigation: place the three stages on their own readable row. */
+@media(max-width:760px){
+ .topbar{height:auto;min-height:72px;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 4vw}
+ .stem-flow-nav{order:3;width:100%;margin:4px 0 0;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px}
+ .stem-flow-nav .flow-line{display:none}
+ .stem-flow-nav .flow-step{grid-template-columns:1fr;grid-template-rows:auto auto;column-gap:0;text-align:center;padding:6px 3px}
+ .stem-flow-nav .flow-step>span{grid-row:auto;margin:0 auto 3px;width:24px;height:24px}
+ .stem-flow-nav .flow-step strong{font-size:10px;line-height:1.15}
+ .stem-flow-nav .flow-step small{display:none}
+}
