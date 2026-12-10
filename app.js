@@ -190,7 +190,8 @@ drop.addEventListener('drop', event => {
   showFile(file);
 });
 
-async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, accessToken, apiKey, onProgress }) {
+async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, accessToken, signature, apiKey, onProgress }) {
+  if (!signature) throw new Error('Supabase did not return the signed upload token. Please request a new upload session.');
   const endpoint = (storageBase.endsWith('/') ? storageBase.slice(0, -1) : storageBase) + '/storage/v1/upload/resumable';
   const encode = value => btoa(unescape(encodeURIComponent(String(value))));
   const metadata = [
@@ -207,6 +208,8 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
     xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
     xhr.setRequestHeader('apikey', apiKey);
     xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+    // Supabase createSignedUploadUrl tokens must be sent as x-signature for TUS.
+    xhr.setRequestHeader('x-signature', signature);
     xhr.setRequestHeader('Tus-Resumable', '1.0.0');
     xhr.setRequestHeader('Upload-Length', String(file.size));
     xhr.setRequestHeader('Upload-Metadata', metadata);
@@ -231,6 +234,7 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
       xhr.open('PATCH', create);
       xhr.setRequestHeader('apikey', apiKey);
       xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+      xhr.setRequestHeader('x-signature', signature);
       xhr.setRequestHeader('Tus-Resumable', '1.0.0');
       xhr.setRequestHeader('Upload-Offset', String(start));
       xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
@@ -317,6 +321,7 @@ form.addEventListener('submit', event => {
           bucket: reservation.upload.bucket,
           objectPath: reservation.upload.path,
           accessToken: reservation.upload.accessToken,
+          signature: reservation.upload.token,
           apiKey: String(window.STEM_SUPABASE_KEY || ''),
           onProgress: percent => {
             const overall = Math.round(percent * 0.9);
