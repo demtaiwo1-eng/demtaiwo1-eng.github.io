@@ -2,10 +2,6 @@ name: STEM mastering cloud save and reopen
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/stem-cloud-roundtrip.yml"
 
 permissions:
   contents: read
