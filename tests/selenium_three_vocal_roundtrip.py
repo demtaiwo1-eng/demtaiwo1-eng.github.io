@@ -156,27 +156,28 @@ try:
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
     if auth_token and auth_user:
-        # Authenticate through the same visible UI used by studio users. This verifies
-        # the app's own login handler, token persistence and account-status rendering;
-        # direct sessionStorage injection bypassed that critical integration path.
-        # The app may collapse the account <details> during initialisation.
-        # Expand it explicitly and populate the real form controls before invoking
-        # the same login button handler used by a human user.
-        driver.execute_script("""
-          const fold=document.querySelector('.studio-account-fold');
-          if(fold) fold.open=true;
-          const user=document.getElementById('studio-login-user');
-          const pass=document.getElementById('studio-login-pass');
-          user.value=arguments[0];
-          pass.value=arguments[1];
-          user.dispatchEvent(new Event('input',{bubbles:true}));
-          pass.dispatchEvent(new Event('input',{bubbles:true}));
-        """, USERNAME, PASSWORD)
-        # Trigger the real button handler directly: CSS can hide the account
-        # panel at narrow/initial layouts even after its <details> is expanded.
-        # This does not bypass authentication; the app's loginStudio handler still
-        # sends the credentials to the API and owns token/status persistence.
-        driver.execute_script("document.getElementById('studio-login').click()")
+        # Authenticate through the actual Menu and account toggle.
+        menu = WebDriverWait(driver, 60).until(
+            lambda current: current.find_element(By.CSS_SELECTOR, ".studio-menu")
+        )
+        menu.find_element(By.TAG_NAME, "summary").click()
+        account_toggle = WebDriverWait(driver, 60).until(
+            lambda current: (element if element.is_displayed() else False)
+            if (element := current.find_element(By.CSS_SELECTOR, ".studio-account-toggle"))
+            else False
+        )
+        account_toggle.click()
+        user = WebDriverWait(driver, 60).until(
+            lambda current: (element if element.is_displayed() else False)
+            if (element := current.find_element(By.ID, "studio-login-user"))
+            else False
+        )
+        password = driver.find_element(By.ID, "studio-login-pass")
+        user.clear()
+        user.send_keys(USERNAME)
+        password.clear()
+        password.send_keys(PASSWORD)
+        driver.find_element(By.ID, "studio-login").click()
         # The app reports successful authentication in the global studio status;
         # the account-status element is intentionally empty in this layout.
         WebDriverWait(driver, 90).until(
