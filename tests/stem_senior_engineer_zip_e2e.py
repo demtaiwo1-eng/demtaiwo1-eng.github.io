@@ -23,7 +23,7 @@ from selenium.webdriver.support.ui import Select, WebDriverWait
 
 API = os.environ["STEM_API_BASE"].rstrip("/")
 PUBLIC_KEY = os.environ["STEM_SUPABASE_KEY"]
-BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/stem.github.io/").rstrip("/") + "/"
+BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/").rstrip("/") + "/"
 USERNAME = os.environ["STEM_TEST_USERNAME"]
 PASSWORD = os.environ["STEM_TEST_PASSWORD"]
 ORIGIN = "https://demtaiwo1-eng.github.io"
