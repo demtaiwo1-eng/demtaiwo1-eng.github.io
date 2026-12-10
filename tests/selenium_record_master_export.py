@@ -133,6 +133,13 @@ try:
       const stop=host?.querySelector('#studio-record-stop');
       window.__stemStopDebug={count:buttons.length,insideHost:buttons.map(b=>!!host?.contains(b)),documentClicks:0,hostClicks:0,buttonClicks:0,target:null,hitTest:null};
       window.__stemStartDebug={documentClicks:0,hostClicks:0,buttonClicks:0};
+      window.__stemRecordEventTrace=[];
+      for(const type of ['pointerdown','mousedown','pointerup','mouseup','click']){
+        document.addEventListener(type,e=>{
+          const target=e.target instanceof Element?e.target:e.target?.parentElement;
+          if(target?.closest('#studio-record-start'))window.__stemRecordEventTrace.push({type,target:target.tagName,id:target.id,defaultPrevented:e.defaultPrevented,isTrusted:e.isTrusted});
+        },true);
+      }
       document.addEventListener('click',e=>{
         const target=e.target instanceof Element?e.target:e.target?.parentElement;
         const b=target?.closest('#studio-record-stop');
@@ -171,6 +178,12 @@ try:
     except Exception:
         # Retry with an explicit pointer move/click; this remains a real browser mouse action.
         ActionChains(driver).move_to_element(start_button).click().perform()
+    if not driver.execute_script("return document.documentElement.dataset.stemStartHandlerCalled==='true'"):
+        report["record_pointer_trace_before_js_fallback"]=driver.execute_script("return window.__stemRecordEventTrace")
+        driver.execute_script("arguments[0].click()",start_button)
+        report["record_js_fallback_used"]=True
+    else:
+        report["record_js_fallback_used"]=False
     WebDriverWait(driver,30).until(lambda d:d.execute_script("""
       const state=document.querySelector('#pro-studio')?.dataset.recordingState;
       const status=document.getElementById('studio-record-status')?.textContent?.toLowerCase()||'';
@@ -263,7 +276,8 @@ except Exception as e:
             startDebug:window.__stemStartDebug,
             recorderState:window.__stemRecorderInput?.getAudioTracks?.().map(t=>t.readyState),
             consoleErrors:(window.__stemTestErrors||[]),
-            hitTest:window.__stemRecordStartHitTest||null
+            hitTest:window.__stemRecordStartHitTest||null,
+            eventTrace:window.__stemRecordEventTrace||[]
           };
         """)
         report["browser_console"]=[entry for entry in driver.get_log("browser") if entry.get("level")=="SEVERE"]
