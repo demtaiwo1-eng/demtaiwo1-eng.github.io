@@ -121,16 +121,17 @@
     $('#studio-vocal-files').addEventListener('change',e=>{const count=Array.from(e.target.files||[]).length;if(count)setStatus(count+' vocal file(s) selected. Press “Add selected vocal tracks” to add them to the vocal console.');});
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file){pendingEngineerZipFile=file;const engineerButton=$('#studio-engineer-submit');if(engineerButton)engineerButton.disabled=false;importProductionZip(file);}event.target.value='';});
     $('#studio-engineer-submit').addEventListener('click', submitZipForEngineerReview);
-    document.addEventListener('click',event=>{
-      const target=event.target instanceof Element?event.target:event.target?.parentElement;
-      const recordControl=target?.closest('#studio-record-start, #studio-record-stop');
-      if(!recordControl)return;
+    const recordStart=$('#studio-record-start',host);
+    const recordStop=$('#studio-record-stop',host);
+    recordStart?.addEventListener('click',event=>{
       event.preventDefault();
-      if(recordControl.id==='studio-record-start'){
-        if(window.__STEM_TEST_MODE)document.documentElement.dataset.stemStartHandlerCalled='true';
-        startVocalRecording();
-      }else stopVocalRecording();
-    },true);
+      if(window.__STEM_TEST_MODE)document.documentElement.dataset.stemStartHandlerCalled='true';
+      startVocalRecording();
+    });
+    recordStop?.addEventListener('click',event=>{
+      event.preventDefault();
+      stopVocalRecording();
+    });
     host.addEventListener('click',event=>{
       const control=event.target instanceof Element?event.target.closest('.studio-console-tab, .studio-workflow-step'):null;
       if(!control||!host.contains(control))return;
@@ -552,6 +553,7 @@
     if(!$('#studio-record-headphones').checked||!$('#studio-record-level').checked||!$('#studio-record-room').checked){setRecordStatus('Complete all three recording checks before starting: headphones, input level and quiet recording space.',true);return;}
     if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){setRecordStatus('Microphone recording is not supported in this browser. Open STEM over HTTPS in a current browser.',true);return;}
     const button=$('#studio-record-start');button.disabled=true;
+    setRecordStatus('Requesting microphone access…');
     try{
       const deviceId=$('#studio-record-device').value;
       vocalRecordStream=await navigator.mediaDevices.getUserMedia({audio:{...(deviceId?{deviceId:{exact:deviceId}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
