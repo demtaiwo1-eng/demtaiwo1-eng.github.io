@@ -23,7 +23,9 @@ def wait_downloads(timeout=180):
     while time.time()<deadline:
         files=list(DOWNLOADS.iterdir())
         ready=[p for p in files if p.is_file() and not p.name.endswith(".crdownload")]
-        if len(ready)>=2 and not any(p.name.endswith(".crdownload") for p in files): return ready
+        has_wav=any(p.suffix.lower()==".wav" and "FINAL_MASTER" in p.name for p in ready)
+        has_mp3=any(p.suffix.lower()==".mp3" and "FINAL_MASTER" in p.name for p in ready)
+        if has_wav and has_mp3 and not any(p.name.endswith(".crdownload") for p in files): return ready
         time.sleep(1)
     raise TimeoutError("Expected final WAV and MP3 downloads; found "+str([p.name for p in DOWNLOADS.iterdir()]))
 
@@ -33,6 +35,7 @@ for arg in ["--headless=new","--no-sandbox","--disable-dev-shm-usage","--window-
 options.add_experimental_option("prefs",{"download.default_directory":str(DOWNLOADS),"download.prompt_for_download":False,"download.directory_upgrade":True,"safebrowsing.enabled":True})
 options.set_capability("goog:loggingPrefs",{"browser":"ALL"})
 driver=webdriver.Chrome(options=options)
+driver.execute_cdp_cmd("Page.setDownloadBehavior",{"behavior":"allow","downloadPath":str(DOWNLOADS)})
 try:
     driver.get(BASE)
     WebDriverWait(driver,45).until(EC.presence_of_element_located((By.ID,"pro-studio")))
@@ -88,8 +91,8 @@ try:
     driver.execute_script("arguments[0].value='0.75';arguments[0].dispatchEvent(new Event('input',{bubbles:true}));",level)
     check("Master bus level control accepts a mix adjustment",driver.find_element(By.ID,"studio-master-level").get_attribute("value")=="0.75","Master level set to 0.75")
     driver.find_element(By.ID,"studio-create-premaster").click()
-    WebDriverWait(driver,180).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed())
-    check("Premaster mixdown renders and opens mastering stage",True,driver.find_element(By.ID,"studio-status").text)
+    WebDriverWait(driver,180).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed() or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower())
+    check("Premaster mixdown renders and opens mastering stage",driver.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(),driver.find_element(By.ID,"studio-status").text)
 
     # Review WAV first, then run technical mix QC and explicitly unlock the final test export.
     driver.find_element(By.ID,"studio-export-review").click()
@@ -105,8 +108,9 @@ try:
 
     WebDriverWait(driver,45).until(lambda d:d.execute_script("return !!window.lamejs?.Mp3Encoder"))
     driver.find_element(By.ID,"studio-export").click()
-    status_has(driver,"final master saved",240)
-    check("Final master cloud save completes",True,driver.find_element(By.ID,"studio-status").text)
+    WebDriverWait(driver,240).until(lambda d:"final master saved" in d.find_element(By.ID,"studio-status").text.lower() or "final mastering save failed" in d.find_element(By.ID,"studio-status").text.lower() or "final render failed" in d.find_element(By.ID,"studio-status").text.lower())
+    final_status=driver.find_element(By.ID,"studio-status").text
+    check("Final master cloud save completes","final master saved" in final_status.lower(),final_status)
     files=wait_downloads(180)
     wav_files=[p for p in files if p.suffix.lower()==".wav" and "FINAL_MASTER" in p.name]
     mp3_files=[p for p in files if p.suffix.lower()==".mp3" and "FINAL_MASTER" in p.name]
