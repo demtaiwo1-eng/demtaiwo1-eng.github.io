@@ -108,7 +108,8 @@ try:
 
     # The studio may already have restored an authenticated same-tab session.
     # If not, expand the account panel before interacting with its form controls.
-    if not driver.find_element(By.ID, "studio-logout").is_displayed():
+    account_before = driver.find_element(By.ID, "studio-account-status").text
+    if "signed in as" not in account_before.lower():
         driver.execute_script("""
           document.querySelector('.studio-account-fold').open = true;
           document.getElementById('studio-login-user').value = arguments[0];
@@ -116,9 +117,7 @@ try:
           document.getElementById('studio-login').click();
         """, USERNAME, PASSWORD)
     WebDriverWait(driver, 60).until(
-        lambda d: d.execute_script(
-            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
-        )
+        lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
     )
     account = driver.find_element(By.ID, "studio-account-status").text
     check("Dedicated STEM test account signs in", "signed in as" in account.lower(), account)
