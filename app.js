@@ -256,6 +256,17 @@ async function restoreStudioUpload(){
     button.textContent='Upload audio →';button.disabled=!jobServiceOnline;
     const status=document.querySelector('#server-status');if(status)status.textContent='Your audio is ready. Choose Upload audio; STEM will ask you to sign in so it can save the job.';
     form.addEventListener('submit',()=>{try{const req=indexedDB.open('stem-audio-handoff',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').delete('pending-separation');tx.oncomplete=()=>db.close();};}catch(_){}},{once:true});
+    if(stemAccessToken){
+      await checkService();
+      if(jobServiceOnline){
+        if(status)status.textContent='Your audio is ready. Starting the secure upload now…';
+        setTimeout(()=>form.requestSubmit(),0);
+      }else if(status){
+        status.textContent='Your audio is ready, but STEM is temporarily unavailable. Choose Upload audio when the service is ready.';
+      }
+    }else if(status){
+      status.textContent='Your audio is ready. Choose Upload audio when you are ready; signing in is only required to save and queue a private processing job.';
+    }
   }catch(error){showMessage('Could not restore the audio selected in the Engineering Room: '+error.message);}
 }
 
