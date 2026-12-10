@@ -145,20 +145,29 @@ try:
     )
     check("Engineering Room mounts", True, driver.current_url)
 
-    # The account form lives inside a collapsed <details> panel on first load.
-    # Open it and populate the real inputs before invoking the normal login handler.
-    # This mirrors the interaction already proven by the three-vocal cloud test.
-    driver.execute_script("""
-      const fold = document.querySelector('.studio-account-fold');
-      if (fold) fold.open = true;
-      const username = document.getElementById('studio-login-user');
-      const password = document.getElementById('studio-login-pass');
-      username.value = arguments[0];
-      password.value = arguments[1];
-      username.dispatchEvent(new Event('input', {bubbles: true}));
-      password.dispatchEvent(new Event('input', {bubbles: true}));
-      document.getElementById('studio-login').click();
-    """, USERNAME, PASSWORD)
+    # Open the real Menu and its account disclosure before using the visible login form.
+    menu = WebDriverWait(driver, 60).until(
+        lambda current: current.find_element(By.CSS_SELECTOR, ".studio-menu")
+    )
+    menu.find_element(By.TAG_NAME, "summary").click()
+    account_toggle = WebDriverWait(driver, 60).until(
+        lambda current: (element if element.is_displayed() else False)
+        if (element := current.find_element(By.CSS_SELECTOR, ".studio-account-toggle"))
+        else False
+    )
+    account_toggle.click()
+    username = WebDriverWait(driver, 60).until(
+        lambda current: (element if element.is_displayed() else False)
+        if (element := current.find_element(By.ID, "studio-login-user"))
+        else False
+    )
+    password = driver.find_element(By.ID, "studio-login-pass")
+    username.clear()
+    username.send_keys(USERNAME)
+    password.clear()
+    password.send_keys(PASSWORD)
+    login_button = driver.find_element(By.ID, "studio-login")
+    login_button.click()
     wait_for_signed_in(driver)
     check("Dedicated STEM test account signs in", True,
           driver.find_element(By.ID, "studio-account-status").text)
