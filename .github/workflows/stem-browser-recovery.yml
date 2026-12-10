@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 40
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out exact production commit
         uses: actions/checkout@v4
@@ -80,7 +80,7 @@ jobs:
       - name: Stamp local CSS and JavaScript URLs with this release
         shell: bash
         env:
-          GITHUB_SHA: \${{ github.sha }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -120,32 +120,32 @@ jobs:
       - name: Verify homepage, Engineering Room and Prepare Audio are live
         shell: bash
         env:
-          BASE_URL: \${{ steps.deployment.outputs.page_url }}
-          RELEASE: \${{ github.sha }}
+          BASE_URL: ${{ steps.deployment.outputs.page_url }}
+          RELEASE: ${{ github.sha }}
         run: |
           set -euo pipefail
-          short="\${RELEASE:0:12}"
+          short="${RELEASE:0:12}"
           verify_page() {
             path="$1"
             marker="$2"
             stamp="$3"
-            target="\${BASE_URL}\${path}?release=\${short}"
-            output="/tmp/stem-live-$(echo "\${path:-home}" | tr '/.' '__').html"
+            target="${BASE_URL}${path}?release=${short}"
+            output="/tmp/stem-live-$(echo "${path:-home}" | tr '/.' '__').html"
             curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "$target" -o "$output" || return 1
             grep -q "$marker" "$output" || return 1
-            if [ "$stamp" = "yes" ]; then grep -q "v=\${short}" "$output" || return 1; fi
+            if [ "$stamp" = "yes" ]; then grep -q "v=${short}" "$output" || return 1; fi
           }
           for attempt in $(seq 1 24); do
             if verify_page "" "Make a new song" "no" &&
                verify_page "engineering-room.html" "engineering-room-mount" "yes" &&
                verify_page "separation.html" "audio-file" "yes"; then
-              echo "All public STEM pages serve release \${short}."
+              echo "All public STEM pages serve release ${short}."
               exit 0
             fi
-            echo "Waiting for Pages propagation (\${attempt}/24)..."
+            echo "Waiting for Pages propagation (${attempt}/24)..."
             sleep 5
           done
-          echo "::error::The published STEM pages do not match release \${short}."
+          echo "::error::The published STEM pages do not match release ${short}."
           exit 1
 
       - name: Verify production API, database, private storage and CPU worker
@@ -170,14 +170,14 @@ jobs:
 
       - name: Audit production landing, Menu sign-in, audio preparation and mobile layout
         env:
-          STEM_BASE_URL: \${{ steps.deployment.outputs.page_url }}
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}
         run: python tests/selenium_ux_audit.py
 
       - name: Verify read-only recovery credentials are configured
         shell: bash
         env:
-          STEM_TEST_USERNAME: \${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: \${{ secrets.STEM_TEST_PASSWORD }}
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: |
           test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is missing"; exit 1; }
           test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is missing"; exit 1; }
@@ -185,9 +185,9 @@ jobs:
       - name: Verify existing cloud projects restore without mutation
         shell: bash
         env:
-          STEM_BASE_URL: \${{ steps.deployment.outputs.page_url }}engineering-room.html
-          STEM_TEST_USERNAME: \${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: \${{ secrets.STEM_TEST_PASSWORD }}
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_existing_project_recovery.py
 
       - name: Upload production Chromium evidence
