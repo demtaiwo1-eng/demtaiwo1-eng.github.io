@@ -89,3 +89,8 @@
  .pro-studio .studio-advanced-toggle{width:auto;min-width:120px;margin-top:0}
  .pro-studio .studio-menu .studio-account-fold{right:0}
 }
+
+/* The beginner-mode rule hides specialist tool labels, but account credentials
+   must remain visible when the user deliberately opens Menu > Account. */
+.pro-studio:not(.show-advanced) .studio-account-panel>label{display:grid!important;gap:6px}
+.pro-studio .studio-account-panel>label input{display:block;width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--stem-quiet-border);border-radius:8px;background:#0b1422;color:var(--stem-quiet-text)}
