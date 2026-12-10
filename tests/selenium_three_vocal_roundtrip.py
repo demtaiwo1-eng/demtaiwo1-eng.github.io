@@ -159,10 +159,22 @@ try:
         # Authenticate through the same visible UI used by studio users. This verifies
         # the app's own login handler, token persistence and account-status rendering;
         # direct sessionStorage injection bypassed that critical integration path.
-        driver.find_element(By.ID, "studio-login-user").clear()
-        driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
-        driver.find_element(By.ID, "studio-login-pass").clear()
-        driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
+        # The app may collapse the account <details> during initialisation.
+        # Expand it explicitly and populate the real form controls before invoking
+        # the same login button handler used by a human user.
+        driver.execute_script("""
+          const fold=document.querySelector('.studio-account-fold');
+          if(fold) fold.open=true;
+          const user=document.getElementById('studio-login-user');
+          const pass=document.getElementById('studio-login-pass');
+          user.value=arguments[0];
+          pass.value=arguments[1];
+          user.dispatchEvent(new Event('input',{bubbles:true}));
+          pass.dispatchEvent(new Event('input',{bubbles:true}));
+        """, USERNAME, PASSWORD)
+        WebDriverWait(driver, 15).until(
+            lambda d: d.find_element(By.ID, "studio-login").is_displayed()
+        )
         driver.find_element(By.ID, "studio-login").click()
         WebDriverWait(driver, 90).until(
             lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
