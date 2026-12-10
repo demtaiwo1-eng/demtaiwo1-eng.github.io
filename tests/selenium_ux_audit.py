@@ -77,6 +77,11 @@ try:
     check("upload form has a supported audio/ZIP accept filter", "application/zip" in driver.find_element(By.ID, "audio-file").get_attribute("accept"))
     check("private resume panel is hidden when signed out", not driver.find_element(By.ID, "resume-task").is_displayed())
     check("sign-in is not forced just to prepare audio", not driver.find_element(By.CSS_SELECTOR, ".separation-account").is_displayed())
+    driver.execute_script("localStorage.setItem('stemActiveJob', '11111111-1111-4111-8111-111111111111')")
+    driver.refresh()
+    wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
+    check("signed-out refresh does not restore a private previous job", not driver.find_element(By.ID, "job").is_displayed())
+    driver.execute_script("localStorage.removeItem('stemActiveJob')")
     driver.save_screenshot(str(OUT / "stem-separation-desktop.png"))
 
     # Mobile checks on both main application surfaces.
