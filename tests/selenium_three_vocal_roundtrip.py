@@ -92,6 +92,7 @@ def verify_playback(driver, stage):
 
 
 options = Options()
+options.page_load_strategy = "eager"
 options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
@@ -102,6 +103,10 @@ options.add_argument("--autoplay-policy=no-user-gesture-required")
 options.add_argument("--window-size=1500,1200")
 options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
 driver = webdriver.Chrome(options=options)
+driver.set_page_load_timeout(30)
+# The test does not need optional export/CDN libraries; block them so an external CDN stall cannot prevent app boot.
+driver.execute_cdp_cmd("Network.enable", {})
+driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["https://cdn.jsdelivr.net/*"]})
 
 try:
     driver.get(BASE)
