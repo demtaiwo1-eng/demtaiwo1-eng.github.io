@@ -78,7 +78,8 @@ try:
     WebDriverWait(driver,30).until(lambda d:not d.find_element(By.ID,"studio-record-stop").get_attribute("disabled"))
     time.sleep(2)
     driver.find_element(By.ID,"studio-record-stop").click()
-    WebDriverWait(driver,180).until(lambda d:"cloud saved:" in d.find_element(By.ID,"studio-record-status").text.lower() or "could not start" in d.find_element(By.ID,"studio-record-status").text.lower() or "cloud saving failed" in d.find_element(By.ID,"studio-record-status").text.lower())
+    WebDriverWait(driver,15).until(lambda d:d.find_element(By.ID,"studio-record-stop").get_attribute("disabled") is not None)
+    WebDriverWait(driver,180).until(lambda d:any(phrase in d.find_element(By.ID,"studio-record-status").text.lower() for phrase in ["cloud saved:","could not start","cloud saving failed","no audio data","recording error","could not stop"]))
     record_status=driver.find_element(By.ID,"studio-record-status").text
     check("Microphone recording creates and cloud-saves a vocal track","cloud saved:" in record_status.lower(),record_status)
     check("Recorded vocal is added as a separate track",driver.execute_script("return window.STEMStudio.trackCount()")==2,driver.execute_script("return window.STEMStudio.trackCount()"))
