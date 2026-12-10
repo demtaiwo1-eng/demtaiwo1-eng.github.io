@@ -533,7 +533,15 @@
     setRecordStatus('Session playback is routed to '+(select.selectedOptions[0]?.textContent||'the selected output')+'.');
     return true;
   }
-  function setRecordStatus(message,error=false){const status=$('#studio-record-status');if(status){status.textContent=message;status.classList.toggle('is-error',error);}const badge=$('#studio-record-indicator');if(badge){badge.textContent=error?'CHECK INPUT':vocalRecorder?.state==='recording'?'RECORDING':'READY';badge.classList.toggle('is-recording',vocalRecorder?.state==='recording');}}
+  function setRecordStatus(message,error=false){
+    const status=$('#studio-record-status');
+    if(status){status.textContent=message;status.classList.toggle('is-error',error);}
+    const recording=vocalRecorder?.state==='recording';
+    const badge=$('#studio-record-indicator');
+    if(badge){badge.textContent=error?'CHECK INPUT':recording?'RECORDING':'READY';badge.classList.toggle('is-recording',recording);}
+    host.dataset.recordingState=vocalRecorder?.state||'inactive';
+    host.querySelectorAll('#studio-record-stop').forEach(button=>{button.disabled=!recording;});
+  }
   async function startVocalRecording(){
     if(!studioToken){setRecordStatus('Sign in to your STEM account before recording so the take can be saved to your private cloud project.',true);return;}
     if(tracks.length>=40){setRecordStatus('This project has reached the 40-track limit. Save or remove a track before recording another take.',true);return;}
