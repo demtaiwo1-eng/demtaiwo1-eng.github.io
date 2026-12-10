@@ -535,8 +535,11 @@
     const recording=vocalRecorder?.state==='recording';
     const badge=$('#studio-record-indicator');
     if(badge){badge.textContent=error?'CHECK INPUT':recording?'RECORDING':'READY';badge.classList.toggle('is-recording',recording);}
-    host.dataset.recordingState=!studioToken?'signed-out':vocalRecorder?.state||'inactive';
-    host.querySelectorAll('#studio-record-stop').forEach(button=>{button.disabled=!recording;});
+    const studioHost=document.querySelector('#engineering-room-mount .pro-studio')||document.querySelector('.pro-studio');
+    if(studioHost){
+      studioHost.dataset.recordingState=!studioToken?'signed-out':vocalRecorder?.state||'inactive';
+      studioHost.querySelectorAll('#studio-record-stop').forEach(button=>{button.disabled=!recording;});
+    }
   }
   async function startVocalRecording(){
     if(!studioToken){setRecordStatus('Sign in to your STEM account before recording so the take can be saved to your private cloud project.',true);return;}
