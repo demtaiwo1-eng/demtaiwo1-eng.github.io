@@ -637,6 +637,14 @@
         $('.studio-vocal-fx',track.element).hidden=false;
         $('.studio-export-dry',track.element).hidden=false;
         $('#studio-vocal-list').append(track.element);
+        if(slot.role==='lead'){
+          applyPluginPreset(track,'lead');
+        }else{
+          const pan=slot.name==='Backup Vocal 1'?-0.18:0.18;
+          const panControl=$('[data-p="pan"]',track.element);
+          if(panControl){panControl.value=String(pan);panControl.dispatchEvent(new Event('input'));}
+          applyPluginPreset(track,'backing');
+        }
         added.push(track);
       });
     }catch(error){
