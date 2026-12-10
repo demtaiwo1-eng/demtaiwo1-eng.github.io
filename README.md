@@ -2,7 +2,7 @@
 
 STEM is a browser-based audio source-separation app. Upload a recording, follow its processing job, preview the separated tracks, and download the finished stem pack.
 
-**Live app:** https://demtaiwo1-eng.github.io/stem.github.io/
+**Live app:** https://demtaiwo1-eng.github.io/
 
 ## No-cost local ZIP production workflow
 
