@@ -47,6 +47,35 @@ options.add_experimental_option("prefs",{"download.default_directory":str(DOWNLO
 options.set_capability("goog:loggingPrefs",{"browser":"ALL"})
 driver=webdriver.Chrome(options=options)
 driver.execute_cdp_cmd("Page.setDownloadBehavior",{"behavior":"allow","downloadPath":str(DOWNLOADS)})
+driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",{"source":"""
+(() => {
+  const media=navigator.mediaDevices;
+  if(media&&media.getUserMedia){
+    const nativeGetUserMedia=media.getUserMedia.bind(media);
+    Object.defineProperty(media,'getUserMedia',{configurable:true,writable:true,value:async constraints=>{
+      if(constraints&&constraints.audio){
+        const AudioCtx=window.AudioContext||window.webkitAudioContext;
+        const ctx=new AudioCtx();await ctx.resume();
+        const oscillator=ctx.createOscillator(),gain=ctx.createGain(),destination=ctx.createMediaStreamDestination();
+        oscillator.type='sine';oscillator.frequency.value=660;gain.gain.value=0.2;
+        oscillator.connect(gain);gain.connect(destination);oscillator.start();
+        const item={ctx,oscillator,gain,stream:destination.stream};
+        window.__stemSyntheticMicInstances=window.__stemSyntheticMicInstances||[];
+        window.__stemSyntheticMicInstances.push(item);window.__stemSyntheticMicLast=item;
+        return item.stream;
+      }
+      return nativeGetUserMedia(constraints);
+    }});
+  }
+  const NativeRecorder=window.MediaRecorder;
+  if(NativeRecorder){
+    window.MediaRecorder=new Proxy(NativeRecorder,{construct(target,args){
+      window.__stemRecorderInput=args[0];
+      return Reflect.construct(target,args);
+    }});
+  }
+})();
+"""})
 try:
     driver.get(BASE)
     WebDriverWait(driver,45).until(EC.presence_of_element_located((By.ID,"pro-studio")))
@@ -76,27 +105,7 @@ try:
       document.getElementById('studio-record-name').value='CI Microphone Take';
       document.getElementById('studio-record-name').dispatchEvent(new Event('input',{bubbles:true}));
     """)
-    mic_source=driver.execute_async_script("""
-      const done=arguments[0];
-      (async()=>{
-        const AudioCtx=window.AudioContext||window.webkitAudioContext;
-        const ctx=new AudioCtx();
-        await ctx.resume();
-        const oscillator=ctx.createOscillator(),gain=ctx.createGain(),destination=ctx.createMediaStreamDestination();
-        oscillator.type='sine';oscillator.frequency.value=660;gain.gain.value=0.2;
-        oscillator.connect(gain);gain.connect(destination);oscillator.start();
-        const stream=destination.stream;
-        const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-        navigator.mediaDevices.getUserMedia=async constraints=>{
-          if(constraints&&constraints.audio)return stream;
-          return original(constraints);
-        };
-        window.__stemSyntheticMic={ctx,oscillator,gain,stream,original};
-        done({contextState:ctx.state,trackCount:stream.getAudioTracks().length,readyState:stream.getAudioTracks()[0]?.readyState});
-      })().catch(error=>done({error:String(error)}));
-    """)
-    check("Synthetic microphone signal is live",mic_source.get("trackCount")==1 and mic_source.get("readyState")=="live",mic_source)
-    report["microphone_source"]="WebAudio oscillator routed through MediaStreamDestination (CI synthetic microphone)"
+    report["microphone_source"]="WebAudio oscillator injected before app scripts (CI synthetic microphone)"
     driver.execute_script("""
       const buttons=[...document.querySelectorAll('#studio-record-stop')];
       const host=document.querySelector('#pro-studio');
@@ -112,7 +121,16 @@ try:
     start_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-start")
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
     start_button.click()
-    WebDriverWait(driver,30).until(lambda d:d.execute_script("return document.querySelector('#pro-studio')?.dataset.recordingState==='recording'") and d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled())
+    WebDriverWait(driver,30).until(lambda d:d.execute_script("""
+      const state=document.querySelector('#pro-studio')?.dataset.recordingState;
+      const status=document.getElementById('studio-record-status')?.textContent?.toLowerCase()||'';
+      return state==='recording'||status.includes('could not start')||status.includes('recording error')||status.includes('no audio data');
+    """))
+    report["mic_debug"]=driver.execute_script("""
+      const host=document.querySelector('#pro-studio'),stream=window.__stemRecorderInput,tracks=stream?.getAudioTracks?.()||[],last=window.__stemSyntheticMicLast;
+      return {recordingState:host?.dataset.recordingState,recorderStreamTracks:tracks.map(t=>({readyState:t.readyState,enabled:t.enabled,muted:t.muted})),usesSyntheticStream:!!last&&stream===last.stream,syntheticContextState:last?.ctx?.state,syntheticTrackState:last?.stream?.getAudioTracks?.()[0]?.readyState,recordStatus:document.getElementById('studio-record-status')?.textContent};
+    """)
+    check("MediaRecorder receives a live synthetic microphone track",report["mic_debug"].get("recordingState")=="recording" and any(t.get("readyState")=="live" and t.get("enabled") for t in report["mic_debug"].get("recorderStreamTracks",[])),report["mic_debug"])
     time.sleep(2)
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
     report["stop_after_start"]=driver.execute_script("""
