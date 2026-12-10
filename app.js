@@ -54,6 +54,8 @@ if (logoutButton) logoutButton.addEventListener('click', async () => {
   stemAccessToken=''; stemAccount=null;
   try { sessionStorage.removeItem('stemSeparationToken'); sessionStorage.removeItem('stemSeparationAccount'); } catch (_) {}
   const resumePanel=$('#resume-task'); if(resumePanel)resumePanel.hidden=true;
+  if(startSeparationLater)startSeparationLater.hidden=true;
+  if(jobPanel)jobPanel.hidden=true;
   updateAccountUI();
 });
 
