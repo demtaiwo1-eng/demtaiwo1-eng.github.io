@@ -121,12 +121,17 @@
     $('#studio-vocal-files').addEventListener('change',e=>{const count=Array.from(e.target.files||[]).length;if(count)setStatus(count+' vocal file(s) selected. Press “Add selected vocal tracks” to add them to the vocal console.');});
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file){pendingEngineerZipFile=file;const engineerButton=$('#studio-engineer-submit');if(engineerButton)engineerButton.disabled=false;importProductionZip(file);}event.target.value='';});
     $('#studio-engineer-submit').addEventListener('click', submitZipForEngineerReview);
+    document.addEventListener('click',event=>{
+      const stopControl=event.target instanceof Element?event.target.closest('#studio-record-stop'):null;
+      if(!stopControl)return;
+      event.preventDefault();
+      stopVocalRecording();
+    },true);
     host.addEventListener('click',event=>{
-      const recordControl=event.target.closest('#studio-record-start, #studio-record-stop');
-      if(recordControl&&host.contains(recordControl)){
+      const startControl=event.target instanceof Element?event.target.closest('#studio-record-start'):null;
+      if(startControl&&host.contains(startControl)){
         event.preventDefault();
-        if(recordControl.id==='studio-record-start')startVocalRecording();
-        else stopVocalRecording();
+        startVocalRecording();
         return;
       }
       const control=event.target.closest('.studio-console-tab, .studio-workflow-step');
