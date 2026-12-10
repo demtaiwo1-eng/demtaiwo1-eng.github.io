@@ -54,7 +54,7 @@ jobs:
       - name: Test read-only restore of an existing project
         shell: bash
         env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_existing_project_recovery.py
