@@ -143,10 +143,20 @@ try:
     )
     check("Engineering Room mounts", True, driver.current_url)
 
-    driver.find_element(By.ID, "studio-login-user").clear()
-    driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
-    driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
-    driver.find_element(By.ID, "studio-login").click()
+    # The account form lives inside a collapsed <details> panel on first load.
+    # Open it and populate the real inputs before invoking the normal login handler.
+    # This mirrors the interaction already proven by the three-vocal cloud test.
+    driver.execute_script("""
+      const fold = document.querySelector('.studio-account-fold');
+      if (fold) fold.open = true;
+      const username = document.getElementById('studio-login-user');
+      const password = document.getElementById('studio-login-pass');
+      username.value = arguments[0];
+      password.value = arguments[1];
+      username.dispatchEvent(new Event('input', {bubbles: true}));
+      password.dispatchEvent(new Event('input', {bubbles: true}));
+      document.getElementById('studio-login').click();
+    """, USERNAME, PASSWORD)
     wait_for_signed_in(driver)
     check("Dedicated STEM test account signs in", True,
           driver.find_element(By.ID, "studio-account-status").text)
