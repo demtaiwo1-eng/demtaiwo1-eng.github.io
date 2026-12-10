@@ -9,7 +9,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
-BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/")
+BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/").rstrip("/") + "/"
 OUT = Path("artifacts")
 OUT.mkdir(exist_ok=True)
 
@@ -20,74 +20,76 @@ options.add_argument("--disable-dev-shm-usage")
 options.add_argument("--window-size=1440,1100")
 options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
 driver = webdriver.Chrome(options=options)
+wait = WebDriverWait(driver, 30)
 report = {"base": BASE, "checks": [], "console_errors": []}
+
 
 def check(name, condition, detail=""):
     report["checks"].append({"name": name, "passed": bool(condition), "detail": detail})
     if not condition:
         raise AssertionError(f"{name}: {detail}")
 
+
 try:
+    # The canonical home must be a fresh landing page, not an automatic redirect
+    # into a signed-in or separation workflow.
     driver.get(BASE)
-    WebDriverWait(driver, 20).until(lambda d: "separation.html" in d.current_url)
-    WebDriverWait(driver, 20).until(EC.presence_of_element_located((By.ID, "upload-form")))
-    check("home redirects to separation", "separation.html" in driver.current_url, driver.current_url)
-    check("sign-in form visible", driver.find_element(By.ID, "separation-login").is_displayed())
-    check("shared username prefilled", driver.find_element(By.ID, "separation-username").get_attribute("value") == "Abcdefghij")
-    check("resume panel hidden before sign-in", not driver.find_element(By.ID, "resume-task").is_displayed())
-    check("upload disabled until account and service ready", driver.find_element(By.ID, "submit-btn").get_attribute("disabled") is not None)
-    check("audio upload control present", driver.find_element(By.ID, "audio-file").get_attribute("type") == "file")
-    check("processing status visible", driver.find_element(By.ID, "server-status").is_displayed())
-    driver.save_screenshot(str(OUT / "separation-desktop.png"))
+    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "a.button.primary[href='engineering-room.html']")))
+    check("fresh landing page is served", "demtaiwo1-eng.github.io" in driver.current_url and "separation.html" not in driver.current_url, driver.current_url)
+    check("new-song action opens the Engineering Room", driver.find_element(By.CSS_SELECTOR, "a.button.primary[href='engineering-room.html']").is_displayed())
+    check("audio separation is a separate optional action", driver.find_element(By.CSS_SELECTOR, "a.button.secondary[href='separation.html']").is_displayed())
+    check("landing page promises a fresh workspace", "Start fresh whenever you visit" in driver.find_element(By.TAG_NAME, "main").text)
+    driver.save_screenshot(str(OUT / "stem-landing-desktop.png"))
 
-    driver.set_window_size(390, 844)
-    time.sleep(1)
-    body_width = driver.execute_script("return document.body.scrollWidth")
-    viewport_width = driver.execute_script("return window.innerWidth")
-    check("separation mobile has no horizontal overflow", body_width <= viewport_width + 2, f"body={body_width}, viewport={viewport_width}")
-    driver.save_screenshot(str(OUT / "separation-mobile.png"))
+    driver.get(BASE + "engineering-room.html")
+    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
+    host = driver.find_element(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")
+    check("Engineering Room mounts", host.is_displayed())
+    check("four-step production guide is present", len(driver.find_elements(By.CSS_SELECTOR, ".studio-workflow-step")) == 4)
+    check("plain-language guide is present", driver.find_element(By.ID, "studio-guide").is_displayed())
+    check("no blocking pre-start separation dialog", len(driver.find_elements(By.CSS_SELECTOR, ".studio-separation-card")) == 0)
 
-    # A refresh must return to a usable separation screen without exposing private jobs while signed out.
-    driver.set_window_size(1440, 1100)
+    # Account controls must live in the hamburger-style Menu, not the page header.
+    menu = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".studio-menu")))
+    menu.find_element(By.TAG_NAME, "summary").click()
+    account = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".studio-menu .studio-account-fold")))
+    account.find_element(By.TAG_NAME, "summary").click()
+    check("sign-in is nested inside Menu", driver.find_element(By.CSS_SELECTOR, ".studio-menu #studio-login").is_displayed())
+    check("password is not prefilled", driver.find_element(By.ID, "studio-login-pass").get_attribute("value") == "")
+    check("no private project is opened automatically", len(driver.find_elements(By.CSS_SELECTOR, ".studio-project-picker option:checked")) == 0)
+    driver.save_screenshot(str(OUT / "stem-engineering-room-desktop.png"))
+
+    # Refresh must create a clean studio shell; no private project is auto-restored.
     driver.refresh()
-    WebDriverWait(driver, 20).until(EC.presence_of_element_located((By.ID, "upload-form")))
-    check("separation survives browser refresh", "separation.html" in driver.current_url and driver.find_element(By.ID, "upload-form").is_displayed())
-    check("private resume list remains gated after refresh", not driver.find_element(By.ID, "resume-task").is_displayed())
+    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
+    check("Engineering Room survives refresh", bool(driver.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
 
-    driver.set_window_size(1440, 1100)
-    driver.get(BASE.rstrip("/") + "/engineering-room.html")
-    WebDriverWait(driver, 25).until(EC.presence_of_element_located((By.ID, "engineering-room-mount")))
-    WebDriverWait(driver, 25).until(lambda d: d.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio"))
-    check("Engineering Room app mounts", bool(driver.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
-    check("four-step production guide present", len(driver.find_elements(By.CSS_SELECTOR, ".studio-workflow-step")) == 4)
-    check("plain-language guide present", driver.find_element(By.ID, "studio-guide").is_displayed())
-    check("shared account sign-in available", driver.find_element(By.ID, "studio-login").is_displayed())
-    check("music import control available", bool(driver.find_elements(By.ID, "studio-files")))
-    driver.save_screenshot(str(OUT / "engineering-room-desktop.png"))
+    driver.get(BASE + "separation.html")
+    wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
+    check("audio upload form is available", driver.find_element(By.ID, "audio-file").get_attribute("type") == "file")
+    check("upload form has a supported audio/ZIP accept filter", "application/zip" in driver.find_element(By.ID, "audio-file").get_attribute("accept"))
+    check("private resume panel is hidden when signed out", not driver.find_element(By.ID, "resume-task").is_displayed())
+    check("sign-in is not forced just to prepare audio", not driver.find_element(By.CSS_SELECTOR, ".separation-account").is_displayed())
+    driver.save_screenshot(str(OUT / "stem-separation-desktop.png"))
 
-    # Reload the app shell and reopen it through a fresh navigation, checking that initialization is repeatable.
-    driver.refresh()
-    WebDriverWait(driver, 25).until(lambda d: d.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio"))
-    check("Engineering Room survives browser refresh", bool(driver.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
-    check("studio sign-in remains available after refresh", driver.find_element(By.ID, "studio-login").is_displayed())
-    driver.get(BASE)
-    WebDriverWait(driver, 20).until(lambda d: "separation.html" in d.current_url)
-    driver.get(BASE.rstrip("/") + "/engineering-room.html")
-    WebDriverWait(driver, 25).until(lambda d: d.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio"))
-    check("Engineering Room reopens after leaving the app", bool(driver.find_elements(By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
-
-    driver.set_window_size(390, 844)
-    time.sleep(1)
-    body_width = driver.execute_script("return document.body.scrollWidth")
-    viewport_width = driver.execute_script("return window.innerWidth")
-    check("Engineering Room mobile has no horizontal overflow", body_width <= viewport_width + 2, f"body={body_width}, viewport={viewport_width}")
-    driver.save_screenshot(str(OUT / "engineering-room-mobile.png"))
+    # Mobile checks on both main application surfaces.
+    for page, label in [("engineering-room.html", "Engineering Room"), ("separation.html", "Prepare Audio")]:
+        driver.set_window_size(390, 844)
+        driver.get(BASE + page)
+        if page == "engineering-room.html":
+            wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#engineering-room-mount .pro-studio")))
+        else:
+            wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
+        time.sleep(0.5)
+        body_width = driver.execute_script("return document.body.scrollWidth")
+        viewport_width = driver.execute_script("return window.innerWidth")
+        check(label + " mobile has no horizontal overflow", body_width <= viewport_width + 2, f"body={body_width}, viewport={viewport_width}")
+        driver.save_screenshot(str(OUT / ("stem-" + ("studio" if page.startswith("engineering") else "prepare") + "-mobile.png")))
 
     for entry in driver.get_log("browser"):
         if entry.get("level") == "SEVERE":
             report["console_errors"].append(entry)
-    # Third-party CDN failures can be transient; report them separately rather than masking layout assertions.
     report["result"] = "passed"
 finally:
-    (OUT / "selenium-report.json").write_text(json.dumps(report, indent=2))
+    (OUT / "selenium-ux-report.json").write_text(json.dumps(report, indent=2))
     driver.quit()
