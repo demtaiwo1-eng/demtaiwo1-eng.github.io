@@ -30,10 +30,9 @@ jobs:
           python-version: '3.12'
       - name: Install Chromium and Selenium
         run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium
           python -m pip install --upgrade pip
           python -m pip install selenium
+          google-chrome --version || chromium --version || true
       - name: Serve the pull-request build locally
         run: |
           python -m http.server 8765 --bind 127.0.0.1 > /tmp/stem-local-server.log 2>&1 &
