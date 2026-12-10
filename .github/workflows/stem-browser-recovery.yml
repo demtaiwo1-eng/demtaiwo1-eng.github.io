@@ -7,6 +7,7 @@ on:
       - '**'
       - '!.github/workflows/**'
       - '.github/workflows/stem-browser-recovery.yml'
+      - '.github/workflows/stem-cloud-roundtrip.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   production:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -52,7 +53,7 @@ jobs:
           node --check app.js
           node --check studio-engine.js
           node --check api-config.js
-          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py
+          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py tests/selenium_cloud_roundtrip.py tests/selenium_record_master_export.py
           python3 - <<'PY'
           from pathlib import Path
           import re
