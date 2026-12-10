@@ -36,6 +36,8 @@ try:
     driver.get(BASE)
     wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "a.button.primary[href='engineering-room.html']")))
     check("fresh landing page is served", "demtaiwo1-eng.github.io" in driver.current_url and "separation.html" not in driver.current_url, driver.current_url)
+    icon_link = driver.find_element(By.CSS_SELECTOR, 'link[rel="icon"]')
+    check("STEM favicon is explicitly linked", icon_link.get_attribute("href").endswith("/favicon.svg"), icon_link.get_attribute("href"))
     check("new-song action opens the Engineering Room", driver.find_element(By.CSS_SELECTOR, "a.button.primary[href='engineering-room.html']").is_displayed())
     check("audio separation is a separate optional action", driver.find_element(By.CSS_SELECTOR, "a.button.secondary[href='separation.html']").is_displayed())
     check("landing page promises a fresh workspace", "Start fresh whenever you visit" in driver.find_element(By.TAG_NAME, "main").text)
@@ -113,6 +115,8 @@ try:
     for entry in driver.get_log("browser"):
         if entry.get("level") == "SEVERE":
             report["console_errors"].append(entry)
+    favicon_errors = [entry for entry in report["console_errors"] if "favicon.ico" in entry.get("message", "")]
+    check("no missing default favicon request", not favicon_errors, str(favicon_errors[:2]))
     report["result"] = "passed"
 finally:
     (OUT / "selenium-ux-report.json").write_text(json.dumps(report, indent=2))
