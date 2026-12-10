@@ -64,6 +64,17 @@ try:
     )
     check("Separation choice can be dismissed", True, "continue to current workspace")
 
+    # Remove animation timing from automated clicks while preserving real browser click events.
+    # Smooth scroll can otherwise move the stepper between Selenium's successive stage clicks.
+    driver.execute_script("""
+      window.__STEM_TEST_MODE=true;
+      const nativeScrollIntoView=Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView=function(options){
+        if(options&&typeof options==='object')options={...options,behavior:'auto'};
+        return nativeScrollIntoView.call(this,options);
+      };
+    """)
+
     # Verify that all four production stages can be opened independently.
     for stage in ("instruments", "vocals", "mix", "master"):
         driver.find_element(By.CSS_SELECTOR, f'[data-workflow-step="{stage}"]').click()
