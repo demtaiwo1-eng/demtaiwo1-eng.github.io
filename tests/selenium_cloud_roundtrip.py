@@ -55,11 +55,10 @@ try:
     )
     check("Engineering Room mounts", True, driver.current_url)
 
-    # Choose the existing-workspace path and verify that it remains dismissed
-    # across the later refresh in this same browser tab.
+    # Dismiss the optional first-visit separation prompt before using the studio.
     gate_skip = driver.find_elements(By.ID, "studio-skip-separation")
-    if gate_skip:
-        gate_skip[0].click()
+    if gate_skip and gate_skip[0].is_displayed():
+        driver.execute_script("arguments[0].click();", gate_skip[0])
     WebDriverWait(driver, 10).until(
         lambda current: len(current.find_elements(By.ID, "studio-skip-separation")) == 0
     )
@@ -76,9 +75,27 @@ try:
         check(f"{stage.title()} stage navigation works", True, stage)
     driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="instruments"]').click()
 
-    driver.find_element(By.ID, "studio-login-user").clear()
-    driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
-    driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
+    # Account controls are intentionally nested inside the collapsed Menu.
+    menu = driver.find_element(By.CSS_SELECTOR, ".studio-menu")
+    if menu.get_attribute("open") is None:
+        menu.find_element(By.TAG_NAME, "summary").click()
+    account_toggle = WebDriverWait(driver, 30).until(
+        lambda current: (element if element.is_displayed() else False)
+        if (element := current.find_element(By.CSS_SELECTOR, ".studio-account-toggle"))
+        else False
+    )
+    if driver.find_element(By.ID, "studio-account-panel").get_attribute("hidden") is not None:
+        account_toggle.click()
+    username = WebDriverWait(driver, 30).until(
+        lambda current: (element if element.is_displayed() else False)
+        if (element := current.find_element(By.ID, "studio-login-user"))
+        else False
+    )
+    username.clear()
+    username.send_keys(USERNAME)
+    password = driver.find_element(By.ID, "studio-login-pass")
+    password.clear()
+    password.send_keys(PASSWORD)
     driver.find_element(By.ID, "studio-login").click()
     WebDriverWait(driver, 60).until(
         lambda current: current.execute_script(
