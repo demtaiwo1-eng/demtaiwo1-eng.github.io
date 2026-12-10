@@ -20,7 +20,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages-production
+  group: github-pages-production-v2
   cancel-in-progress: false
 
 jobs:
