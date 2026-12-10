@@ -168,7 +168,7 @@ try:
     )
 
     # Import six instrumental source tracks first.
-    driver.find_element(By.ID, "studio-files").send_keys("\\n".join(str(p) for p in fixtures[:6]))
+    driver.find_element(By.ID, "studio-files").send_keys("\n".join(str(p) for p in fixtures[:6]))
     driver.execute_script("document.getElementById('studio-add').click()")
     WebDriverWait(driver, 30).until(
         lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 6
@@ -182,7 +182,7 @@ try:
     WebDriverWait(driver, 10).until(
         lambda d: d.find_element(By.CSS_SELECTOR, '[data-console-panel="vocals"]').is_displayed()
     )
-    driver.find_element(By.ID, "studio-vocal-files").send_keys("\\n".join(str(p) for p in fixtures[6:]))
+    driver.find_element(By.ID, "studio-vocal-files").send_keys("\n".join(str(p) for p in fixtures[6:]))
     driver.execute_script("document.getElementById('studio-vocal-add').click()")
     WebDriverWait(driver, 30).until(
         lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 9
