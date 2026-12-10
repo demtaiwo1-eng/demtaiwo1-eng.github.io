@@ -281,8 +281,9 @@ def wait_for_processing_and_download():
     pack_link = wait.until(lambda current: current.find_element(By.ID, "download-link")
                            if current.find_element(By.ID, "download-link").is_displayed() else False)
     pack_link.click()
-    zip_deadline = time.time() + 120
+    zip_deadline = time.time() + 300
     zip_download = None
+    zip_status = ""
     while time.time() < zip_deadline:
         candidates = [path for path in BROWSER_DOWNLOADS.iterdir()
                       if path.is_file() and path.suffix.lower() == ".zip"
@@ -290,6 +291,12 @@ def wait_for_processing_and_download():
         if candidates:
             zip_download = max(candidates, key=lambda path: path.stat().st_mtime)
             break
+        try:
+            zip_status = driver.find_element(By.ID, "job-message").text
+        except Exception:
+            pass
+        if zip_status.startswith("ZIP download failed:"):
+            raise RuntimeError("Complete stem pack ZIP failed in the browser: " + zip_status)
         time.sleep(1)
     zip_ok = False
     zip_members = []
