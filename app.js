@@ -637,56 +637,99 @@ async function downloadJobStem(index, item, outputFormat) {
   saveDownloadedBlob(await response.blob(), match?.[1] || downloadFileName(item, outputFormat));
 }
 
+async function ensureZipLibrary() {
+  if (window.JSZip) return window.JSZip;
+  // jsDelivr is the primary script source in separation.html. Retry through
+  // cdnjs if that CDN was blocked or failed to load on the user's network.
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    script.crossOrigin = 'anonymous';
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('ZIP packaging library could not be loaded. Check your connection and retry.'));
+    document.head.appendChild(script);
+  });
+  if (!window.JSZip) throw new Error('ZIP packaging library loaded without its JSZip API.');
+  return window.JSZip;
+}
+
 async function downloadZip(event) {
   event.preventDefault();
   try {
     if (!activeJob) throw new Error('No completed separation job is selected.');
-    // Use the authenticated API proxy. Never append query parameters to a
-    // presigned storage URL: doing so can invalidate its signature.
+    setMessage('Preparing your complete stem pack…');
+    // Check the job manifest first. When the worker skipped the single-object
+    // ZIP because it exceeded the storage limit, downloadUrl is null and we can
+    // go straight to browser packaging instead of waiting on a failing archive
+    // request (which may time out at the edge gateway).
     const jobPath = '/api/jobs/' + encodeURIComponent(activeJob);
-    const response = await apiFetch(jobPath + '/download');
-    if (response.status === 404) {
-      // Large result packs are not stored as a single object. Build the ZIP
-      // from authenticated per-stem downloads so this also works without
-      // cross-origin access to private signed storage URLs.
-      const resultsResponse = await apiFetch(jobPath + '/results');
-      const data = await resultsResponse.json();
-      if (!resultsResponse.ok) throw new Error(data.error || 'Could not load the completed stems.');
-      if (!window.JSZip) throw new Error('ZIP packaging is unavailable. Please retry when the download library is available.');
-      if (!(data.files || []).length) throw new Error('No separated stems are available to package.');
-      const zip = new JSZip();
-      for (const [index, file] of data.files.entries()) {
-        const audio = await apiFetch(jobPath + '/stems/' + index + '?download=1');
-        if (!audio.ok) {
-          let message = 'Could not retrieve ' + (file.fileName || file.stem) + ' for the ZIP.';
-          try { const detail = await audio.json(); message = detail.error || message; } catch (_) {}
-          throw new Error(message);
-        }
-        const contentType = String(audio.headers.get('content-type') || '').toLowerCase();
-        if (!contentType.startsWith('audio/')) throw new Error('A stem download returned a non-audio response.');
-        zip.file(downloadFileName(file, data.outputFormat), await audio.blob());
+    const statusResponse = await apiFetch(jobPath);
+    const job = await statusResponse.json();
+    if (!statusResponse.ok) throw new Error(job.error || 'Could not inspect the completed STEM job.');
+    if (job.status !== 'completed') throw new Error('The stem pack is not ready yet.');
+
+    if (job.downloadUrl) {
+      const response = await apiFetch(jobPath + '/download');
+      if (response.ok) {
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('application/zip')) throw new Error('The complete stem pack endpoint did not return a ZIP archive.');
+        const disposition = response.headers.get('content-disposition') || '';
+        const match = disposition.match(/filename="?([^";]+)"?/i);
+        const blob = await response.blob();
+        if (blob.size < 4) throw new Error('The downloaded stem pack is empty or incomplete.');
+        const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The downloaded file is not a valid ZIP archive.');
+        saveDownloadedBlob(blob, match?.[1] || 'STEM-results.zip');
+        setMessage('Complete stem pack downloaded.');
+        return;
       }
-      const archive = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      const signature = new Uint8Array(await archive.slice(0, 4).arrayBuffer());
-      if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The generated stem pack is not a valid ZIP archive.');
-      saveDownloadedBlob(archive, 'STEM-results.zip');
-      return;
+      // A transient edge/storage failure must not block the per-stem fallback.
+      if (response.status !== 404 && response.status < 500) {
+        let message = 'Could not download your complete stem pack.';
+        try { const detail = await response.json(); message = detail.error || message; } catch (_) {}
+        throw new Error(message);
+      }
     }
-    if (!response.ok) {
-      let message = 'Could not download your complete stem pack.';
-      try { const data = await response.json(); message = data.error || message; } catch (_) {}
-      throw new Error(message);
+
+    // Large packs are assembled in the browser from authenticated individual
+    // results. This avoids the storage provider's single-object size limit.
+    const resultsResponse = await apiFetch(jobPath + '/results');
+    const data = await resultsResponse.json();
+    if (!resultsResponse.ok) throw new Error(data.error || 'Could not load the completed stems.');
+    if (!(data.files || []).length) throw new Error('No separated stems are available to package.');
+    const JSZipClass = await ensureZipLibrary();
+    const zip = new JSZipClass();
+    for (const [index, file] of data.files.entries()) {
+      setMessage('Adding ' + (file.fileName || file.stem || ('stem ' + (index + 1))) + ' to your ZIP · ' + (index + 1) + '/' + data.files.length);
+      let audio = await apiFetch(jobPath + '/stems/' + index);
+      // The private API proxy is preferred; use the short-lived signed URL
+      // supplied by the same authenticated results response if the proxy fails.
+      if (!audio.ok && file.streamUrl) audio = await fetch(file.streamUrl, { cache: 'no-store' });
+      if (!audio.ok) {
+        let message = 'Could not retrieve ' + (file.fileName || file.stem) + ' for the ZIP.';
+        try { const detail = await audio.json(); message = detail.error || message; } catch (_) {}
+        throw new Error(message);
+      }
+      const contentType = String(audio.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.startsWith('audio/')) throw new Error('A stem download returned a non-audio response.');
+      const bytes = await audio.blob();
+      if (bytes.size <= 44) throw new Error('A stem download was empty: ' + (file.fileName || file.stem));
+      zip.file(downloadFileName(file, data.outputFormat), bytes);
     }
-    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.includes('application/zip')) throw new Error('The complete stem pack endpoint did not return a ZIP archive.');
-    const disposition = response.headers.get('content-disposition') || '';
-    const match = disposition.match(/filename="?([^";]+)"?/i);
-    const blob = await response.blob();
-    if (blob.size < 4) throw new Error('The complete stem pack is empty or incomplete.');
-    const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-    if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The downloaded file is not a valid ZIP archive.');
-    saveDownloadedBlob(blob, match?.[1] || 'STEM-results.zip');
-  } catch (error) { setMessage(error.message); }
+    setMessage('Building your ZIP archive…');
+    const archive = await zip.generateAsync(
+      { type: 'blob', compression: 'STORE' },
+      metadata => setMessage('Building your ZIP archive… ' + Math.round(metadata.percent) + '%')
+    );
+    const signature = new Uint8Array(await archive.slice(0, 4).arrayBuffer());
+    if (archive.size < 4 || signature[0] !== 0x50 || signature[1] !== 0x4b) {
+      throw new Error('The generated stem pack is not a valid ZIP archive.');
+    }
+    saveDownloadedBlob(archive, 'STEM-results.zip');
+    setMessage('Complete stem pack downloaded.');
+  } catch (error) {
+    setMessage('ZIP download failed: ' + error.message);
+  }
 }
 
 function displayStemName(value) {
