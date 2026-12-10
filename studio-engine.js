@@ -585,7 +585,61 @@
   function stopVocalRecording(){
     if(vocalRecorder&&vocalRecorder.state==='recording'){vocalRecorder.stop();$('#studio-record-stop').disabled=true;$('#studio-record-stop').textContent='Saving take…';$('#studio-record-start').disabled=true;$('#studio-record-stop').textContent='■ Stop & add take';}
   }
-  function addVocalFiles(){const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);if(!files.length)return;const valid=files.filter(f=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(f.name));if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}if(valid.some(f=>f.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}if(valid.reduce((n,f)=>n+f.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}valid.forEach(file=>{const track=makeTrack(file,URL.createObjectURL(file),'local-vocal');track.category='vocals';track.role=inferVocalRole(file.name);track.section=inferVocalSection(file.name);$('.studio-category',track.element).value='vocals';$('.studio-role',track.element).value=track.role;$('.studio-section',track.element).value=track.section;$('.studio-vocal-fx',track.element).hidden=false;$('.studio-export-dry',track.element).hidden=false;$('#studio-vocal-list').append(track.element);});input.value='';showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();setStatus(valid.length+' vocal recording(s) added. Your progress will save automatically.');scheduleCloudAutosave();}
+  function addVocalFiles(){
+    const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);
+    if(!files.length){setStatus('Choose your three vocal recordings first: Lead Vocal, Backup Vocal 1 and Backup Vocal 2.',true);return;}
+    const valid=files.filter(file=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(file.name));
+    if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}
+    if(valid.length>3){setStatus('Add up to three performances in this vocal pass: Lead Vocal, Backup Vocal 1 and Backup Vocal 2. Add further takes in another pass.',true);return;}
+    if(valid.some(file=>file.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}
+    if(valid.reduce((total,file)=>total+file.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}
+    if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}
+    const slots=[{role:'lead',name:'Lead Vocal'},{role:'backing',name:'Backup Vocal 1'},{role:'backing',name:'Backup Vocal 2'}];
+    const assigned=new Set();
+    const explicitRole=file=>inferVocalRole(file.name);
+    const ordered=valid.map((file,index)=>{
+      const detected=explicitRole(file);
+      let slotIndex=-1;
+      if(detected==='lead')slotIndex=0;
+      else if(detected==='backing'||detected==='harmony')slotIndex=/2|two|second|b2|backup.?b/i.test(file.name)?2:1;
+      if(slotIndex<0||assigned.has(slotIndex))slotIndex=[0,1,2].find(candidate=>!assigned.has(candidate));
+      assigned.add(slotIndex);
+      return {file,slot:slots[slotIndex],slotIndex};
+    }).sort((a,b)=>a.slotIndex-b.slotIndex);
+    const added=[];
+    try{
+      ordered.forEach(({file,slot,slotIndex})=>{
+        const track=makeTrack(file,URL.createObjectURL(file),'local-vocal');
+        track.name=slot.name;
+        track.category='vocals';
+        track.role=slot.role;
+        track.section=inferVocalSection(file.name);
+        track.offset=0;
+        track.trimStart=0;
+        track.trimEnd=null;
+        $('.studio-track-top strong',track.element).textContent=track.name;
+        $('.studio-category',track.element).value='vocals';
+        $('.studio-role',track.element).value=track.role;
+        $('.studio-section',track.element).value=track.section;
+        $('.studio-vocal-fx',track.element).hidden=false;
+        $('.studio-export-dry',track.element).hidden=false;
+        $('#studio-vocal-list').append(track.element);
+        added.push(track);
+      });
+    }catch(error){
+      added.forEach(track=>removeTrack(track.id));
+      setStatus('The vocal tracks could not all be added. No partial vocal batch was kept: '+error.message,true);
+      return;
+    }
+    input.value='';
+    showConsole('vocals');
+    $('#vocal-track-filter').value='all';
+    filterTrackLists();
+    updateGraph();
+    drawTimeline();
+    setStatus(added.length+' vocal track(s) added to the existing instrumental session: '+added.map(track=>track.name).join(', ')+'. All start at 0:00 so the recordings retain their original leading silence. Drag clips or adjust Timeline Position to correct any recording offset, then save the project online.');
+    scheduleCloudAutosave();
+  }
   async function loginStudio(){
     const button=$('#studio-login');button.disabled=true;button.textContent='Signing in…';
     try{
