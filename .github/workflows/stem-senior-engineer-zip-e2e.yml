@@ -85,7 +85,7 @@ jobs:
           python -m pip install requests selenium
       - name: Wait for a live Pages release containing the Senior Engineer control
         env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/
         run: |
           set -euo pipefail
           for attempt in $(seq 1 60); do
@@ -107,7 +107,7 @@ jobs:
         env:
           STEM_API_BASE: https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api
           STEM_SUPABASE_KEY: sb_publishable_g87GblqXdWCxKLbxkI6i6w_Tn_En2sR
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/stem_senior_engineer_zip_e2e.py
