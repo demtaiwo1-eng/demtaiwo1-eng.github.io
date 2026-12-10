@@ -90,7 +90,10 @@ try:
     u.send_keys(USER); driver.find_element(By.ID,"studio-login-pass").send_keys(PASSWORD)
     driver.find_element(By.ID,"studio-login").click()
     WebDriverWait(driver,60).until(lambda d:d.execute_script("return !!sessionStorage.getItem('stemSeparationToken')"))
-    check("Real account login succeeded",True,"Session token issued in production browser")
+    report["auth_ui"]=driver.execute_script("""
+      return {tokenPresent:!!sessionStorage.getItem('stemSeparationToken'),loginHidden:document.getElementById('studio-login')?.hidden,logoutHidden:document.getElementById('studio-logout')?.hidden,accountStatus:document.getElementById('studio-account-status')?.textContent,recordingState:document.querySelector('#pro-studio')?.dataset.recordingState};
+    """)
+    check("Real account login updates Engineering Room account controls",report["auth_ui"].get("tokenPresent") and report["auth_ui"].get("loginHidden") is True and report["auth_ui"].get("logoutHidden") is False,report["auth_ui"])
 
     driver.find_element(By.ID,"studio-files").send_keys(str(wav))
     driver.execute_script("document.getElementById('studio-add').click()")
@@ -128,20 +131,26 @@ try:
       const host=document.querySelector('#pro-studio');
       const stop=host?.querySelector('#studio-record-stop');
       window.__stemStopDebug={count:buttons.length,insideHost:buttons.map(b=>!!host?.contains(b)),documentClicks:0,hostClicks:0,buttonClicks:0,target:null,hitTest:null};
+      window.__stemStartDebug={documentClicks:0,hostClicks:0,buttonClicks:0};
       document.addEventListener('click',e=>{
-        const b=e.target instanceof Element?e.target.closest('#studio-record-stop'):null;
-        if(b){window.__stemStopDebug.documentClicks++;window.__stemStopDebug.target={tag:e.target.tagName,id:e.target.id,buttonDisabled:b.disabled};}
+        const target=e.target instanceof Element?e.target:e.target?.parentElement;
+        const b=target?.closest('#studio-record-stop');
+        const start=target?.closest('#studio-record-start');
+        if(b){window.__stemStopDebug.documentClicks++;window.__stemStopDebug.target={tag:target.tagName,id:target.id,buttonDisabled:b.disabled};}
+        if(start)window.__stemStartDebug.documentClicks++;
       },true);
-      host?.addEventListener('click',e=>{if(e.target instanceof Element&&e.target.closest('#studio-record-stop'))window.__stemStopDebug.hostClicks++;});
+      host?.addEventListener('click',e=>{const t=e.target instanceof Element?e.target:e.target?.parentElement;if(t?.closest('#studio-record-stop'))window.__stemStopDebug.hostClicks++;if(t?.closest('#studio-record-start'))window.__stemStartDebug.hostClicks++;});
       stop?.addEventListener('click',()=>window.__stemStopDebug.buttonClicks++);
+      host?.querySelector('#studio-record-start')?.addEventListener('click',()=>window.__stemStartDebug.buttonClicks++);
     """)
     start_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-start")
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
+    report["record_controls_before_start"]=driver.execute_script("return {startCount:document.querySelectorAll('#studio-record-start').length,stopCount:document.querySelectorAll('#studio-record-stop').length,startDisabled:document.querySelector('#pro-studio #studio-record-start')?.disabled,stopDisabled:document.querySelector('#pro-studio #studio-record-stop')?.disabled}")
     start_button.click()
     WebDriverWait(driver,30).until(lambda d:d.execute_script("""
       const state=document.querySelector('#pro-studio')?.dataset.recordingState;
       const status=document.getElementById('studio-record-status')?.textContent?.toLowerCase()||'';
-      return state==='recording'||status.includes('could not start')||status.includes('recording error')||status.includes('no audio data');
+      return state==='recording'||state==='signed-out'||status.includes('sign in')||status.includes('could not start')||status.includes('recording error')||status.includes('no audio data');
     """))
     report["mic_debug"]=driver.execute_script("""
       const host=document.querySelector('#pro-studio'),stream=window.__stemRecorderInput,tracks=stream?.getAudioTracks?.()||[],last=window.__stemSyntheticMicLast;
