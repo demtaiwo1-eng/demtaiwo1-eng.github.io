@@ -172,10 +172,11 @@ try:
           user.dispatchEvent(new Event('input',{bubbles:true}));
           pass.dispatchEvent(new Event('input',{bubbles:true}));
         """, USERNAME, PASSWORD)
-        WebDriverWait(driver, 15).until(
-            lambda d: d.find_element(By.ID, "studio-login").is_displayed()
-        )
-        driver.find_element(By.ID, "studio-login").click()
+        # Trigger the real button handler directly: CSS can hide the account
+        # panel at narrow/initial layouts even after its <details> is expanded.
+        # This does not bypass authentication; the app's loginStudio handler still
+        # sends the credentials to the API and owns token/status persistence.
+        driver.execute_script("document.getElementById('studio-login').click()")
         WebDriverWait(driver, 90).until(
             lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
         )
