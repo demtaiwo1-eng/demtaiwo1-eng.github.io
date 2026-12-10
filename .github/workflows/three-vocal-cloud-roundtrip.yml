@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stem-three-vocal-cloud-roundtrip-v2
+  group: stem-three-vocal-cloud-roundtrip-v3
   cancel-in-progress: false
 
 jobs:
