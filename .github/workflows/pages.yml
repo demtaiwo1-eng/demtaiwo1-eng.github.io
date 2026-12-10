@@ -123,20 +123,31 @@ jobs:
       - name: Verify the published page serves this exact commit
         shell: bash
         env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}separation.html
+          BASE_URL: ${{ steps.deployment.outputs.page_url }}
           RELEASE: ${{ github.sha }}
         run: |
           set -euo pipefail
           short="${RELEASE:0:12}"
-          for attempt in $(seq 1 24); do
-            if curl --fail --silent --show-error "${PAGE_URL}?release=${short}" -o /tmp/stem-live.html; then
-              if grep -q "v=${short}" /tmp/stem-live.html; then
-                echo "Live GitHub Pages HTML is serving release ${short}."
-                exit 0
-              fi
+          verify_page() {
+            path="$1"
+            marker="$2"
+            target="${BASE_URL}${path}?release=${short}"
+            output="/tmp/stem-live-$(echo "${path:-home}" | tr '/.' '__').html"
+            if ! curl --fail --silent --show-error "${target}" -o "${output}"; then
+              return 1
             fi
-            echo "Waiting for Pages cache propagation (${attempt}/24)..."
+            grep -q "${marker}" "${output}" || return 1
+            grep -q "v=${short}" "${output}" || return 1
+          }
+          for attempt in $(seq 1 24); do
+            if verify_page "" "Make a new song" && \
+               verify_page "engineering-room.html" "engineering-room-mount" && \
+               verify_page "separation.html" "audio-file"; then
+              echo "Homepage, Engineering Room and audio separation are serving release ${short}."
+              exit 0
+            fi
+            echo "Waiting for all STEM pages and their release markers (${attempt}/24)..."
             sleep 5
           done
-          echo "Published page did not expose expected release ${short}."
+          echo "One or more published STEM pages did not expose expected release ${short}."
           exit 1
