@@ -92,6 +92,7 @@ jobs:
           assert.ok(app.includes('const savedJob = stemAccessToken && !pendingUpload'), 'Private job restoration must remain behind sign-in and must not override a deferred upload.');
           const handoff = app.slice(app.indexOf('async function restoreStudioUpload'), app.indexOf('async function uploadStemFileResumable'));
           assert.ok(handoff.includes('if(stemAccessToken)') && handoff.includes('await checkService()') && handoff.includes('form.requestSubmit()'), 'Engineering Room Save & Continue must start the upload automatically for an already signed-in user.');
+          assert.ok(app.includes('async function clearStudioUploadHandoff()') && app.includes('await clearStudioUploadHandoff()'), 'The source handoff must only be cleared after the private upload finishes.');
           assert.ok(html.includes('id="start-separation-later"'), 'The uploaded-but-not-separated state needs a visible Start separation action.');
           assert.ok(e2e.includes('uploaded-separate-later') && e2e.includes('start-separation-later'), 'Real-audio browser test must verify deferred upload and later separation.');
           assert.ok(app.includes("layer.querySelector('#uploaded-separate-go').onclick=()=>finish(true)"), 'The immediate separation choice must also be wired.');
