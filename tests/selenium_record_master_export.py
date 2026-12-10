@@ -88,17 +88,19 @@ try:
     """)
     start_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-start")
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
-    hit=driver.execute_script("""
-      const r=arguments[0].getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-      return {target:e?.tagName,id:e?.id,button:arguments[0].id,contains:!!e&&arguments[0].contains(e),disabled:arguments[0].disabled};
-    """,stop_button)
-    driver.execute_script("window.__stemStopDebug.hitTest=arguments[0]",hit)
     start_button.click()
-    WebDriverWait(driver,30).until(lambda d:not d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").get_attribute("disabled"))
+    WebDriverWait(driver,30).until(lambda d:d.execute_script("return document.querySelector('#pro-studio')?.dataset.recordingState==='recording'") and d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled())
     time.sleep(2)
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
+    report["stop_after_start"]=driver.execute_script("""
+      const host=document.querySelector('#pro-studio'),buttons=[...host.querySelectorAll('#studio-record-stop')];
+      const b=buttons.find(x=>x.isConnected&&x.getBoundingClientRect().width>0);
+      const r=b?.getBoundingClientRect(),e=r&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return {recordingState:host.dataset.recordingState,count:buttons.length,buttons:buttons.map(x=>({disabled:x.disabled,displayed:!!(x.offsetWidth||x.offsetHeight)})),hitTest:{target:e?.tagName,id:e?.id,button:b?.id,contains:!!e&&!!b&&b.contains(e)}};
+    """)
+    check("Stop control is enabled while MediaRecorder is active",stop_button.is_enabled(),report["stop_after_start"])
     stop_button.click()
-    WebDriverWait(driver,15).until(lambda d:d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").get_attribute("disabled") is not None)
+    WebDriverWait(driver,15).until(lambda d:not d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled())
     WebDriverWait(driver,180).until(lambda d:any(phrase in d.find_element(By.ID,"studio-record-status").text.lower() for phrase in ["cloud saved:","could not start","cloud saving failed","no audio data","recording error","could not stop"]))
     record_status=driver.find_element(By.ID,"studio-record-status").text
     check("Microphone recording creates and cloud-saves a vocal track","cloud saved:" in record_status.lower(),record_status)
