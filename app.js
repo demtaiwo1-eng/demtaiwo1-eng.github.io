@@ -1358,9 +1358,14 @@ checkService();
 setInterval(checkService, 30000);
 try {
   const requestedJob = new URLSearchParams(window.location.search).get('job');
-  const savedJob = requestedJob && /^[0-9a-f-]{36}$/i.test(requestedJob)
-    ? requestedJob
-    : localStorage.getItem('stemActiveJob');
+  const pendingUpload = readPendingUpload();
+  // Private job history is restored only after the user has an authenticated session.
+  // A deferred upload takes priority over the previous job and must never be auto-queued.
+  const savedJob = stemAccessToken && !pendingUpload
+    ? (requestedJob && /^[0-9a-f-]{36}$/i.test(requestedJob)
+        ? requestedJob
+        : localStorage.getItem('stemActiveJob'))
+    : null;
   if (savedJob && /^[0-9a-f-]{36}$/i.test(savedJob)) {
     rememberCompletedJob(savedJob, requestedJob ? 'QC reworked recording' : 'Previous STEM job');
     if (requestedJob) localStorage.setItem('stemActiveJob', requestedJob);
