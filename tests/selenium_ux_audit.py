@@ -107,6 +107,17 @@ try:
         else:
             wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
         time.sleep(0.5)
+        nav_metrics = driver.execute_script("""
+          const nav=document.querySelector('.stem-flow-nav');
+          const links=[...(nav?.querySelectorAll('.flow-step')||[])].map(node=>{
+            const r=node.getBoundingClientRect();
+            return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};
+          });
+          const navRect=nav?.getBoundingClientRect();
+          return {visible:!!nav&&getComputedStyle(nav).display!=='none',width:navRect?.width||0,links};
+        """)
+        nav_readable = nav_metrics["visible"] and len(nav_metrics["links"]) == 3 and all(item["width"] >= 70 and item["height"] >= 30 for item in nav_metrics["links"]) and all(nav_metrics["links"][i]["right"] <= nav_metrics["links"][i+1]["left"] + 2 for i in range(2))
+        check(label + " mobile workflow navigation remains readable", nav_readable, nav_metrics)
         body_width = driver.execute_script("return document.body.scrollWidth")
         viewport_width = driver.execute_script("return window.innerWidth")
         check(label + " mobile has no horizontal overflow", body_width <= viewport_width + 2, f"body={body_width}, viewport={viewport_width}")
