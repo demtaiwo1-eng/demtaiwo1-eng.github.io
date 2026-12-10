@@ -1461,6 +1461,10 @@
         const file=new File([blob],name,{type:asset.content_type||blob.type||'audio/wav'});
         const track=makeTrack(file,URL.createObjectURL(blob),'saved-cloud');
         Object.assign(track,meta);
+        // Restore the user-facing track label from session metadata. The stored
+        // object filename is sanitized for Storage and must not replace the
+        // original editable track name (for example, "Lead Vocal").
+        $('.studio-track-top strong',track.element).textContent=track.name||name.replace(/\\.[^.]+$/,'');
         track.plugins=Array.isArray(meta.plugins)?meta.plugins:[];
         renderPluginRack(track,track.element);
         track.category=meta.category||inferCategory(name);
