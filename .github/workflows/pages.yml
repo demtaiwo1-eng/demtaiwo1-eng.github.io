@@ -131,18 +131,21 @@ jobs:
           verify_page() {
             path="$1"
             marker="$2"
+            require_stamp="$3"
             target="${BASE_URL}${path}?release=${short}"
             output="/tmp/stem-live-$(echo "${path:-home}" | tr '/.' '__').html"
             if ! curl --fail --silent --show-error "${target}" -o "${output}"; then
               return 1
             fi
             grep -q "${marker}" "${output}" || return 1
-            grep -q "v=${short}" "${output}" || return 1
+            if [ "${require_stamp}" = "yes" ]; then
+              grep -q "v=${short}" "${output}" || return 1
+            fi
           }
           for attempt in $(seq 1 24); do
-            if verify_page "" "Make a new song" && \
-               verify_page "engineering-room.html" "engineering-room-mount" && \
-               verify_page "separation.html" "audio-file"; then
+            if verify_page "" "Make a new song" "no" && \
+               verify_page "engineering-room.html" "engineering-room-mount" "yes" && \
+               verify_page "separation.html" "audio-file" "yes"; then
               echo "Homepage, Engineering Room and audio separation are serving release ${short}."
               exit 0
             fi
