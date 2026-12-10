@@ -6,7 +6,7 @@ const helperStart = source.indexOf('function assignVocalSlots(files)');
 const handlerStart = source.indexOf('function addVocalFiles()', helperStart);
 assert.ok(helperStart >= 0 && handlerStart > helperStart, 'Vocal slot assignment helper is missing');
 const helper = source.slice(helperStart, handlerStart);
-const assign = new Function(helper + '; return assignVocalSlots(files);');
+const assign = new Function('files', helper + '; return assignVocalSlots(files);');
 
 const scenarios = [
   {files:['Lead.wav','Backup 1.wav','Backup 2.wav'], expected:['Lead Vocal','Backup Vocal 1','Backup Vocal 2']},
