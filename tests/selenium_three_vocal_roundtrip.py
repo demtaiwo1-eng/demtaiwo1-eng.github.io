@@ -177,10 +177,13 @@ try:
         # This does not bypass authentication; the app's loginStudio handler still
         # sends the credentials to the API and owns token/status persistence.
         driver.execute_script("document.getElementById('studio-login').click()")
+        # The app reports successful authentication in the global studio status;
+        # the account-status element is intentionally empty in this layout.
         WebDriverWait(driver, 90).until(
-            lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
+            lambda d: "signed in. your private cloud project library is ready."
+            in d.find_element(By.ID, "studio-status").text.lower()
         )
-        account = driver.find_element(By.ID, "studio-account-status").text
+        account = driver.find_element(By.ID, "studio-status").text
         check("Dedicated STEM test account signs in through the studio UI", True, account)
     else:
         report["checks"].append({"name":"Cloud test account authentication","passed":False,"detail":auth_error or "Test account credentials were rejected."})
