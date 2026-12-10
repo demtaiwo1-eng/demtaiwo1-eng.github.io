@@ -259,8 +259,7 @@ try:
     check("Recorded vocal is added as a separate track",driver.execute_script("return window.STEMStudio.trackCount()")==2,driver.execute_script("return window.STEMStudio.trackCount()"))
 
     mix_ready=lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed()
-    mix_status_before=driver.find_element(By.ID,"studio-status").text
-    mix_started=lambda d:mix_ready(d) or d.find_element(By.ID,"studio-status").text!=mix_status_before
+    mix_started=lambda d:(not d.find_element(By.ID,"studio-next-master").is_enabled()) or mix_ready(d)
     report["mix_navigation_click_method"]=activate_control(driver,driver.find_element(By.ID,"studio-next-master"),mix_started)
     WebDriverWait(driver,180).until(mix_ready)
     check("Mix console opens after saving vocals",True,"Mix stage visible")
@@ -269,22 +268,19 @@ try:
     driver.execute_script("arguments[0].value='0.75';arguments[0].dispatchEvent(new Event('input',{bubbles:true}));",level)
     check("Master bus level control accepts a mix adjustment",driver.find_element(By.ID,"studio-master-level").get_attribute("value")=="0.75","Master level set to 0.75")
     premaster_button=driver.find_element(By.ID,"studio-create-premaster")
-    premaster_status_before=driver.find_element(By.ID,"studio-status").text
-    premaster_started=lambda d:(not d.find_element(By.ID,"studio-create-premaster").is_enabled()) or d.find_element(By.ID,"studio-status").text!=premaster_status_before
+    premaster_started=lambda d:(not d.find_element(By.ID,"studio-create-premaster").is_enabled())
     report["premaster_click_method"]=activate_control(driver,premaster_button,premaster_started)
     WebDriverWait(driver,180).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed() or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower())
     check("Premaster mixdown renders and opens mastering stage",driver.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(),driver.find_element(By.ID,"studio-status").text)
 
     # Review WAV first, then run technical mix QC and explicitly unlock the final test export.
     review_button=driver.find_element(By.ID,"studio-export-review")
-    review_status_before=driver.find_element(By.ID,"studio-status").text
-    review_started=lambda d:(not d.find_element(By.ID,"studio-export-review").is_enabled()) or d.find_element(By.ID,"studio-status").text!=review_status_before
+    review_started=lambda d:(not d.find_element(By.ID,"studio-export-review").is_enabled())
     report["review_export_click_method"]=activate_control(driver,review_button,review_started)
     status_has(driver,"Review-only WAV exported",180)
     check("Review WAV render completes",True,driver.find_element(By.ID,"studio-status").text)
     qc_button=driver.find_element(By.ID,"studio-report")
-    qc_status_before=driver.find_element(By.ID,"studio-status").text
-    qc_started=lambda d:(not d.find_element(By.ID,"studio-report").is_enabled()) or d.find_element(By.ID,"studio-status").text!=qc_status_before
+    qc_started=lambda d:(not d.find_element(By.ID,"studio-report").is_enabled())
     report["qc_click_method"]=activate_control(driver,qc_button,qc_started)
     status_has(driver,"QC render complete",180)
     gate=driver.find_element(By.ID,"studio-final-gate-status").text
@@ -297,8 +293,7 @@ try:
 
     WebDriverWait(driver,45).until(lambda d:d.execute_script("return !!window.lamejs?.Mp3Encoder"))
     final_button=driver.find_element(By.ID,"studio-export")
-    final_status_before=driver.find_element(By.ID,"studio-status").text
-    final_started=lambda d:(not d.find_element(By.ID,"studio-export").is_enabled()) or d.find_element(By.ID,"studio-status").text!=final_status_before
+    final_started=lambda d:(not d.find_element(By.ID,"studio-export").is_enabled()) or "final" in d.find_element(By.ID,"studio-status").text.lower()
     report["final_export_click_method"]=activate_control(driver,final_button,final_started)
     WebDriverWait(driver,240).until(lambda d:"final master saved" in d.find_element(By.ID,"studio-status").text.lower() or "final mastering save failed" in d.find_element(By.ID,"studio-status").text.lower() or "final render failed" in d.find_element(By.ID,"studio-status").text.lower())
     final_status=driver.find_element(By.ID,"studio-status").text
