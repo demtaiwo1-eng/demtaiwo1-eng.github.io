@@ -122,19 +122,15 @@
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file){pendingEngineerZipFile=file;const engineerButton=$('#studio-engineer-submit');if(engineerButton)engineerButton.disabled=false;importProductionZip(file);}event.target.value='';});
     $('#studio-engineer-submit').addEventListener('click', submitZipForEngineerReview);
     document.addEventListener('click',event=>{
-      const stopControl=event.target instanceof Element?event.target.closest('#studio-record-stop'):null;
-      if(!stopControl)return;
+      const target=event.target instanceof Element?event.target:event.target?.parentElement;
+      const recordControl=target?.closest('#studio-record-start, #studio-record-stop');
+      if(!recordControl)return;
       event.preventDefault();
-      stopVocalRecording();
+      if(recordControl.id==='studio-record-start')startVocalRecording();
+      else stopVocalRecording();
     },true);
     host.addEventListener('click',event=>{
-      const startControl=event.target instanceof Element?event.target.closest('#studio-record-start'):null;
-      if(startControl&&host.contains(startControl)){
-        event.preventDefault();
-        startVocalRecording();
-        return;
-      }
-      const control=event.target.closest('.studio-console-tab, .studio-workflow-step');
+      const control=event.target instanceof Element?event.target.closest('.studio-console-tab, .studio-workflow-step'):null;
       if(!control||!host.contains(control))return;
       const target=control.dataset.console||control.dataset.workflowStep;
       if(!['instruments','vocals','mix','master'].includes(target))return;
@@ -539,7 +535,7 @@
     const recording=vocalRecorder?.state==='recording';
     const badge=$('#studio-record-indicator');
     if(badge){badge.textContent=error?'CHECK INPUT':recording?'RECORDING':'READY';badge.classList.toggle('is-recording',recording);}
-    host.dataset.recordingState=vocalRecorder?.state||'inactive';
+    host.dataset.recordingState=!studioToken?'signed-out':vocalRecorder?.state||'inactive';
     host.querySelectorAll('#studio-record-stop').forEach(button=>{button.disabled=!recording;});
   }
   async function startVocalRecording(){
@@ -728,6 +724,7 @@
       if(!data.token||!data.user)throw new Error('STEM sign-in response did not include an account session.');
       studioToken=data.token;
       try{sessionStorage.setItem('stemSeparationToken',studioToken);sessionStorage.setItem('stemSeparationAccount',JSON.stringify(data.user));}catch(_){}
+      setRecordStatus('Signed in. You can record a new take and save it to your private cloud project.');
       $('#studio-account-status').textContent='Signed in as '+data.user.username+'. Your projects are stored privately on STEM servers.';
       $('#studio-logout').hidden=false;button.hidden=true;
       setStudioAccountPanel(false);const menu=$('.studio-menu');if(menu)menu.open=false;
@@ -748,7 +745,7 @@
       button.disabled=false;button.textContent='Sign in to save projects';
     }
   }
-  async function logoutStudio(){try{if(studioToken)await studioApi('/api/auth/logout',{method:'POST'});}catch(_){}studioToken=null;const menu=$('.studio-menu');if(menu)menu.open=true;setStudioAccountPanel(true);try{sessionStorage.removeItem('stemSeparationToken');sessionStorage.removeItem('stemSeparationAccount');}catch(_){}$('#studio-login').hidden=false;$('#studio-logout').hidden=true;$('#studio-account-status').textContent='Signed out. Sign in to access your private cloud projects.';await refreshProjectPickers();}
+  async function logoutStudio(){try{if(studioToken)await studioApi('/api/auth/logout',{method:'POST'});}catch(_){}studioToken=null;setRecordStatus('Sign in to save your take online. Choose Record my voice when you are ready.',true);const menu=$('.studio-menu');if(menu)menu.open=true;setStudioAccountPanel(true);try{sessionStorage.removeItem('stemSeparationToken');sessionStorage.removeItem('stemSeparationAccount');}catch(_){}$('#studio-login').hidden=false;$('#studio-logout').hidden=true;$('#studio-account-status').textContent='Signed out. Sign in to access your private cloud projects.';await refreshProjectPickers();}
   async function refreshProjectPickers(){
     const library=$('#studio-vocal-library'),masterSelect=$('#studio-master-session');
     if(!studioToken){[library,masterSelect].forEach(select=>{if(select){select.replaceChildren();const o=document.createElement('option');o.disabled=true;o.textContent='Sign in to view your private cloud projects';select.append(o);}});return;}
