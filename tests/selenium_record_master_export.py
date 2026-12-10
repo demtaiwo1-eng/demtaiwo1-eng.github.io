@@ -36,6 +36,10 @@ driver=webdriver.Chrome(options=options)
 try:
     driver.get(BASE)
     WebDriverWait(driver,45).until(EC.presence_of_element_located((By.ID,"pro-studio")))
+    skip=driver.find_elements(By.ID,"studio-skip-separation")
+    if skip and skip[0].is_displayed():
+        driver.execute_script("arguments[0].click();",skip[0])
+    WebDriverWait(driver,10).until(lambda d:len(d.find_elements(By.ID,"studio-skip-separation"))==0)
     menu=driver.find_element(By.CSS_SELECTOR,".studio-menu"); menu.find_element(By.TAG_NAME,"summary").click()
     toggle=WebDriverWait(driver,30).until(lambda d:(e if e.is_displayed() else False) if (e:=d.find_element(By.CSS_SELECTOR,".studio-account-toggle")) else False)
     toggle.click()
