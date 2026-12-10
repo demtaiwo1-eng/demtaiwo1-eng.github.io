@@ -919,20 +919,15 @@ footer{max-width:1440px;margin:0 auto}
 
 
 /* Keep private cloud-account actions inside the Engineering Room Menu. */
-#engineering-room-mount .studio-menu{margin:12px 0;border:1px solid #30465c;border-radius:12px;background:#0c1726;overflow:hidden}
+#engineering-room-mount .studio-menu{position:relative;z-index:12;margin:12px 0;border:1px solid #30465c;border-radius:12px;background:#0c1726;overflow:visible}
 #engineering-room-mount .studio-menu>summary{min-height:48px;display:flex;align-items:center;padding:12px 16px;cursor:pointer;color:#dce7f5;font-size:13px;font-weight:800;list-style:none}
 #engineering-room-mount .studio-menu>summary::-webkit-details-marker{display:none}
 #engineering-room-mount .studio-menu>summary:after{content:"＋";margin-left:auto;color:var(--accent,#9be9cb);font-size:18px}
 #engineering-room-mount .studio-menu[open]>summary{border-bottom:1px solid #30465c}
 #engineering-room-mount .studio-menu[open]>summary:after{content:"−"}
-#engineering-room-mount .studio-menu>.studio-account-fold{margin:0;border:0;border-radius:0;background:transparent}
-#engineering-room-mount .studio-menu>.studio-account-fold>summary{padding:12px 16px}
-#engineering-room-mount .studio-menu>.studio-account-fold[open]>summary{border-bottom:1px solid #30465c}
+#engineering-room-mount .studio-menu>.studio-account-fold{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(320px,calc(100vw - 36px));margin:0;padding:12px;border:1px solid #30465c;border-radius:12px;background:#172331;box-shadow:0 12px 36px rgba(0,0,0,.22)}
 #engineering-room-mount .studio-menu .studio-account-panel{padding:12px 16px}
-
-
-/* Accessible single-level account disclosure inside the studio Menu. */
-#engineering-room-mount .studio-menu>.studio-account-fold .studio-account-toggle{display:flex;width:100%;min-height:48px;align-items:center;justify-content:space-between;padding:12px 16px;border:0;border-radius:0;background:transparent;color:#dbe7f1;text-align:left;font-size:12px;font-weight:750;cursor:pointer}
+#engineering-room-mount .studio-menu>.studio-account-fold .studio-account-toggle{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:#dbe7f1;text-align:left;font-size:12px;font-weight:750;cursor:pointer}
 #engineering-room-mount .studio-menu>.studio-account-fold .studio-account-toggle:after{content:"＋";margin-left:auto;color:var(--accent,#9be9cb);font-size:18px}
 #engineering-room-mount .studio-menu>.studio-account-fold .studio-account-toggle[aria-expanded="true"]:after{content:"−"}
 #engineering-room-mount .studio-account-panel[hidden]{display:none!important}
