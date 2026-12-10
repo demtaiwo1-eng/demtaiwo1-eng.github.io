@@ -6,7 +6,7 @@
 
     const heading=host.querySelector('.pro-studio-head');
     const account=host.querySelector('.studio-account-fold');
-    const menu=host.querySelector('.studio-menu');
+    let menu=host.querySelector('.studio-menu');
     if(heading){
       const title=heading.querySelector('h2');
       if(title) title.textContent='Make a new song';
@@ -17,17 +17,17 @@
         const panel=account.querySelector('.studio-account-panel');
         if(panel) panel.hidden=true;
         if(toggle){toggle.setAttribute('aria-expanded','false');toggle.textContent='Sign in or save your work';}
-        if(menu && !menu.contains(account)) menu.appendChild(account);
         if(!menu){
-          const fallbackMenu=document.createElement('details');
-          fallbackMenu.className='studio-menu';
+          menu=document.createElement('details');
+          menu.className='studio-menu';
           const menuSummary=document.createElement('summary');
           menuSummary.textContent='Menu';
-          fallbackMenu.appendChild(menuSummary);
-          fallbackMenu.appendChild(account);
-          host.appendChild(fallbackMenu);
+          menu.appendChild(menuSummary);
+          host.appendChild(menu);
         }
+        if(!menu.contains(account)) menu.appendChild(account);
       }
+      if(menu && !heading.contains(menu)) heading.appendChild(menu);
     }
 
     const gate=host.querySelector('.studio-separation-card');
