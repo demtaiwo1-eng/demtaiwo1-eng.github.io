@@ -15,7 +15,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 BASE = os.environ.get(
     "STEM_BASE_URL",
-    "https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html",
+    "https://demtaiwo1-eng.github.io/engineering-room.html",
 )
 USERNAME = os.environ["STEM_TEST_USERNAME"]
 PASSWORD = os.environ["STEM_TEST_PASSWORD"]
