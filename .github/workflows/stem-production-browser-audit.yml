@@ -47,6 +47,12 @@ jobs:
           test -n "$STEM_TEST_USERNAME" || { echo "::error::STEM_TEST_USERNAME is not configured"; exit 1; }
           test -n "$STEM_TEST_PASSWORD" || { echo "::error::STEM_TEST_PASSWORD is not configured"; exit 1; }
           python tests/selenium_cloud_roundtrip.py
+      - name: Verify microphone recording, mixing, mastering and final WAV/MP3 exports
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/selenium_record_master_export.py
       - name: Verify an existing saved project restores without modification
         env:
           STEM_BASE_URL: https://demtaiwo1-eng.github.io/engineering-room.html
