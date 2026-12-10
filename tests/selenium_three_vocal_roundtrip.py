@@ -63,6 +63,16 @@ def track_names(driver, selector):
     )
 
 
+def track_inventory(driver):
+    return driver.execute_script("""
+      return Array.from(document.querySelectorAll('.studio-track')).map(el => ({
+        name: el.querySelector('.studio-track-top strong')?.textContent.trim(),
+        category: el.querySelector('.studio-category')?.value,
+        role: el.querySelector('.studio-role')?.value
+      }));
+    """)
+
+
 def assert_aligned(driver, expected_count):
     rows = driver.execute_script("""
       return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-track-label small'))
@@ -187,12 +197,16 @@ try:
     WebDriverWait(driver, 30).until(
         lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 9
     )
-    vocals = track_names(driver, "#studio-vocal-list")
-    instruments_after = track_names(driver, "#studio-track-list")
+    inventory = track_inventory(driver)
+    vocals = [item for item in inventory if item["category"] == "vocals"]
+    instruments_after = [item for item in inventory if item["category"] != "vocals"]
     check("Lead and both backup vocal lanes are assigned",
-          vocals == ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"], vocals)
+          sorted(item["name"] for item in vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal"], vocals)
+    vocal_roles = {item["name"]: item["role"] for item in vocals}
+    check("Lead is tagged as lead and both backups are tagged as backing vocals",
+          vocal_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing"}, vocal_roles)
     check("All six original instrument tracks remain untouched",
-          sorted(instruments_after) == sorted([Path(x).stem for x in INSTRUMENTS]), instruments_after)
+          sorted(item["name"] for item in instruments_after) == sorted([Path(x).stem for x in INSTRUMENTS]), instruments_after)
     check("Combined session contains exactly nine tracks",
           driver.execute_script("return window.STEMStudio.trackCount()") == 9,
           driver.find_element(By.ID, "studio-count").text)
@@ -241,12 +255,16 @@ try:
     restored_status = driver.find_element(By.ID, "studio-status").text
     check("Cloud project reopens with all nine audio assets",
           project_name in restored_status, restored_status)
+    restored_inventory = track_inventory(driver)
+    restored_vocals = [item for item in restored_inventory if item["category"] == "vocals"]
+    restored_instruments = [item for item in restored_inventory if item["category"] != "vocals"]
     check("All six instrumental stems survive save and reopen",
-          sorted(track_names(driver, "#studio-track-list")) == sorted([Path(x).stem for x in INSTRUMENTS]),
-          track_names(driver, "#studio-track-list"))
+          sorted(item["name"] for item in restored_instruments) == sorted([Path(x).stem for x in INSTRUMENTS]), restored_instruments)
     check("Lead and two backup vocals survive save and reopen",
-          track_names(driver, "#studio-vocal-list") == ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"],
-          track_names(driver, "#studio-vocal-list"))
+          sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal"], restored_vocals)
+    restored_roles = {item["name"]: item["role"] for item in restored_vocals}
+    check("Vocal roles survive cloud restore",
+          restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing"}, restored_roles)
     check("Restored session contains exactly nine tracks",
           driver.execute_script("return window.STEMStudio.trackCount()") == 9,
           driver.find_element(By.ID, "studio-count").text)
@@ -268,8 +286,7 @@ except Exception as exc:
         driver.save_screenshot(str(OUT / "three-vocal-roundtrip-failure.png"))
         report["page_status"] = driver.find_element(By.ID, "studio-status").text
         report["account_status"] = driver.find_element(By.ID, "studio-account-status").text
-        report["instrument_tracks"] = track_names(driver, "#studio-track-list")
-        report["vocal_tracks"] = track_names(driver, "#studio-vocal-list")
+        report["track_inventory"] = track_inventory(driver)
     except Exception:
         pass
     raise
