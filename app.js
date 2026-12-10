@@ -245,6 +245,20 @@ function showFile(file) {
   selected.hidden = false;
   selected.textContent = file.name + ' · ' + (file.size / 1048576).toFixed(1) + ' MB';
 }
+async function clearStudioUploadHandoff(){
+  await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('stem-audio-handoff',1);
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains('uploads')){db.close();resolve();return;}
+      const transaction=db.transaction('uploads','readwrite');
+      transaction.objectStore('uploads').delete('pending-separation');
+      transaction.oncomplete=()=>{db.close();resolve();};
+      transaction.onerror=()=>{const error=transaction.error;db.close();reject(error);};
+    };
+  });
+}
 async function restoreStudioUpload(){
   if(new URLSearchParams(location.search).get('fromStudio')!=='1')return;
   try{
@@ -255,7 +269,6 @@ async function restoreStudioUpload(){
     const heading=document.querySelector('.section-head h2');if(heading)heading.textContent='Your audio is ready — go ahead and separate';
     button.textContent='Upload audio →';button.disabled=!jobServiceOnline;
     const status=document.querySelector('#server-status');if(status)status.textContent='Your audio is ready. Choose Upload audio; STEM will ask you to sign in so it can save the job.';
-    form.addEventListener('submit',()=>{try{const req=indexedDB.open('stem-audio-handoff',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').delete('pending-separation');tx.oncomplete=()=>db.close();};}catch(_){}},{once:true});
     if(stemAccessToken){
       await checkService();
       if(jobServiceOnline){
@@ -432,6 +445,7 @@ form.addEventListener('submit', event => {
 
         $('#upload-stage').textContent = 'Verifying the private upload before you choose what happens next…';
         setUploadProgress(96);
+        try { await clearStudioUploadHandoff(); } catch (_) {}
         pendingUpload = {
           id: reservation.id, key: reservation.key, name: file.name,
           sizeBytes: file.size, contentType, outputFormat, sourceType,
