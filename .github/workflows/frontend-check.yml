@@ -112,6 +112,11 @@ jobs:
       - name: Install Selenium
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: python -m pip install --upgrade selenium
+      - name: Audit the real landing, sign-in menu, audio preparation and mobile UI
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        env:
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/
+        run: python tests/selenium_ux_audit.py
       - name: Detect whether this push changes the Engineering Room app
         id: app_changes
         if: github.event_name == 'push'
