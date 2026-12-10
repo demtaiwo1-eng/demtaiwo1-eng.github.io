@@ -58,7 +58,7 @@ driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",{"source":"""
         const ctx=new AudioCtx();await ctx.resume();
         const oscillator=ctx.createOscillator(),gain=ctx.createGain(),destination=ctx.createMediaStreamDestination();
         oscillator.type='sine';oscillator.frequency.value=660;gain.gain.value=0.2;
-        oscillator.connect(gain);gain.connect(destination);oscillator.start();
+        oscillator.connect(gain);gain.connect(destination);gain.connect(ctx.destination);oscillator.start();
         const item={ctx,oscillator,gain,stream:destination.stream};
         window.__stemSyntheticMicInstances=window.__stemSyntheticMicInstances||[];
         window.__stemSyntheticMicInstances.push(item);window.__stemSyntheticMicLast=item;
@@ -106,6 +106,23 @@ try:
       document.getElementById('studio-record-name').dispatchEvent(new Event('input',{bubbles:true}));
     """)
     report["microphone_source"]="WebAudio oscillator injected before app scripts (CI synthetic microphone)"
+    probe=driver.execute_async_script("""
+      const done=arguments[0];
+      (async()=>{
+        const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        const recorder=new MediaRecorder(stream),chunks=[];
+        recorder.addEventListener('dataavailable',e=>{if(e.data?.size)chunks.push(e.data);});
+        recorder.addEventListener('stop',()=>{
+          const blob=new Blob(chunks,{type:recorder.mimeType});
+          const item=window.__stemSyntheticMicLast;
+          const result={size:blob.size,mime:recorder.mimeType,trackState:stream.getAudioTracks()[0]?.readyState,contextState:item?.ctx?.state,contextTime:item?.ctx?.currentTime};
+          stream.getTracks().forEach(t=>t.stop());done(result);
+        },{once:true});
+        recorder.start(200);setTimeout(()=>recorder.stop(),1200);
+      })().catch(error=>done({error:String(error)}));
+    """)
+    check("Synthetic microphone preflight produces recorded audio",probe.get("size",0)>0,probe)
+    report["synthetic_mic_preflight"]=probe
     driver.execute_script("""
       const buttons=[...document.querySelectorAll('#studio-record-stop')];
       const host=document.querySelector('#pro-studio');
