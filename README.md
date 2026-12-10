@@ -1,79 +1,68 @@
 # STEM Audio Workbench
 
-STEM is a browser-based audio source-separation app. Upload a recording, follow its processing job, preview the separated tracks, and download the finished stem pack.
+STEM is one product maintained across two repositories. The repositories have distinct responsibilities and share one production integration contract.
 
-**Live app:** https://demtaiwo1-eng.github.io/
+## Canonical repositories
 
-## No-cost local ZIP production workflow
+- **Frontend:** [demtaiwo1-eng/demtaiwo1-eng.github.io](https://github.com/demtaiwo1-eng/demtaiwo1-eng.github.io)
+- **Backend and processor:** [demtaiwo1-eng/Stem](https://github.com/demtaiwo1-eng/Stem)
 
-The local browser studio does not depend on the Render API. Open the GitHub Pages app, go to the Instrument console, and choose **Import a complete production ZIP**. The browser extracts supported audio tracks locally (up to 20 tracks, 250 MB ZIP / 500 MB extracted audio). Files are not uploaded by this workflow. Clear filenames such as `Lead_Vox`, `BGV_Harmony`, `Choir`, `Bass`, `Drums`, `Keys` and `Guitar` help STEM classify and organise tracks. MIDI, lyrics and DAW-reference files are not interpreted by the browser mixer; retain the original ZIP as the source package.
+## Live application
 
-After import, organise vocal roles and song sections, build choir and chorus composites from the vocal takes supplied, inspect each track, run source analysis and mix QC, render a 24-bit review WAV, and complete the independent listening / loudness / true-peak checks before final export. The browser renderer is resource-limited and is not a substitute for a full DAW or calibrated mastering room. Keep source files and export backups.
+- Home: https://demtaiwo1-eng.github.io/
+- Audio separation: https://demtaiwo1-eng.github.io/separation.html
+- Engineering Room: https://demtaiwo1-eng.github.io/engineering-room.html
 
-**What is not available without a working compute service:** automatic Demucs separation of a finished stereo mix into six stems. The app must not pretend this has happened. The Render API currently exits because the account/project quota is exceeded. This local workflow is the no-cost fallback for multitrack ZIP packages; automatic AI separation can be restored later if a free compute host with sufficient capacity becomes available.
+This is a GitHub **user site**. Its canonical repository name is `demtaiwo1-eng.github.io`; do not add a `/stem.github.io/` path segment. GitHub Pages publishes the root site URL.
 
+## Production architecture — source of truth
 
-## Post-production and artist vocal booth
+1. This repository contains the static browser application: landing page, separation workspace, shared UI, and Engineering Room.
+2. `api-config.js` exposes only the public Supabase project URL, publishable key, API base URL, and private-storage endpoint. It must never contain a service-role key, worker token, or other secret.
+3. The single production API is the Supabase Edge Function:
+   `https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api`
+4. Supabase Postgres stores STEM users/sessions, jobs, projects, assets and worker state. The `stem-audio-private` Storage bucket remains private. The API issues scoped, short-lived upload and download access.
+5. The backend repository's GitHub Actions workflow runs the open-source Demucs CPU worker. It authenticates to the API with GitHub OIDC; no service-role key is placed in the worker runner.
+6. The worker writes six primary WAV stems and, when the specialist pass succeeds, four additional vocal-layer WAVs. The API stores result manifests and private objects; the browser retrieves them through authenticated routes and imports the tracks into Engineering Room.
 
-The Engineering Room can import a supplied production ZIP locally into independent timeline tracks, then submit the same package to the private Senior Engineer processor for a server-side asset inspection and track-by-track work order. The submission includes a production brief for music, advertisement/commercial, jingle/sonic branding, voiceover/narration, podcast/spoken audio or other production. The report includes role hints, duration/sample-rate checks, loudness/peak measurements where available, a rework queue and a lead-vocal A/B review rubric. The report does not invent subjective quality scores or certify a release.
+**The frontend and backend must use the same Supabase project and API contract.** Do not introduce Render, Neon, FAL, or a second production API into this flow. Legacy files may remain for historical/local compatibility but are not the production path.
 
-When the report is available, the engineer can apply conservative built-in starter effect chains to matching imported tracks. Tracks that already contain insert effects are left untouched. These are editable starting points: audition, adjust and re-check the mix; the original source files remain available.
+## Cross-repository integration contract
 
-The vocal booth separates microphone capture from session playback. On browsers that support `AudioContext.setSinkId()`, choose a headphone output device for the backing mix. Otherwise set headphones as the operating-system default output. Browser APIs cannot verify that physical headphones are actually worn, so the performer must confirm this to avoid backing-track bleed. With timeline sync enabled, the selected unmuted/soloed backing tracks play from the current playhead while the microphone is recorded as a separate take and aligned to that position.
+- API base: `https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api`
+- Supabase project: `eixzrtqqosbyyxxbpvjp`
+- Storage bucket: `stem-audio-private` (private)
+- Browser entry points: `/`, `/separation.html`, `/engineering-room.html`
+- Upload flow: authenticated `POST /api/jobs/upload-url` → resumable private Storage upload → authenticated `POST /api/jobs` → poll `GET /api/jobs/:id`.
+- Results flow: authenticated `GET /api/jobs/:id/results`, per-stem download routes and ZIP packaging; completed tracks are handed to Engineering Room using the same-tab session handoff.
+- Studio persistence: authenticated `/api/studio/projects/*` routes save, list and restore projects and assets.
+- Worker routes are OIDC protected and accept identities from `demtaiwo1-eng/Stem` on `refs/heads/main`.
 
-The current browser mastering path exports a lossless WAV and a 320 kbps MP3 after its release gates. Its built-in meter and sample-peak checks are not a substitute for EBU R128 / ITU-R BS.1770 integrated-loudness and oversampled true-peak verification against the specific distributor or broadcaster delivery brief.
+The backend repository's `scripts/production-smoke.mjs` is the cross-repository production gate: it checks all three live Pages entry points and confirms Supabase database, private storage and GitHub Actions CPU processing readiness. The frontend CI checks browser code and the public API configuration. The backend CI checks the Edge Function, worker code and API contracts. Keep both gates green before declaring a release complete.
 
-A native FL Studio `.flp` is not fabricated by the worker. The current handoff contains the extracted audio, session manifest and FL Studio import map. A genuine FL Studio project is version-sensitive and requires a compatible FL Studio-authored template or a validated FL Studio project-generation workflow.
+## Processing and quality limits
 
-## Additional vocal tracks
+- Six primary Demucs groups: vocals, drums, bass, guitar, piano and other.
+- Optional additional estimates: dry vocal, vocal reverb/residual, lead vocal and backing vocal. They are derived model estimates and may contain bleed/artifacts; they are not guaranteed isolated performances.
+- WAV is the lossless working/export format; MP3 is a convenience delivery format.
+- A successful workflow run alone does not mean a customer's job completed. Confirm the job database status and result manifest.
+- Browser mastering checks are not a substitute for independent critical listening, EBU R128 integrated loudness and oversampled true-peak verification.
+- No automatic FL Studio `.flp` is fabricated. The handoff can include audio, a session manifest and an import map.
 
-The cloud worker preserves the six original Demucs stems and then attempts a second-stage vocal extraction. Successful jobs add separate dry vocal, reverb, lead vocal and backing vocal WAVs. These are model estimates, not guaranteed isolated performances. They arrive in the Engineering Room as separate aligned, downloadable tracks with lead/backing roles ready for editing. The original combined vocals stem remains available.
+## Free processing
 
-## How processing works
+The cloud processor uses GitHub-hosted CPU Actions runners. It is free-tier infrastructure, not unlimited capacity or guaranteed instant processing. Jobs can wait for runner availability, and long recordings can take substantial time. The worker polls the Supabase queue every five minutes and can be triggered immediately after a queued upload.
 
-1. The GitHub Pages website uploads the selected audio to the STEM API over HTTPS.
-2. The API stores the original privately and creates a job in the queue.
-3. A GitHub-hosted Actions CPU runner claims queued work and runs the open-source Demucs model (`htdemucs_6s`).
-4. The runner sends the completed stem files back to the API.
-5. The API saves the results in private object storage. The website displays previews and download links.
+## Security and data preservation
 
-No Windows processor, Python installation, Google Colab session, or customer-side model setup is required.
+- Never commit secrets, signed URLs, user passwords, service-role keys or worker credentials.
+- Keep the Storage bucket private.
+- Do not reset or delete customer projects, job records or audio to repair deployments.
+- Do not claim processing, mastering or release readiness without verifying the actual output files and QC evidence.
 
-## Free processing and availability
+## Developer links
 
-The worker uses standard GitHub-hosted CPU runners and is scheduled to poll for jobs every five minutes. Operators can also start it manually from [GitHub Actions](https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml).
-
-This is a free-tier design, not an unlimited or guaranteed-throughput service. GitHub-hosted runner availability, fair-use policies, concurrency and execution limits apply. CPU source separation can be slow, especially for long or high-resolution recordings. The queue may wait for the next runner cycle.
-
-## Infrastructure
-
-- **Frontend:** GitHub Pages — `demtaiwo1-eng/stem.github.io`
-- **API:** Optional Render service — currently unavailable because the provider quota is exceeded
-- **Job records and private files:** Neon Postgres and private object storage
-- **Processing:** GitHub Actions hosted CPU runner
-- **Model:** Demucs `htdemucs_6s`
-
-The API health endpoint is available at https://stem-api-o0ij.onrender.com/health. It reports API, database, object-storage and worker readiness.
-
-## Operator setup and maintenance
-
-The API and GitHub Actions worker share a secret named `STEM_WORKER_TOKEN`. Store it only in the Render service environment and the Stem repository's GitHub Actions secrets. Never put it in this public frontend repository, browser JavaScript, issue comments, or chat.
-
-The worker uses short-lived signed URLs to retrieve an input file and authenticated API endpoints to report progress and upload results. It does not need Neon database credentials.
-
-To inspect or manually start the worker, open [the worker workflow](https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml). Check the API health endpoint before investigating a queued job.
-
-## Supported results and limitations
-
-STEM provides six aligned Demucs source groups: vocals, drums, bass, guitar, piano and other. AI separation estimates broad source groups; it cannot guarantee perfectly isolated lead or backing singers, ad-libs, individual drum pieces, every instrument, or separate reverb and delay. Some sound may bleed between stems.
-
-Do not upload audio unless you own it or have permission to process it. Apply appropriate upload quotas, retention rules and user support controls before opening the service to unrestricted public traffic.
-
-
-## ZIP vocal engineering
-
-ZIP production sessions are processed by the backend into aligned stems and a machine-readable engineering report. The Vocal Console can load the returned choir and chorus composite WAVs, and can also build new 24-bit composites from supplied vocal tracks. Label individual takes as Lead, Backing, Harmony, Ad-lib and Chorus / Final chorus to control the chorus selection. Generated composites retain the selected takes' offsets, pan and polarity and receive conservative sample-peak attenuation. They are arrangement references, not newly synthesized singers or automatically tuned/phase-aligned performances. Review them before use.
-
-The final stereo export is fail-closed: it requires a passing sample-peak/clipping QC, a 24-bit review WAV, and an explicit engineer attestation that independent EBU R128 / true-peak and listening checks were completed. Any subsequent mix change resets the approval gate. The browser does not itself certify LUFS or oversampled true peak.
-
-For ZIP sessions, final export also requires every item in the server-generated rework queue and mandatory engineering checklist to be acknowledged in the results panel. Any mix-setting change clears those acknowledgements, resets QC and requires a fresh review render and sign-off.
+- [Backend repository](https://github.com/demtaiwo1-eng/Stem)
+- [Backend CPU worker workflow](https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml)
+- [Backend production smoke gate](https://github.com/demtaiwo1-eng/Stem/actions/workflows/release-gate.yml)
+- [Frontend Pages deployment workflow](https://github.com/demtaiwo1-eng/demtaiwo1-eng.github.io/actions/workflows/pages.yml)
