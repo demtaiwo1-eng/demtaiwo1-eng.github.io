@@ -9,7 +9,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
-BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/stem.github.io/")
+BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/")
 OUT = Path("artifacts")
 OUT.mkdir(exist_ok=True)
 
