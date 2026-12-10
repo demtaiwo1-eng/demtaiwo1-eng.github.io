@@ -146,12 +146,6 @@ driver.set_page_load_timeout(30)
 # The test does not need optional export/CDN libraries; block them so an external CDN stall cannot prevent app boot.
 driver.execute_cdp_cmd("Network.enable", {})
 driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["https://cdn.jsdelivr.net/*"]})
-if auth_token and auth_user:
-    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {
-        "source": "sessionStorage.setItem('stemSeparationToken'," + json.dumps(auth_token) + ");" +
-                  "sessionStorage.setItem('stemSeparationAccount'," + json.dumps(json.dumps(auth_user)) + ");"
-    })
-
 try:
     driver.get(BASE)
     WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.ID, "engineering-room-mount")))
@@ -161,9 +155,20 @@ try:
     )
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
-    if auth_token:
+    if auth_token and auth_user:
+        # Set the real API-issued session after localhost has a committed origin.
+        # Pre-navigation CDP injection can run on about:blank and silently fail.
+        driver.execute_script(
+            "sessionStorage.setItem('stemSeparationToken', arguments[0]);"
+            "sessionStorage.setItem('stemSeparationAccount', JSON.stringify(arguments[1]));",
+            auth_token, auth_user
+        )
+        driver.refresh()
+        WebDriverWait(driver, 45).until(
+            lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
+        )
         account = driver.find_element(By.ID, "studio-account-status").text
-        check("Dedicated STEM test account session is restored into the app", "signed in as" in account.lower(), account)
+        check("Dedicated STEM test account session is restored into the app", True, account)
     else:
         report["checks"].append({"name":"Cloud test account authentication","passed":False,"detail":auth_error or "Test account credentials were rejected."})
 
