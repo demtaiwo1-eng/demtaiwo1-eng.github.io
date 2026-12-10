@@ -4,6 +4,7 @@ import json, math, os, struct, tempfile, time, wave
 from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
+from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -157,11 +158,19 @@ try:
         inViewport:r.top>=0&&r.bottom<=window.innerHeight,
         hitTag:hit?.tagName||null,hitId:hit?.id||null,hitClass:String(hit?.className||''),
         isButton:!!hit&&(hit===button||button.contains(hit)),
-        pointerEvents:getComputedStyle(button).pointerEvents
+        pointerEvents:getComputedStyle(button).pointerEvents,
+        effectiveDisabled:button.matches(':disabled'),
+        isConnected:button.isConnected,
+        disabledAncestors:[...function*(node){for(let n=node.parentElement;n;n=n.parentElement)yield n}(button)].filter(n=>n.matches(':disabled')||n.hasAttribute('inert')||getComputedStyle(n).pointerEvents==='none').map(n=>({tag:n.tagName,id:n.id,class:String(n.className||''),disabled:n.matches(':disabled'),inert:n.hasAttribute('inert'),pointerEvents:getComputedStyle(n).pointerEvents}))
       };
     """,start_button)
     report["record_start_hit_test"]=driver.execute_script("return window.__stemRecordStartHitTest")
     start_button.click()
+    try:
+        WebDriverWait(driver,4).until(lambda d:d.execute_script("return document.documentElement.dataset.stemStartHandlerCalled==='true'"))
+    except Exception:
+        # Retry with an explicit pointer move/click; this remains a real browser mouse action.
+        ActionChains(driver).move_to_element(start_button).click().perform()
     WebDriverWait(driver,30).until(lambda d:d.execute_script("""
       const state=document.querySelector('#pro-studio')?.dataset.recordingState;
       const status=document.getElementById('studio-record-status')?.textContent?.toLowerCase()||'';
