@@ -130,7 +130,7 @@ jobs:
       - name: Wait for this app release to reach GitHub Pages
         if: github.event_name == 'push' && steps.app_changes.outputs.changed == 'true'
         env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/engineering-room.html
         run: |
           set -euo pipefail
           short="${GITHUB_SHA:0:12}"
@@ -147,7 +147,7 @@ jobs:
       - name: Test read-only recovery of an existing STEM project
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/stem.github.io/engineering-room.html
+          STEM_BASE_URL: https://demtaiwo1-eng.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: |
