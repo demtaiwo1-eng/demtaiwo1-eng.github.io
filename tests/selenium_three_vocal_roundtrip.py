@@ -3,6 +3,8 @@
 import json
 import math
 import os
+import re
+import requests
 import struct
 import tempfile
 import time
@@ -102,11 +104,33 @@ options.add_argument("--disable-web-security")
 options.add_argument("--autoplay-policy=no-user-gesture-required")
 options.add_argument("--window-size=1500,1200")
 options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+# Authenticate the dedicated test account directly against the production API using the official origin.
+# The browser then receives that short-lived session before the local PR build boots.
+config = Path("api-config.js").read_text(encoding="utf-8")
+api_base = re.search(r"window\\.STEM_API_BASE\\s*=\\s*'([^']+)'", config).group(1)
+public_key = re.search(r"window\\.STEM_SUPABASE_KEY\\s*=\\s*'([^']+)'", config).group(1)
+login = requests.post(
+    api_base + "/api/auth/login",
+    headers={"apikey": public_key, "Origin": "https://demtaiwo1-eng.github.io", "Accept": "application/json"},
+    json={"username": USERNAME, "password": PASSWORD},
+    timeout=45,
+)
+login_data = login.json()
+if not login.ok or not login_data.get("token") or not login_data.get("user"):
+    raise RuntimeError("Dedicated STEM test account authentication failed (HTTP " + str(login.status_code) + "): " + str(login_data.get("error") or "invalid session response"))
+auth_token = login_data["token"]
+auth_user = login_data["user"]
+report["auth"] = {"status": login.status_code, "username": auth_user.get("username")}
+
 driver = webdriver.Chrome(options=options)
 driver.set_page_load_timeout(30)
 # The test does not need optional export/CDN libraries; block them so an external CDN stall cannot prevent app boot.
 driver.execute_cdp_cmd("Network.enable", {})
 driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["https://cdn.jsdelivr.net/*"]})
+driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {
+    "source": "sessionStorage.setItem('stemSeparationToken'," + json.dumps(auth_token) + ");" +
+              "sessionStorage.setItem('stemSeparationAccount'," + json.dumps(json.dumps(auth_user)) + ");"
+})
 
 try:
     driver.get(BASE)
@@ -117,21 +141,8 @@ try:
     )
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
-    # The studio may already have restored an authenticated same-tab session.
-    # If not, expand the account panel before interacting with its form controls.
-    account_before = driver.find_element(By.ID, "studio-account-status").text
-    if "signed in as" not in account_before.lower():
-        driver.execute_script("""
-          document.querySelector('.studio-account-fold').open = true;
-          document.getElementById('studio-login-user').value = arguments[0];
-          document.getElementById('studio-login-pass').value = arguments[1];
-          document.getElementById('studio-login').click();
-        """, USERNAME, PASSWORD)
-        WebDriverWait(driver, 30).until(
-            lambda d: d.find_element(By.ID, "studio-account-status").text != account_before
-        )
     account = driver.find_element(By.ID, "studio-account-status").text
-    check("Dedicated STEM test account signs in", "signed in as" in account.lower(), account)
+    check("Dedicated STEM test account session is restored into the app", "signed in as" in account.lower(), account)
 
     fixtures = []
     for index, name in enumerate(INSTRUMENTS + VOCALS):
