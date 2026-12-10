@@ -104,33 +104,43 @@ options.add_argument("--disable-web-security")
 options.add_argument("--autoplay-policy=no-user-gesture-required")
 options.add_argument("--window-size=1500,1200")
 options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
-# Authenticate the dedicated test account directly against the production API using the official origin.
-# The browser then receives that short-lived session before the local PR build boots.
-config = Path("api-config.js").read_text(encoding="utf-8")
-api_base = re.search(r"window\.STEM_API_BASE\s*=\s*'([^']+)'", config).group(1)
-public_key = re.search(r"window\.STEM_SUPABASE_KEY\s*=\s*'([^']+)'", config).group(1)
-login = requests.post(
-    api_base + "/api/auth/login",
-    headers={"apikey": public_key, "Origin": "https://demtaiwo1-eng.github.io", "Accept": "application/json"},
-    json={"username": USERNAME, "password": PASSWORD},
-    timeout=45,
-)
-login_data = login.json()
-if not login.ok or not login_data.get("token") or not login_data.get("user"):
-    raise RuntimeError("Dedicated STEM test account authentication failed (HTTP " + str(login.status_code) + "): " + str(login_data.get("error") or "invalid session response"))
-auth_token = login_data["token"]
-auth_user = login_data["user"]
-report["auth"] = {"status": login.status_code, "username": auth_user.get("username")}
+# Attempt the dedicated cloud-test account once. If credentials are stale, continue the local browser checks
+# and report cloud save/reopen as blocked rather than skipping the entire validation.
+auth_token = None
+auth_user = None
+auth_error = None
+try:
+    config = Path("api-config.js").read_text(encoding="utf-8")
+    api_base = re.search(r"window\.STEM_API_BASE\s*=\s*'([^']+)'", config).group(1)
+    public_key = re.search(r"window\.STEM_SUPABASE_KEY\s*=\s*'([^']+)'", config).group(1)
+    login = requests.post(
+        api_base + "/api/auth/login",
+        headers={"apikey": public_key, "Origin": "https://demtaiwo1-eng.github.io", "Accept": "application/json"},
+        json={"username": USERNAME, "password": PASSWORD},
+        timeout=45,
+    )
+    login_data = login.json()
+    if not login.ok or not login_data.get("token") or not login_data.get("user"):
+        auth_error = "HTTP " + str(login.status_code) + ": " + str(login_data.get("error") or "invalid session response")
+    else:
+        auth_token = login_data["token"]
+        auth_user = login_data["user"]
+        report["auth"] = {"status": login.status_code, "username": auth_user.get("username")}
+except Exception as exc:
+    auth_error = str(exc)
+report["auth"] = report.get("auth") or {"status": "blocked", "detail": auth_error or "No test-account session"}
+
 
 driver = webdriver.Chrome(options=options)
 driver.set_page_load_timeout(30)
 # The test does not need optional export/CDN libraries; block them so an external CDN stall cannot prevent app boot.
 driver.execute_cdp_cmd("Network.enable", {})
 driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["https://cdn.jsdelivr.net/*"]})
-driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {
-    "source": "sessionStorage.setItem('stemSeparationToken'," + json.dumps(auth_token) + ");" +
-              "sessionStorage.setItem('stemSeparationAccount'," + json.dumps(json.dumps(auth_user)) + ");"
-})
+if auth_token and auth_user:
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {
+        "source": "sessionStorage.setItem('stemSeparationToken'," + json.dumps(auth_token) + ");" +
+                  "sessionStorage.setItem('stemSeparationAccount'," + json.dumps(json.dumps(auth_user)) + ");"
+    })
 
 try:
     driver.get(BASE)
@@ -141,8 +151,11 @@ try:
     )
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
-    account = driver.find_element(By.ID, "studio-account-status").text
-    check("Dedicated STEM test account session is restored into the app", "signed in as" in account.lower(), account)
+    if auth_token:
+        account = driver.find_element(By.ID, "studio-account-status").text
+        check("Dedicated STEM test account session is restored into the app", "signed in as" in account.lower(), account)
+    else:
+        report["checks"].append({"name":"Cloud test account authentication","passed":False,"detail":auth_error or "Test account credentials were rejected."})
 
     fixtures = []
     for index, name in enumerate(INSTRUMENTS + VOCALS):
@@ -187,6 +200,11 @@ try:
     driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
     assert_aligned(driver, 9)
     verify_playback(driver, "Before cloud save")
+    if not auth_token:
+        report["local_result"] = "passed"
+        report["cloud_roundtrip"] = {"status":"blocked","detail":auth_error or "Update STEM_TEST_USERNAME and STEM_TEST_PASSWORD in GitHub Actions secrets."}
+        report["result"] = "partial"
+        raise RuntimeError("Local vocal upload, preservation, alignment and playback checks completed. Cloud save/reopen is blocked because the GitHub Actions test account could not authenticate: " + str(auth_error or "missing valid credentials"))
 
     # Save through the production control, then verify the project appears in the private library.
     driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="master"]').click()
