@@ -39,7 +39,8 @@ def wait_status(driver, phrase, timeout=180):
 
 
 def create_fixture(name, frequency):
-    path = Path(tempfile.gettempdir()) / ("stem-three-vocal-" + name.replace(" ", "_"))
+    path = Path(tempfile.gettempdir()) / ("stem-three-vocal-" + str(os.getpid())) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
     rate, duration = 44100, 3
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(2)
