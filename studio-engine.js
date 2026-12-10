@@ -1,6 +1,12 @@
 (function () {
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
+  function setStudioAccountPanel(open){
+    const panel=$('.studio-account-panel');
+    const toggle=$('.studio-account-toggle');
+    if(panel)panel.hidden=!open;
+    if(toggle)toggle.setAttribute('aria-expanded',String(!!open));
+  }
   const tracks = [];
   const importedSeparationJobs = new Set();
   let ctx = null, master = null, masterLimiter = null, masterReverb = null, masterEqNodes = null, masterGlue = null, analyser = null, raf = 0, sessionName = 'Untitled session', sessionLoop = false, lastQcPassed = false, reviewRendered = false, engineeringGateRequired = false, engineeringGateTotal = 0, engineeringGateReviewed = 0, currentSessionId = null, timelineZoom = 24, timelinePlayhead = 0, timelineDrag = null, previewTrackId = null, playbackMode = 'stopped', playbackStartCtxTime = 0, playbackStartTimeline = 0, selectedTimelineTrackId = null, timelineSnap = true;
@@ -28,7 +34,7 @@
         <div class="studio-timeline-editbar" role="toolbar" aria-label="Clip editing tools"><span id="studio-timeline-selection">Select a clip to edit</span><button type="button" id="studio-trim-left">Trim start to playhead</button><button type="button" id="studio-trim-right">Trim end to playhead</button><button type="button" id="studio-trim-reset">Reset crop</button><button type="button" id="studio-clip-nudge-left" aria-label="Move selected clip left">−0.1s</button><button type="button" id="studio-clip-nudge-right" aria-label="Move selected clip right">＋0.1s</button><button type="button" id="studio-clip-split">Split at playhead</button><button type="button" id="studio-clip-duplicate">Duplicate clip</button><button type="button" id="studio-clip-delete">Delete clip</button><label class="studio-fade-control">Fade in <input type="range" id="studio-fade-in" min="0" max="5" step=".05" value="0"><output id="studio-fade-in-out">0.00s</output></label><label class="studio-fade-control">Fade out <input type="range" id="studio-fade-out" min="0" max="5" step=".05" value="0"><output id="studio-fade-out-out">0.00s</output></label><label><input type="checkbox" id="studio-timeline-snap" checked> Snap grid</label><label>BPM <input id="studio-grid-bpm" type="number" min="40" max="240" value="120"></label><button type="button" id="studio-undo" disabled>Undo</button><button type="button" id="studio-redo" disabled>Redo</button><label>Loop A <input id="studio-loop-a" type="number" min="0" step="0.01" value="0"></label><label>Loop B <input id="studio-loop-b" type="number" min="0" step="0.01" value="8"></label><button type="button" id="studio-loop-set-a">Set A at playhead</button><button type="button" id="studio-loop-set-b">Set B at playhead</button><label><input type="checkbox" id="studio-loop-enabled"> Loop A–B</label><button type="button" id="studio-crossfade">Crossfade with next clip</button></div><div class="studio-timeline-scroll" id="studio-timeline-scroll"><div class="studio-timeline-grid" id="studio-timeline-grid"><div class="studio-timeline-ruler"><span>TRACK</span><div class="studio-timeline-ruler-track" id="studio-timeline-ruler"></div></div><div id="studio-timeline-lanes"><div class="studio-timeline-empty">Add audio tracks to create your arrangement.</div></div><div id="studio-timeline-playhead" class="studio-timeline-playhead" aria-hidden="true"></div></div></div>
         <p class="studio-timeline-hint">Edit clips directly: drag the body to move, pull either edge to crop, split with S, duplicate with Ctrl/⌘+D, or delete with Delete. Set fades in the edit toolbar. Save the session to retain your arrangement.</p>
       </section></details>
-      <details class="studio-menu"><summary>Menu</summary><details class="studio-account-fold"><summary>Cloud account · sign in to save and reopen your work</summary><div class="studio-vocal-tools studio-account-panel"><label>STUDIO USERNAME<input id="studio-login-user" autocomplete="username" value=""></label><label>PASSWORD<input id="studio-login-pass" type="password" autocomplete="current-password" value=""></label><button type="button" class="mixer-transport-button is-primary" id="studio-login">Sign in to save online</button><button type="button" class="mixer-transport-button" id="studio-logout" hidden>Sign out</button><span id="studio-account-status" role="status">Sign in to save and reopen your private STEM projects.</span></div></details></details>
+      <details class="studio-menu"><summary>Menu</summary><div class="studio-account-fold"><button type="button" class="studio-account-toggle" aria-expanded="false" aria-controls="studio-account-panel">Cloud account · sign in to save and reopen your work</button><div class="studio-vocal-tools studio-account-panel" id="studio-account-panel" hidden><label>STUDIO USERNAME<input id="studio-login-user" autocomplete="username" value=""></label><label>PASSWORD<input id="studio-login-pass" type="password" autocomplete="current-password" value=""></label><button type="button" class="mixer-transport-button is-primary" id="studio-login">Sign in to save online</button><button type="button" class="mixer-transport-button" id="studio-logout" hidden>Sign out</button><span id="studio-account-status" role="status">Sign in to save and reopen your private STEM projects.</span></div></div></details>
       <section class="studio-console is-active" data-console-panel="instruments"><div class="studio-console-heading"><div><span class="studio-console-kicker">STEP 1</span><h3>Add your music</h3><p>Choose the song or audio files you want to work on.</p></div><details class="studio-optional-settings"><summary>Optional sound settings</summary><label class="studio-function-select">PROCESSING FOCUS<select id="instrument-focus"><option value="all">Full channel controls</option><option value="tone">EQ &amp; filtering</option><option value="dynamics">Compression &amp; dynamics</option><option value="space">Stereo &amp; ambience</option><option value="cleanup">AI-stem cleanup review</option></select></label></details></div>
       <div class="studio-import"><label class="studio-file-label" for="studio-zip">Add a ZIP folder (optional)</label><input id="studio-zip" type="file" accept=".zip,application/zip"><label class="studio-function-select">PRODUCTION TYPE<select id="studio-engineer-production-type"><option value="music">Music / song production</option><option value="advertisement">Advertisement / commercial</option><option value="jingle">Jingle / sonic branding</option><option value="voiceover">Voiceover / narration</option><option value="podcast">Podcast / spoken audio</option><option value="other">Other audio production</option></select></label><button type="button" class="mixer-transport-button" id="studio-engineer-submit" disabled>Run Senior Engineer ZIP review</button><p class="studio-console-note">Upload an existing stem ZIP for private extraction, alignment inspection, vocal-role hints and a production-specific engineering work order. This mode does not run stem separation again.</p><div id="studio-engineer-report" class="studio-report" hidden></div><label class="studio-file-label" for="studio-files">Choose your audio files</label><input id="studio-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" id="studio-add" class="mixer-transport-button is-primary">＋ Add my audio</button><span class="studio-track-capacity">Up to 40 audio tracks · add more files any time</span><button type="button" id="studio-save" class="mixer-transport-button">Save my work</button><button type="button" id="studio-restore" class="mixer-transport-button">Open saved work</button></div>
       <div class="studio-session-meta"><label>Name your project <input id="studio-name" value="Untitled session" maxlength="80"></label><span id="studio-count">0 tracks · no audio loaded</span></div>
@@ -107,6 +113,8 @@
       setStatus(requestedJob?'Opening the completed QC rework job; its stems and report will return here automatically.':'Separation Machine opened. Upload and separate your audio there; completed stems will return to this Engineering Room automatically.');
     });
 
+    const accountToggle=$('.studio-account-toggle',host);
+    if(accountToggle)accountToggle.addEventListener('click',()=>setStudioAccountPanel(!!$('.studio-account-panel',host)?.hidden));
     drawTimeline();
     $('#studio-add').addEventListener('click', addFiles);
     $('#studio-vocal-add').addEventListener('click', addVocalFiles);
@@ -399,7 +407,7 @@
   async function submitZipForEngineerReview(){
     const sourceFile=pendingEngineerZipFile,button=$('#studio-engineer-submit');
     if(!sourceFile){setStatus('Choose a ZIP package first.',true);return;}
-    if(!studioToken){setStatus('Sign in to your STEM account before sending a ZIP to the Senior Engineer.',true);$('.studio-account-fold')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+    if(!studioToken){const menu=$('.studio-menu');if(menu)menu.open=true;setStudioAccountPanel(true);$('.studio-account-fold')?.scrollIntoView({behavior:'smooth',block:'center'});setStatus('Sign in to your STEM account before sending a ZIP to the Senior Engineer.',true);return;}
     if(sourceFile.size>50*1024*1024){setStatus('The Senior Engineer upload limit is 50 MiB per ZIP. Split the package into smaller ZIP files.',true);return;}
     if(!window.tus?.Upload){setStatus('Resumable upload support is unavailable. Refresh the Engineering Room and try again.',true);return;}
     if(!window.JSZip){setStatus('ZIP metadata support is unavailable. Refresh the Engineering Room and try again.',true);return;}
@@ -691,7 +699,7 @@
       try{sessionStorage.setItem('stemSeparationToken',studioToken);sessionStorage.setItem('stemSeparationAccount',JSON.stringify(data.user));}catch(_){}
       $('#studio-account-status').textContent='Signed in as '+data.user.username+'. Your projects are stored privately on STEM servers.';
       $('#studio-logout').hidden=false;button.hidden=true;
-      const accountFold=$('.studio-account-fold');if(accountFold)accountFold.open=false;const menu=$('.studio-menu');if(menu)menu.open=false;
+      setStudioAccountPanel(false);const menu=$('.studio-menu');if(menu)menu.open=false;
       // Authentication is successful even if the project list has a temporary
       // network problem. Keep the session and let the library refresh retry.
       try{
@@ -709,7 +717,7 @@
       button.disabled=false;button.textContent='Sign in to save projects';
     }
   }
-  async function logoutStudio(){try{if(studioToken)await studioApi('/api/auth/logout',{method:'POST'});}catch(_){}studioToken=null;const menu=$('.studio-menu');if(menu)menu.open=true;const accountFold=$('.studio-account-fold');if(accountFold)accountFold.open=true;try{sessionStorage.removeItem('stemSeparationToken');sessionStorage.removeItem('stemSeparationAccount');}catch(_){}$('#studio-login').hidden=false;$('#studio-logout').hidden=true;$('#studio-account-status').textContent='Signed out. Sign in to access your private cloud projects.';await refreshProjectPickers();}
+  async function logoutStudio(){try{if(studioToken)await studioApi('/api/auth/logout',{method:'POST'});}catch(_){}studioToken=null;const menu=$('.studio-menu');if(menu)menu.open=true;setStudioAccountPanel(true);try{sessionStorage.removeItem('stemSeparationToken');sessionStorage.removeItem('stemSeparationAccount');}catch(_){}$('#studio-login').hidden=false;$('#studio-logout').hidden=true;$('#studio-account-status').textContent='Signed out. Sign in to access your private cloud projects.';await refreshProjectPickers();}
   async function refreshProjectPickers(){
     const library=$('#studio-vocal-library'),masterSelect=$('#studio-master-session');
     if(!studioToken){[library,masterSelect].forEach(select=>{if(select){select.replaceChildren();const o=document.createElement('option');o.disabled=true;o.textContent='Sign in to view your private cloud projects';select.append(o);}});return;}
@@ -1289,7 +1297,7 @@
     finally{if(cloudSaveInFlight===pending)cloudSaveInFlight=null;}
   }
   async function performSaveSettings(event){
-    if(!studioToken){const menu=$('.studio-menu');if(menu)menu.open=true;const account=$('.studio-account-fold');if(account){account.open=true;account.scrollIntoView({behavior:'smooth',block:'center'});}const password=$('#studio-login-pass');if(password)password.focus();$('#studio-account-status').textContent='Sign in with the shared STEM account before saving. Your work will stay on this screen until cloud saving succeeds.';setStatus('Please sign in above first. Your work has not been moved to the next stage or confirmed in cloud storage.',true);return false;}
+    if(!studioToken){const menu=$('.studio-menu');if(menu)menu.open=true;setStudioAccountPanel(true);const account=$('.studio-account-fold');if(account)account.scrollIntoView({behavior:'smooth',block:'center'});const password=$('#studio-login-pass');if(password)password.focus();$('#studio-account-status').textContent='Sign in with the shared STEM account before saving. Your work will stay on this screen until cloud saving succeeds.';setStatus('Please sign in above first. Your work has not been moved to the next stage or confirmed in cloud storage.',true);return false;}
     if(!tracks.length){setStatus('Add at least one audio track before saving.',true);return false;}
     const button=event?.currentTarget||$('#studio-save'),buttonLabel=button?.textContent||'Save session';
     if(button){button.disabled=true;button.textContent='Saving project online…';}
@@ -1635,7 +1643,7 @@
     if(studioToken&&account){
       $('#studio-login').hidden=true;$('#studio-logout').hidden=false;
       $('#studio-account-status').textContent='Signed in as '+account.username+'. Your saved STEM work is available.';
-      const accountFold=$('.studio-account-fold');if(accountFold)accountFold.open=false;const menu=$('.studio-menu');if(menu)menu.open=false;
+      setStudioAccountPanel(false);const menu=$('.studio-menu');if(menu)menu.open=false;
       refreshProjectPickers().catch(error=>setStatus('Could not load your saved projects: '+error.message,true));
     }
   }catch(_){}
