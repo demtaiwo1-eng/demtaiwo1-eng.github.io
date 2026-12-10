@@ -1,4 +1,5 @@
 name: Deploy STEM Pages
+# User-reported connection refusal: republish the canonical user-site root and verify all public entry points.
 
 on:
   push:
