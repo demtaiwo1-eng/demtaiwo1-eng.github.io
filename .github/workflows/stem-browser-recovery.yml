@@ -40,7 +40,7 @@ jobs:
         run: google-chrome --version
 
       - name: Install Selenium
-        run: python -m pip install --disable-pip-version-check selenium
+        run: python -m pip install --disable-pip-version-check selenium requests
 
       - name: Validate STEM site files, scripts and local assets
         shell: bash
@@ -192,6 +192,20 @@ jobs:
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_existing_project_recovery.py
+
+      - name: Verify authenticated cloud save, refresh and restore
+        env:
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/selenium_cloud_roundtrip.py
+
+      - name: Verify real microphone recording, mixing, mastering and final WAV/MP3 export
+        env:
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/selenium_record_master_export.py
 
       - name: Upload production Chromium evidence
         if: always()
