@@ -1,3 +1,4 @@
+# Read-only recovery must always target the current user-site Pages URL.
 import hashlib
 import json
 import os
