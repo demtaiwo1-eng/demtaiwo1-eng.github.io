@@ -56,7 +56,10 @@ try:
     account.find_element(By.TAG_NAME, "summary").click()
     check("sign-in is nested inside Menu", driver.find_element(By.CSS_SELECTOR, ".studio-menu #studio-login").is_displayed())
     check("password is not prefilled", driver.find_element(By.ID, "studio-login-pass").get_attribute("value") == "")
-    check("no private project is opened automatically", len(driver.find_elements(By.CSS_SELECTOR, ".studio-project-picker option:checked")) == 0)
+    for selector in ["#studio-vocal-library", "#studio-master-session"]:
+        picker = driver.find_element(By.CSS_SELECTOR, selector)
+        options = picker.find_elements(By.TAG_NAME, "option")
+        check("private library is gated before sign-in (" + selector + ")", len(options) == 1 and options[0].get_attribute("disabled") is not None)
     driver.save_screenshot(str(OUT / "stem-engineering-room-desktop.png"))
 
     # Refresh must create a clean studio shell; no private project is auto-restored.
