@@ -27,6 +27,8 @@ def cdp_click(driver,element):
     driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mouseReleased","x":x,"y":y,"button":"left","clickCount":1})
 
 def activate_control(driver,element,started,timeout=5):
+    # Wait for the control to become actionable before interpreting disabled as "started".
+    WebDriverWait(driver,30).until(lambda d:element.is_enabled())
     # Do not repeat a long-running save/render once its click handler has started.
     driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})",element)
     element.click()
