@@ -122,6 +122,13 @@
     $('#studio-zip').addEventListener('change', event=>{const file=event.target.files?.[0];if(file){pendingEngineerZipFile=file;const engineerButton=$('#studio-engineer-submit');if(engineerButton)engineerButton.disabled=false;importProductionZip(file);}event.target.value='';});
     $('#studio-engineer-submit').addEventListener('click', submitZipForEngineerReview);
     host.addEventListener('click',event=>{
+      const recordControl=event.target.closest('#studio-record-start, #studio-record-stop');
+      if(recordControl&&host.contains(recordControl)){
+        event.preventDefault();
+        if(recordControl.id==='studio-record-start')startVocalRecording();
+        else stopVocalRecording();
+        return;
+      }
       const control=event.target.closest('.studio-console-tab, .studio-workflow-step');
       if(!control||!host.contains(control))return;
       const target=control.dataset.console||control.dataset.workflowStep;
@@ -193,8 +200,6 @@
     $('#studio-vocal-files').addEventListener('change',addVocalFiles);
     $('#studio-mic-refresh').addEventListener('click',refreshRecordingDevices);
     $('#studio-record-output-device').addEventListener('change',()=>applyAudioOutputDevice().catch(error=>setRecordStatus('Could not select the headphone output: '+error.message,true)));
-    $('#studio-record-start').addEventListener('click',startVocalRecording);
-    $('#studio-record-stop').addEventListener('click',stopVocalRecording);
     $('#studio-vocal-save').addEventListener('click',saveSettings);
     $('#studio-backing-level').addEventListener('input',e=>{backingLevel=Number(e.target.value);$('#studio-backing-level-out').textContent=backingLevel.toFixed(2)+'×';invalidateMasterQC();updateGraph();});
     $('#studio-backing-mute').addEventListener('click',()=>{backingMuted=!backingMuted;$('#studio-backing-mute').classList.toggle('is-active',backingMuted);$('#studio-backing-mute').textContent=backingMuted?'UNMUTE BACKING':'MUTE BACKING';updateGraph();invalidateMasterQC();});
@@ -591,7 +596,20 @@
     }
   }
   function stopVocalRecording(){
-    if(vocalRecorder&&vocalRecorder.state==='recording'){vocalRecorder.stop();$('#studio-record-stop').disabled=true;$('#studio-record-stop').textContent='Saving take…';$('#studio-record-start').disabled=true;$('#studio-record-stop').textContent='■ Stop & add take';}
+    const recorder=vocalRecorder,stopButton=$('#studio-record-stop'),startButton=$('#studio-record-start');
+    if(!recorder){setRecordStatus('There is no active microphone recording to stop.',true);return;}
+    if(recorder.state!=='recording'&&recorder.state!=='paused'){
+      setRecordStatus('The microphone recorder is '+recorder.state+'. Start a new take if you still need to record.',true);
+      return;
+    }
+    try{
+      recorder.stop();
+      if(stopButton){stopButton.disabled=true;stopButton.textContent='Saving take…';}
+      if(startButton)startButton.disabled=true;
+      setRecordStatus('Recording stopped. Finishing the take and saving it to your private STEM project…');
+    }catch(error){
+      setRecordStatus('Could not stop microphone recording: '+error.message,true);
+    }
   }
   function assignVocalSlots(files){
     const slots=[{role:'lead',name:'Lead Vocal'},{role:'backing',name:'Backup Vocal 1'},{role:'backing',name:'Backup Vocal 2'}];
