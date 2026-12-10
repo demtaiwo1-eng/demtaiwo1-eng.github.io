@@ -87,6 +87,9 @@ jobs:
           const app = fs.readFileSync('app.js', 'utf8');
           const html = fs.readFileSync('separation.html', 'utf8');
           const e2e = fs.readFileSync('tests/stem_real_audio_upload.py', 'utf8');
+          const studio = fs.readFileSync('studio-engine.js', 'utf8');
+          const beginner = fs.readFileSync('beginner-mode.js', 'utf8');
+          const beginnerCss = fs.readFileSync('beginner-mode.css', 'utf8');
           for (const marker of ['function askToSeparateUploaded(file)', 'await askToSeparateUploaded(file)', 'async function queuePendingUpload(pending)', "sessionStorage.setItem('stemPendingUpload'", 'function restorePendingUpload()'])
             assert.ok(app.includes(marker), 'Missing post-upload choice flow: ' + marker);
           assert.ok(app.includes('const savedJob = stemAccessToken && !pendingUpload'), 'Private job restoration must remain behind sign-in and must not override a deferred upload.');
@@ -96,6 +99,9 @@ jobs:
           assert.ok(html.includes('id="start-separation-later"'), 'The uploaded-but-not-separated state needs a visible Start separation action.');
           assert.ok(e2e.includes('uploaded-separate-later') && e2e.includes('start-separation-later'), 'Real-audio browser test must verify deferred upload and later separation.');
           assert.ok(app.includes("layer.querySelector('#uploaded-separate-go').onclick=()=>finish(true)"), 'The immediate separation choice must also be wired.');
+          assert.ok(studio.includes('class="studio-account-toggle"') && studio.includes('function setStudioAccountPanel(open)'), 'Engineering Room account disclosure must use the single-level Menu toggle.');
+          assert.ok(beginner.includes('if(menu && !heading.contains(menu)) heading.appendChild(menu)'), 'Beginner mode must move the existing Menu, not create a duplicate.');
+          assert.ok(beginnerCss.includes('.studio-account-panel>label{display:grid!important'), 'Beginner mode must not hide the account username/password fields.');
           console.log('Upload choice, deferred queue, session restore and immediate-start contract passed.');
           NODE
 
