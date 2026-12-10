@@ -202,6 +202,9 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
   const create = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', endpoint);
+    // Supabase Storage validates the media type on the TUS creation request too.
+    // The POST has no body, but must still declare the TUS offset-stream media type.
+    xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
     xhr.setRequestHeader('apikey', apiKey);
     xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
     xhr.setRequestHeader('Tus-Resumable', '1.0.0');
