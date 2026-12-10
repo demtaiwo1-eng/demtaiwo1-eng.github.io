@@ -77,25 +77,32 @@ try:
 
     # Verify that all four production stages can be opened independently.
     for stage in ("instruments", "vocals", "mix", "master"):
-        driver.find_element(By.CSS_SELECTOR, f'[data-workflow-step="{stage}"]').click()
+        stage_button = driver.find_element(By.CSS_SELECTOR, f'[data-workflow-step="{stage}"]')
+        driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", stage_button)
+        stage_button.click()
         WebDriverWait(driver, 10).until(
             lambda current, name=stage: current.find_element(
                 By.CSS_SELECTOR, f'[data-console-panel="{name}"]'
             ).is_displayed()
         )
         check(f"{stage.title()} stage navigation works", True, stage)
-    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="instruments"]').click()
+    instruments_button = driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="instruments"]')
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", instruments_button)
+    instruments_button.click()
 
     # Account controls are intentionally nested inside the collapsed Menu.
     menu = driver.find_element(By.CSS_SELECTOR, ".studio-menu")
     if menu.get_attribute("open") is None:
-        menu.find_element(By.TAG_NAME, "summary").click()
+        menu_summary = menu.find_element(By.TAG_NAME, "summary")
+        driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", menu_summary)
+        menu_summary.click()
     account_toggle = WebDriverWait(driver, 30).until(
         lambda current: (element if element.is_displayed() else False)
         if (element := current.find_element(By.CSS_SELECTOR, ".studio-account-toggle"))
         else False
     )
     if driver.find_element(By.ID, "studio-account-panel").get_attribute("hidden") is not None:
+        driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", account_toggle)
         account_toggle.click()
     username = WebDriverWait(driver, 30).until(
         lambda current: (element if element.is_displayed() else False)
@@ -107,7 +114,9 @@ try:
     password = driver.find_element(By.ID, "studio-login-pass")
     password.clear()
     password.send_keys(PASSWORD)
-    driver.find_element(By.ID, "studio-login").click()
+    login_button = driver.find_element(By.ID, "studio-login")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", login_button)
+    login_button.click()
     WebDriverWait(driver, 60).until(
         lambda current: current.execute_script(
             "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
@@ -164,7 +173,9 @@ try:
     )
 
     # Exercise the production mastering save control, not a test-only API.
-    driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="master"]').click()
+    master_button = driver.find_element(By.CSS_SELECTOR, '[data-workflow-step="master"]')
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", master_button)
+    master_button.click()
     WebDriverWait(driver, 15).until(
         lambda current: current.find_element(By.ID, "studio-master-save") is not None
     )
