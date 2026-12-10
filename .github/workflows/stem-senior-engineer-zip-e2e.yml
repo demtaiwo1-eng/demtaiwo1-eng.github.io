@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stem-senior-engineer-zip-e2e-v2
+  group: stem-senior-engineer-zip-e2e-v3
   cancel-in-progress: false
 
 jobs:
@@ -36,10 +36,9 @@ jobs:
           python-version: '3.12'
       - name: Install Chromium and Selenium
         run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
           python -m pip install --upgrade pip
           python -m pip install selenium
+          google-chrome --version || chromium --version || true
       - name: Serve the pull-request build locally
         run: |
           python -m http.server 8765 --bind 127.0.0.1 > /tmp/stem-local-server.log 2>&1 &
@@ -54,6 +53,20 @@ jobs:
         env:
           STEM_BASE_URL: http://127.0.0.1:8765/
         run: python tests/studio_monitoring_smoke.py
+      - name: Verify three-vocal upload, preservation, playback and cloud restore
+        env:
+          STEM_BASE_URL: http://127.0.0.1:8765/engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/selenium_three_vocal_roundtrip.py
+      - name: Upload three-vocal browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stem-three-vocal-cloud-roundtrip
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
 
   browser-zip-review:
     if: github.event_name != 'pull_request'
