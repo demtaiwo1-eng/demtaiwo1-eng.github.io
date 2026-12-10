@@ -2,6 +2,13 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const source = fs.readFileSync('studio-engine.js', 'utf8');
+const uploadSource = fs.readFileSync('app.js', 'utf8');
+const tusStart = uploadSource.indexOf('async function uploadStemFileResumable(');
+const tusEnd = uploadSource.indexOf('\n}\n', tusStart);
+assert.ok(tusStart >= 0 && tusEnd > tusStart, 'Resumable upload helper is missing');
+const tusHelper = uploadSource.slice(tusStart, tusEnd);
+assert.ok(tusHelper.includes("xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream')"),
+  'TUS creation POST must declare application/offset+octet-stream to avoid Supabase Storage HTTP 415');
 const helperStart = source.indexOf('function assignVocalSlots(files)');
 const handlerStart = source.indexOf('function addVocalFiles()', helperStart);
 assert.ok(helperStart >= 0 && handlerStart > helperStart, 'Vocal slot assignment helper is missing');
@@ -39,4 +46,4 @@ assert.match(handler, /valid\.length>3/, 'The guided vocal batch must be limited
 assert.match(handler, /tracks\.length\+valid\.length>40/, 'The session track limit must be respected');
 assert.ok(source.includes('Upload up to three vocals together · Lead first, then Backup 1 and Backup 2'),
   'The upload control must explain the three-file order');
-console.log('Three-vocal filename mapping, selection-order fallback, timeline insertion, instrumental-session preservation and cloud-autosave contract passed.');
+console.log('TUS creation content type and three-vocal filename mapping, timeline insertion, instrumental preservation and cloud-autosave contracts passed.');
