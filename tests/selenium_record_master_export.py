@@ -146,11 +146,18 @@ try:
     start_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-start")
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
     report["record_controls_before_start"]=driver.execute_script("return {startCount:document.querySelectorAll('#studio-record-start').length,stopCount:document.querySelectorAll('#studio-record-stop').length,startDisabled:document.querySelector('#pro-studio #studio-record-start')?.disabled,stopDisabled:document.querySelector('#pro-studio #studio-record-stop')?.disabled}")
+    driver.execute_script("window.__STEM_TEST_MODE=true")
     start_button.click()
     WebDriverWait(driver,30).until(lambda d:d.execute_script("""
       const state=document.querySelector('#pro-studio')?.dataset.recordingState;
       const status=document.getElementById('studio-record-status')?.textContent?.toLowerCase()||'';
-      return state==='recording'||state==='signed-out'||status.includes('sign in')||status.includes('could not start')||status.includes('recording error')||status.includes('no audio data');
+      const handler=document.documentElement.dataset.stemStartHandlerCalled==='true';
+      return handler||state==='recording'||state==='signed-out'||status.includes('requesting microphone')||status.includes('could not start')||status.includes('recording error')||status.includes('no audio data');
+    """))
+    WebDriverWait(driver,30).until(lambda d:d.execute_script("""
+      const state=document.querySelector('#pro-studio')?.dataset.recordingState;
+      const status=document.getElementById('studio-record-status')?.textContent?.toLowerCase()||'';
+      return state==='recording'||status.includes('could not start')||status.includes('recording error')||status.includes('no audio data');
     """))
     report["mic_debug"]=driver.execute_script("""
       const host=document.querySelector('#pro-studio'),stream=window.__stemRecorderInput,tracks=stream?.getAudioTracks?.()||[],last=window.__stemSyntheticMicLast;
@@ -221,6 +228,20 @@ except Exception as e:
         report["gate_status"]=driver.find_element(By.ID,"studio-final-gate-status").text
         report["download_files"]=[p.name for p in DOWNLOADS.iterdir()]
         report["stop_debug"]=driver.execute_script("return window.__stemStopDebug")
+        report["record_start_debug"]=driver.execute_script("""
+          const host=document.querySelector('#pro-studio');
+          const button=host?.querySelector('#studio-record-start');
+          return {
+            handlerCalled:document.documentElement.dataset.stemStartHandlerCalled==='true',
+            recordingState:host?.dataset.recordingState,
+            buttonDisabled:button?.disabled,
+            status:document.getElementById('studio-record-status')?.textContent,
+            startDebug:window.__stemStartDebug,
+            recorderState:window.__stemRecorderInput?.getAudioTracks?.().map(t=>t.readyState),
+            consoleErrors:(window.__stemTestErrors||[])
+          };
+        """)
+        report["browser_console"]=[entry for entry in driver.get_log("browser") if entry.get("level")=="SEVERE"]
     except Exception: pass
     raise
 finally:
