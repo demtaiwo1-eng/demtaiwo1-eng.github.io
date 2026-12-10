@@ -146,7 +146,21 @@ try:
     start_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-start")
     stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
     report["record_controls_before_start"]=driver.execute_script("return {startCount:document.querySelectorAll('#studio-record-start').length,stopCount:document.querySelectorAll('#studio-record-stop').length,startDisabled:document.querySelector('#pro-studio #studio-record-start')?.disabled,stopDisabled:document.querySelector('#pro-studio #studio-record-stop')?.disabled}")
-    driver.execute_script("window.__STEM_TEST_MODE=true")
+    driver.execute_script("""
+      window.__STEM_TEST_MODE=true;
+      const button=arguments[0];
+      button.scrollIntoView({block:'center',behavior:'instant'});
+      const r=button.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      window.__stemRecordStartHitTest={
+        buttonRect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},
+        inViewport:r.top>=0&&r.bottom<=window.innerHeight,
+        hitTag:hit?.tagName||null,hitId:hit?.id||null,hitClass:String(hit?.className||''),
+        isButton:!!hit&&(hit===button||button.contains(hit)),
+        pointerEvents:getComputedStyle(button).pointerEvents
+      };
+    """,start_button)
+    report["record_start_hit_test"]=driver.execute_script("return window.__stemRecordStartHitTest")
     start_button.click()
     WebDriverWait(driver,30).until(lambda d:d.execute_script("""
       const state=document.querySelector('#pro-studio')?.dataset.recordingState;
@@ -173,6 +187,7 @@ try:
       return {recordingState:host.dataset.recordingState,count:buttons.length,buttons:buttons.map(x=>({disabled:x.disabled,displayed:!!(x.offsetWidth||x.offsetHeight)})),hitTest:{target:e?.tagName,id:e?.id,button:b?.id,contains:!!e&&!!b&&b.contains(e)}};
     """)
     check("Stop control is enabled while MediaRecorder is active",stop_button.is_enabled(),report["stop_after_start"])
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})",stop_button)
     stop_button.click()
     WebDriverWait(driver,15).until(lambda d:not d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").is_enabled())
     WebDriverWait(driver,180).until(lambda d:any(phrase in d.find_element(By.ID,"studio-record-status").text.lower() for phrase in ["cloud saved:","could not start","cloud saving failed","no audio data","recording error","could not stop"]))
@@ -238,7 +253,8 @@ except Exception as e:
             status:document.getElementById('studio-record-status')?.textContent,
             startDebug:window.__stemStartDebug,
             recorderState:window.__stemRecorderInput?.getAudioTracks?.().map(t=>t.readyState),
-            consoleErrors:(window.__stemTestErrors||[])
+            consoleErrors:(window.__stemTestErrors||[]),
+            hitTest:window.__stemRecordStartHitTest||null
           };
         """)
         report["browser_console"]=[entry for entry in driver.get_log("browser") if entry.get("level")=="SEVERE"]
