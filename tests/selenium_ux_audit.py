@@ -51,8 +51,11 @@ try:
 
     # Account controls must live in the hamburger-style Menu, not the page header.
     menu = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".studio-menu")))
-    menu.find_element(By.TAG_NAME, "summary").click()
+    check("Menu is collapsed by default", menu.get_attribute("open") is None)
     account = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".studio-menu .studio-account-fold")))
+    check("cloud account is nested inside Menu", account.find_element(By.ID, "studio-login").get_attribute("type") == "button")
+    check("username is not prefilled", driver.find_element(By.ID, "studio-login-user").get_attribute("value") == "")
+    menu.find_element(By.TAG_NAME, "summary").click()
     account.find_element(By.TAG_NAME, "summary").click()
     check("sign-in is nested inside Menu", driver.find_element(By.CSS_SELECTOR, ".studio-menu #studio-login").is_displayed())
     check("password is not prefilled", driver.find_element(By.ID, "studio-login-pass").get_attribute("value") == "")
