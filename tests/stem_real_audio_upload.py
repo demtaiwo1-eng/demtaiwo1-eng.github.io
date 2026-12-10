@@ -338,6 +338,7 @@ def wait_for_processing_and_download():
           f"{len(files)} downloadable result files")
 
     wav_paths = []
+    sample_widths = {}
     for item in files:
         response = requests.get(item["streamUrl"], timeout=120)
         response.raise_for_status()
@@ -346,8 +347,13 @@ def wait_for_processing_and_download():
         check("Download " + str(item.get("stem")),
               len(response.content) > 44 and response.content[:4] == b"RIFF",
               f"{len(response.content)} bytes")
+        with wave.open(str(target), "rb") as audio:
+            sample_widths[str(item.get("stem", "stem"))] = audio.getsampwidth()
         wav_paths.append(target)
 
+    if all(path.stat().st_size < 47 * 1024 * 1024 for path in wav_paths):
+        check("All ten short-source WAV exports preserve 24-bit PCM",
+              all(width == 3 for width in sample_widths.values()), str(sample_widths))
     durations = []
     for path in wav_paths:
         with wave.open(str(path), "rb") as audio:
