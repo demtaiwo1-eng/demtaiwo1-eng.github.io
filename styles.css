@@ -916,3 +916,16 @@ footer{max-width:1440px;margin:0 auto}
 .suno-import-button:disabled{opacity:.5;cursor:not-allowed}
 .suno-import-status{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
 @media(max-width:600px){.suno-import-card{padding:18px;margin:24px 0 32px}.suno-import-heading h2{font-size:19px}}
+
+
+/* Keep private cloud-account actions inside the Engineering Room Menu. */
+#engineering-room-mount .studio-menu{margin:12px 0;border:1px solid #30465c;border-radius:12px;background:#0c1726;overflow:hidden}
+#engineering-room-mount .studio-menu>summary{min-height:48px;display:flex;align-items:center;padding:12px 16px;cursor:pointer;color:#dce7f5;font-size:13px;font-weight:800;list-style:none}
+#engineering-room-mount .studio-menu>summary::-webkit-details-marker{display:none}
+#engineering-room-mount .studio-menu>summary:after{content:"＋";margin-left:auto;color:var(--accent,#9be9cb);font-size:18px}
+#engineering-room-mount .studio-menu[open]>summary{border-bottom:1px solid #30465c}
+#engineering-room-mount .studio-menu[open]>summary:after{content:"−"}
+#engineering-room-mount .studio-menu>.studio-account-fold{margin:0;border:0;border-radius:0;background:transparent}
+#engineering-room-mount .studio-menu>.studio-account-fold>summary{padding:12px 16px}
+#engineering-room-mount .studio-menu>.studio-account-fold[open]>summary{border-bottom:1px solid #30465c}
+#engineering-room-mount .studio-menu .studio-account-panel{padding:12px 16px}
