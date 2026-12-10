@@ -55,7 +55,7 @@
         <div class="studio-record-actions"><button type="button" class="mixer-transport-button" id="studio-mic-refresh">Choose microphone</button><button type="button" class="mixer-transport-button is-primary" id="studio-record-start">● Record my voice</button><button type="button" class="mixer-transport-button" id="studio-record-stop" disabled>■ Stop recording</button></div>
         <p id="studio-record-status" class="studio-record-status" role="status" aria-live="polite">Sign in to save your take online. Choose Record my voice when you are ready.</p>
       </section>
-      <div class="studio-vocal-composite-actions"><button type="button" class="mixer-transport-button" id="studio-vocal-load">Load selected saved audio</button><label class="studio-file-label" for="studio-vocal-files">Upload / return processed vocals from FL Studio</label><input id="studio-vocal-files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" class="mixer-transport-button is-primary" id="studio-vocal-add">＋ Add selected vocal tracks</button><button type="button" class="mixer-transport-button" id="studio-vocal-save">Save this work</button></div><div class="studio-vocal-composite-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-build-choir">Build choir composite · all vocals</button><button type="button" class="mixer-transport-button" id="studio-build-chorus">Build chorus composite · backing &amp; harmony</button></div></div>
+      <div class="studio-vocal-composite-actions"><button type="button" class="mixer-transport-button" id="studio-vocal-load">Load selected saved audio</button><label class="studio-file-label" for="studio-vocal-files">Upload up to three vocals together · Lead first, then Backup 1 and Backup 2</label><input id="studio-vocal-files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple><button type="button" class="mixer-transport-button is-primary" id="studio-vocal-add">＋ Add selected vocal tracks</button><button type="button" class="mixer-transport-button" id="studio-vocal-save">Save this work</button></div><div class="studio-vocal-composite-actions"><button type="button" class="mixer-transport-button is-primary" id="studio-build-choir">Build choir composite · all vocals</button><button type="button" class="mixer-transport-button" id="studio-build-chorus">Build chorus composite · backing &amp; harmony</button></div></div>
       <div id="studio-vocal-list" class="studio-track-list"><div class="studio-empty">No vocal tracks yet. Import vocal stems or separate vocal recordings.</div></div><div class="studio-stage-actions"><span>Next: mixdown</span><button type="button" class="mixer-transport-button is-primary" id="studio-next-master">Save &amp; continue →</button></div></section>
       <section class="studio-console" data-console-panel="mix" hidden><div class="studio-console-heading"><div><span class="studio-console-kicker">STEP 3</span><h3>Balance your sound</h3><p>Play your song and adjust the volume of each voice and instrument.</p></div><details class="studio-optional-settings"><summary>Optional mixing controls</summary><label class="studio-function-select">MIXING VIEW<select id="master-focus"><option value="complete">Complete mastering chain</option><option value="level">Level &amp; headroom</option><option value="tone">Master EQ</option><option value="glue">Bus compression</option><option value="delivery">QC &amp; delivery</option></select></label></details></div>
       <div class="studio-console-note">All your voice and instrument tracks are combined here. Adjust each track’s volume, mute or solo it, and pan it left or right. You can leave advanced settings unchanged.</div><div class="studio-master-channels"><div><strong>SESSION CHANNELS</strong><span>Adjust volume · mute · solo · left / right</span></div><div id="studio-master-track-list" class="studio-track-list"><div class="studio-empty">Load or restore a production session to see its channels.</div></div></div><div class="studio-stage-actions"><span>Next: mastering</span><button type="button" class="mixer-transport-button is-primary" id="studio-create-premaster">Prepare for mastering →</button></div><div class="studio-vocal-tools"><label>PREVIOUSLY SAVED PROJECT<select id="studio-master-session"></select></label><button type="button" class="mixer-transport-button" id="studio-master-restore">Open saved project</button></div><div class="studio-master"><div><strong>Final sound level</strong><span id="studio-master-meter">Peak — · RMS —</span></div><div class="studio-output-meter" role="meter" aria-label="Master output peak meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="studio-output-meter-fill"></div><span class="studio-meter-tick tick-safe">−12</span><span class="studio-meter-tick tick-warn">−6</span><span class="studio-meter-tick tick-clip">0 dBFS</span></div><div id="studio-clip-warning" class="studio-clip-warning" aria-live="polite">Ready to check your sound level.</div><label>Overall song volume <input id="studio-master-level" type="range" min="0" max="1.2" step=".01" value=".85"></label><label class="studio-limiter"><input id="studio-limiter" type="checkbox" checked> Prevent sound from becoming too loud</label><details class="studio-advanced-panel"><summary>Advanced · Adjust bass, middle and treble</summary><div class="studio-master-processing"><label>LOW <input id="master-eq-low" type="range" min="-6" max="6" step=".5" value="0"><output>0 dB</output></label><label>MID <input id="master-eq-mid" type="range" min="-6" max="6" step=".5" value="0"><output>0 dB</output></label><label>HIGH <input id="master-eq-high" type="range" min="-6" max="6" step=".5" value="0"><output>0 dB</output></label></div></details><details class="studio-advanced-panel"><summary>Advanced · Smooth out volume changes</summary><div class="studio-master-processing"><label>THRESHOLD <input id="master-comp-threshold" type="range" min="-30" max="0" step="1" value="0"><output>0 dB</output></label><label>RATIO <input id="master-comp-ratio" type="range" min="1" max="4" step=".1" value="1"><output>1.0:1</output></label></div></details></div>
@@ -585,7 +585,82 @@
   function stopVocalRecording(){
     if(vocalRecorder&&vocalRecorder.state==='recording'){vocalRecorder.stop();$('#studio-record-stop').disabled=true;$('#studio-record-stop').textContent='Saving take…';$('#studio-record-start').disabled=true;$('#studio-record-stop').textContent='■ Stop & add take';}
   }
-  function addVocalFiles(){const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);if(!files.length)return;const valid=files.filter(f=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(f.name));if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}if(valid.some(f=>f.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}if(valid.reduce((n,f)=>n+f.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}valid.forEach(file=>{const track=makeTrack(file,URL.createObjectURL(file),'local-vocal');track.category='vocals';track.role=inferVocalRole(file.name);track.section=inferVocalSection(file.name);$('.studio-category',track.element).value='vocals';$('.studio-role',track.element).value=track.role;$('.studio-section',track.element).value=track.section;$('.studio-vocal-fx',track.element).hidden=false;$('.studio-export-dry',track.element).hidden=false;$('#studio-vocal-list').append(track.element);});input.value='';showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();setStatus(valid.length+' vocal recording(s) added. Your progress will save automatically.');scheduleCloudAutosave();}
+  function assignVocalSlots(files){
+    const slots=[{role:'lead',name:'Lead Vocal'},{role:'backing',name:'Backup Vocal 1'},{role:'backing',name:'Backup Vocal 2'}];
+    const assignments=files.map((file,index)=>({file,index,slotIndex:-1,preferred:-1}));
+    const preferredSlot=file=>{
+      const name=String(file.name||'').toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+      if(/\b(lead|main vox|lead vox)\b/.test(name))return 0;
+      if(/\b(backup|backing|bgv|harmony|double)\s*(?:vocal\s*)?(?:2|two|ii|second)\b|\b(?:2|two|ii|second)\s*(?:backup|backing|bgv|harmony)\b/.test(name))return 2;
+      if(/\b(backup|backing|bgv|harmony|double)\s*(?:vocal\s*)?(?:1|one|i|first)\b|\b(?:1|one|i|first)\s*(?:backup|backing|bgv|harmony)\b/.test(name))return 1;
+      if(/\b(backing|backup|bgv|harmony|double|choir)\b/.test(name))return 1;
+      return -1;
+    };
+    assignments.forEach(item=>{item.preferred=preferredSlot(item.file);});
+    const used=new Set();
+    assignments.forEach(item=>{
+      if(item.preferred>=0&&!used.has(item.preferred)){item.slotIndex=item.preferred;used.add(item.slotIndex);}
+    });
+    assignments.forEach(item=>{
+      if(item.slotIndex<0){item.slotIndex=[0,1,2].find(slot=>!used.has(slot));if(item.slotIndex!==undefined)used.add(item.slotIndex);}
+    });
+    return assignments.filter(item=>item.slotIndex>=0).map(item=>({...item,slot:slots[item.slotIndex]})).sort((a,b)=>a.slotIndex-b.slotIndex);
+  }
+  function addVocalFiles(){
+    const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);
+    if(!files.length){setStatus('Choose your vocal recordings first. Select Lead Vocal, Backup Vocal 1 and Backup Vocal 2 together when available.',true);return;}
+    const valid=files.filter(file=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(file.name));
+    if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}
+    if(valid.length>3){setStatus('Add up to three performances in one pass: Lead Vocal, Backup Vocal 1 and Backup Vocal 2.',true);return;}
+    if(valid.some(file=>file.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}
+    if(valid.reduce((total,file)=>total+file.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}
+    if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}
+    const ordered=assignVocalSlots(valid);
+    const added=[];
+    try{
+      ordered.forEach(({file,slot})=>{
+        const url=URL.createObjectURL(file);
+        let track;
+        try{track=makeTrack(file,url,'local-vocal');}
+        catch(error){URL.revokeObjectURL(url);throw error;}
+        track.name=slot.name;
+        track.category='vocals';
+        track.role=slot.role;
+        track.section=inferVocalSection(file.name);
+        track.offset=0;
+        track.trimStart=0;
+        track.trimEnd=null;
+        $('.studio-track-top strong',track.element).textContent=track.name;
+        $('.studio-category',track.element).value='vocals';
+        $('.studio-role',track.element).value=slot.role;
+        $('.studio-section',track.element).value=track.section;
+        $('.studio-vocal-fx',track.element).hidden=false;
+        $('.studio-export-dry',track.element).hidden=false;
+        $('#studio-vocal-list').append(track.element);
+        if(slot.role==='lead'){
+          applyPluginPreset(track,'lead');
+        }else{
+          const pan=slot.name==='Backup Vocal 1'?-0.18:0.18;
+          const panControl=$('[data-p="pan"]',track.element);
+          if(panControl){panControl.value=String(pan);panControl.dispatchEvent(new Event('input'));}
+          applyPluginPreset(track,'backing');
+        }
+        added.push(track);
+      });
+    }catch(error){
+      added.forEach(track=>removeTrack(track.id));
+      setStatus('The vocal tracks could not all be added. No partial vocal batch was kept: '+error.message,true);
+      return;
+    }
+    input.value='';
+    showConsole('vocals');
+    $('#vocal-track-filter').value='all';
+    filterTrackLists();
+    updateGraph();
+    drawTimeline();
+    setStatus(added.length+' vocal track(s) added to the existing instrumental session: '+added.map(track=>track.name).join(', ')+'. Source timing is preserved from 0:00; move clips or adjust Timeline Position to match the instrumental. Sign in and save to store all tracks in your private cloud project.');
+    scheduleCloudAutosave();
+  }
   async function loginStudio(){
     const button=$('#studio-login');button.disabled=true;button.textContent='Signing in…';
     try{
@@ -1386,6 +1461,10 @@
         const file=new File([blob],name,{type:asset.content_type||blob.type||'audio/wav'});
         const track=makeTrack(file,URL.createObjectURL(blob),'saved-cloud');
         Object.assign(track,meta);
+        // Restore the user-facing track label from session metadata. The stored
+        // object filename is sanitized for Storage and must not replace the
+        // original editable track name (for example, "Lead Vocal").
+        $('.studio-track-top strong',track.element).textContent=track.name||name.replace(/\\.[^.]+$/,'');
         track.plugins=Array.isArray(meta.plugins)?meta.plugins:[];
         renderPluginRack(track,track.element);
         track.category=meta.category||inferCategory(name);

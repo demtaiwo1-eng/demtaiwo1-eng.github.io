@@ -106,3 +106,5 @@ jobs:
             'The microphone recorder must start before synced backing playback to preserve the timeline pre-roll.');
           console.log('Headphone output routing and timeline-synchronised vocal recording contract passed.');
           NODE
+      - name: Validate three-vocal Engineering Room import
+        run: node tests/three_vocal_upload_contract.mjs
