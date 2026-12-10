@@ -74,11 +74,31 @@ try:
       document.getElementById('studio-record-name').value='CI Microphone Take';
       document.getElementById('studio-record-name').dispatchEvent(new Event('input',{bubbles:true}));
     """)
-    driver.find_element(By.ID,"studio-record-start").click()
-    WebDriverWait(driver,30).until(lambda d:not d.find_element(By.ID,"studio-record-stop").get_attribute("disabled"))
+    driver.execute_script("""
+      const buttons=[...document.querySelectorAll('#studio-record-stop')];
+      const host=document.querySelector('#pro-studio');
+      const stop=host?.querySelector('#studio-record-stop');
+      window.__stemStopDebug={count:buttons.length,insideHost:buttons.map(b=>!!host?.contains(b)),documentClicks:0,hostClicks:0,buttonClicks:0,target:null,hitTest:null};
+      document.addEventListener('click',e=>{
+        const b=e.target instanceof Element?e.target.closest('#studio-record-stop'):null;
+        if(b){window.__stemStopDebug.documentClicks++;window.__stemStopDebug.target={tag:e.target.tagName,id:e.target.id,buttonDisabled:b.disabled};}
+      },true);
+      host?.addEventListener('click',e=>{if(e.target instanceof Element&&e.target.closest('#studio-record-stop'))window.__stemStopDebug.hostClicks++;});
+      stop?.addEventListener('click',()=>window.__stemStopDebug.buttonClicks++);
+    """)
+    start_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-start")
+    stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
+    hit=driver.execute_script("""
+      const r=arguments[0].getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return {target:e?.tagName,id:e?.id,button:arguments[0].id,contains:!!e&&arguments[0].contains(e),disabled:arguments[0].disabled};
+    """,stop_button)
+    driver.execute_script("window.__stemStopDebug.hitTest=arguments[0]",hit)
+    start_button.click()
+    WebDriverWait(driver,30).until(lambda d:not d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").get_attribute("disabled"))
     time.sleep(2)
-    driver.find_element(By.ID,"studio-record-stop").click()
-    WebDriverWait(driver,15).until(lambda d:d.find_element(By.ID,"studio-record-stop").get_attribute("disabled") is not None)
+    stop_button=driver.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop")
+    stop_button.click()
+    WebDriverWait(driver,15).until(lambda d:d.find_element(By.CSS_SELECTOR,"#pro-studio #studio-record-stop").get_attribute("disabled") is not None)
     WebDriverWait(driver,180).until(lambda d:any(phrase in d.find_element(By.ID,"studio-record-status").text.lower() for phrase in ["cloud saved:","could not start","cloud saving failed","no audio data","recording error","could not stop"]))
     record_status=driver.find_element(By.ID,"studio-record-status").text
     check("Microphone recording creates and cloud-saves a vocal track","cloud saved:" in record_status.lower(),record_status)
@@ -131,6 +151,7 @@ except Exception as e:
         report["record_status"]=driver.find_element(By.ID,"studio-record-status").text
         report["gate_status"]=driver.find_element(By.ID,"studio-final-gate-status").text
         report["download_files"]=[p.name for p in DOWNLOADS.iterdir()]
+        report["stop_debug"]=driver.execute_script("return window.__stemStopDebug")
     except Exception: pass
     raise
 finally:
