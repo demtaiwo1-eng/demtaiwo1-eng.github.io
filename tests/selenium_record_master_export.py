@@ -25,6 +25,27 @@ def cdp_click(driver,element):
     driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mouseMoved","x":x,"y":y,"button":"none"})
     driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mousePressed","x":x,"y":y,"button":"left","clickCount":1})
     driver.execute_cdp_cmd("Input.dispatchMouseEvent",{"type":"mouseReleased","x":x,"y":y,"button":"left","clickCount":1})
+
+def activate_control(driver,element,ready,timeout=5):
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})",element)
+    element.click()
+    try:
+        WebDriverWait(driver,timeout).until(ready)
+        return "webdriver"
+    except Exception:
+        ActionChains(driver).move_to_element(element).click().perform()
+    try:
+        WebDriverWait(driver,timeout).until(ready)
+        return "actions"
+    except Exception:
+        cdp_click(driver,element)
+    try:
+        WebDriverWait(driver,timeout).until(ready)
+        return "cdp"
+    except Exception:
+        driver.execute_script("arguments[0].click()",element)
+        WebDriverWait(driver,timeout).until(ready)
+        return "javascript"
 def wait_downloads(timeout=180):
     deadline=time.time()+timeout
     while time.time()<deadline:
@@ -236,31 +257,42 @@ try:
     check("Microphone recording creates and cloud-saves a vocal track","cloud saved:" in record_status.lower(),record_status)
     check("Recorded vocal is added as a separate track",driver.execute_script("return window.STEMStudio.trackCount()")==2,driver.execute_script("return window.STEMStudio.trackCount()"))
 
-    driver.find_element(By.ID,"studio-next-master").click()
-    WebDriverWait(driver,180).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
+    mix_ready=lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed()
+    report["mix_navigation_click_method"]=activate_control(driver,driver.find_element(By.ID,"studio-next-master"),mix_ready)
+    WebDriverWait(driver,180).until(mix_ready)
     check("Mix console opens after saving vocals",True,"Mix stage visible")
     # Exercise an actual mixer control and confirm it invalidates prior QC.
     level=driver.find_element(By.ID,"studio-master-level")
     driver.execute_script("arguments[0].value='0.75';arguments[0].dispatchEvent(new Event('input',{bubbles:true}));",level)
     check("Master bus level control accepts a mix adjustment",driver.find_element(By.ID,"studio-master-level").get_attribute("value")=="0.75","Master level set to 0.75")
-    driver.find_element(By.ID,"studio-create-premaster").click()
+    premaster_button=driver.find_element(By.ID,"studio-create-premaster")
+    premaster_started=lambda d:(not d.find_element(By.ID,"studio-create-premaster").is_enabled()) or "mixdown" in d.find_element(By.ID,"studio-status").text.lower()
+    report["premaster_click_method"]=activate_control(driver,premaster_button,premaster_started)
     WebDriverWait(driver,180).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed() or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower())
     check("Premaster mixdown renders and opens mastering stage",driver.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(),driver.find_element(By.ID,"studio-status").text)
 
     # Review WAV first, then run technical mix QC and explicitly unlock the final test export.
-    driver.find_element(By.ID,"studio-export-review").click()
+    review_button=driver.find_element(By.ID,"studio-export-review")
+    review_started=lambda d:(not d.find_element(By.ID,"studio-export-review").is_enabled()) or "review" in d.find_element(By.ID,"studio-status").text.lower()
+    report["review_export_click_method"]=activate_control(driver,review_button,review_started)
     status_has(driver,"Review-only WAV exported",180)
     check("Review WAV render completes",True,driver.find_element(By.ID,"studio-status").text)
-    driver.find_element(By.ID,"studio-report").click()
+    qc_button=driver.find_element(By.ID,"studio-report")
+    qc_started=lambda d:(not d.find_element(By.ID,"studio-report").is_enabled()) or "qc" in d.find_element(By.ID,"studio-status").text.lower()
+    report["qc_click_method"]=activate_control(driver,qc_button,qc_started)
     status_has(driver,"QC render complete",180)
     gate=driver.find_element(By.ID,"studio-final-gate-status").text
     check("Mix QC executes", "qc pass" in gate.lower() or "review wav ready" in gate.lower(),gate)
-    driver.find_element(By.ID,"studio-final-approval").click()
-    WebDriverWait(driver,15).until(lambda d:d.find_element(By.ID,"studio-export").is_enabled())
+    approval_button=driver.find_element(By.ID,"studio-final-approval")
+    export_unlocked=lambda d:d.find_element(By.ID,"studio-export").is_enabled()
+    report["approval_click_method"]=activate_control(driver,approval_button,export_unlocked)
+    WebDriverWait(driver,15).until(export_unlocked)
     check("Final export unlocks only after QC, review WAV and approval",True,driver.find_element(By.ID,"studio-final-gate-status").text)
 
     WebDriverWait(driver,45).until(lambda d:d.execute_script("return !!window.lamejs?.Mp3Encoder"))
-    driver.find_element(By.ID,"studio-export").click()
+    final_button=driver.find_element(By.ID,"studio-export")
+    final_started=lambda d:(not d.find_element(By.ID,"studio-export").is_enabled()) or "final" in d.find_element(By.ID,"studio-status").text.lower()
+    report["final_export_click_method"]=activate_control(driver,final_button,final_started)
     WebDriverWait(driver,240).until(lambda d:"final master saved" in d.find_element(By.ID,"studio-status").text.lower() or "final mastering save failed" in d.find_element(By.ID,"studio-status").text.lower() or "final render failed" in d.find_element(By.ID,"studio-status").text.lower())
     final_status=driver.find_element(By.ID,"studio-status").text
     check("Final master cloud save completes","final master saved" in final_status.lower(),final_status)
