@@ -156,19 +156,19 @@ try:
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
     if auth_token and auth_user:
-        # Set the real API-issued session after localhost has a committed origin.
-        # Pre-navigation CDP injection can run on about:blank and silently fail.
-        driver.execute_script(
-            "sessionStorage.setItem('stemSeparationToken', arguments[0]);"
-            "sessionStorage.setItem('stemSeparationAccount', JSON.stringify(arguments[1]));",
-            auth_token, auth_user
-        )
-        driver.refresh()
-        WebDriverWait(driver, 45).until(
+        # Authenticate through the same visible UI used by studio users. This verifies
+        # the app's own login handler, token persistence and account-status rendering;
+        # direct sessionStorage injection bypassed that critical integration path.
+        driver.find_element(By.ID, "studio-login-user").clear()
+        driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
+        driver.find_element(By.ID, "studio-login-pass").clear()
+        driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
+        driver.find_element(By.ID, "studio-login").click()
+        WebDriverWait(driver, 90).until(
             lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
         )
         account = driver.find_element(By.ID, "studio-account-status").text
-        check("Dedicated STEM test account session is restored into the app", True, account)
+        check("Dedicated STEM test account signs in through the studio UI", True, account)
     else:
         report["checks"].append({"name":"Cloud test account authentication","passed":False,"detail":auth_error or "Test account credentials were rejected."})
 
