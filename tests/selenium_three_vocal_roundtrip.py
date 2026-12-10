@@ -106,10 +106,17 @@ try:
     WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.ID, "pro-studio")))
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
-    driver.find_element(By.ID, "studio-login-user").clear()
-    driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
-    driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
-    driver.find_element(By.ID, "studio-login").click()
+    # The studio may already have restored an authenticated same-tab session.
+    # If not, expand the account panel before interacting with its form controls.
+    if driver.find_element(By.ID, "studio-logout").get_attribute("hidden") is not None:
+        driver.execute_script("document.querySelector('.studio-account-fold').open=true;")
+        WebDriverWait(driver, 10).until(
+            lambda d: d.find_element(By.ID, "studio-login-user").is_displayed()
+        )
+        driver.find_element(By.ID, "studio-login-user").clear()
+        driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
+        driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
+        driver.find_element(By.ID, "studio-login").click()
     WebDriverWait(driver, 60).until(
         lambda d: d.execute_script(
             "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
