@@ -107,6 +107,9 @@ try:
     driver.get(BASE)
     WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.ID, "engineering-room-mount")))
     WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.ID, "pro-studio")))
+    WebDriverWait(driver, 30).until(
+        lambda d: d.execute_script("return !!window.STEMStudio && typeof window.STEMStudio.trackCount === 'function'")
+    )
     check("Engineering Room loads from the pull-request build", True, driver.current_url)
 
     # The studio may already have restored an authenticated same-tab session.
@@ -119,9 +122,9 @@ try:
           document.getElementById('studio-login-pass').value = arguments[1];
           document.getElementById('studio-login').click();
         """, USERNAME, PASSWORD)
-    WebDriverWait(driver, 60).until(
-        lambda d: "signed in as" in d.find_element(By.ID, "studio-account-status").text.lower()
-    )
+        WebDriverWait(driver, 30).until(
+            lambda d: d.find_element(By.ID, "studio-account-status").text != account_before
+        )
     account = driver.find_element(By.ID, "studio-account-status").text
     check("Dedicated STEM test account signs in", "signed in as" in account.lower(), account)
 
