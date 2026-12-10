@@ -34,6 +34,30 @@ jobs:
           assert.equal((source.match(/const\s+\$\s*=/g) || []).length, 1, 'The $ selector must be declared exactly once');
           console.log('Application syntax and selector helpers passed.');
           NODE
+
+      - name: Validate shared frontend-backend production contract
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const config = fs.readFileSync('api-config.js', 'utf8');
+          const app = fs.readFileSync('app.js', 'utf8');
+          const studio = fs.readFileSync('studio-engine.js', 'utf8');
+          const html = fs.readFileSync('separation.html', 'utf8');
+          assert.ok(config.includes('https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api'), 'Frontend API must target the canonical Supabase stem-api function');
+          assert.ok(config.includes('https://eixzrtqqosbyyxxbpvjp.supabase.co'), 'Frontend must use the canonical Supabase project');
+          assert.ok(config.includes("window.STEM_STORAGE_BUCKET = 'stem-audio-private'"), 'Frontend must use the private production bucket');
+          for (const route of ['/api/auth/login', '/api/jobs/upload-url', '/api/jobs', '/api/studio/projects']) {
+            assert.ok(app.includes(route), 'Frontend is missing backend route contract: ' + route);
+          }
+          for (const marker of ['function importSeparationResults(payload)', 'consumePendingSeparationHandoff(pending)', 'stemPendingSeparationHandoff']) {
+            assert.ok(studio.includes(marker), 'Engineering Room handoff contract missing: ' + marker);
+          }
+          assert.ok(html.includes('https://github.com/demtaiwo1-eng/Stem/actions/workflows/stem-free-cpu-worker.yml'), 'Separation page must point to the canonical backend worker workflow');
+          assert.ok(!config.includes('onrender.com') && !config.includes('neon.tech'), 'Legacy hosting must not be configured as the production API');
+          console.log('Frontend API, private storage, worker link and Engineering Room handoff match the canonical STEM backend.');
+          NODE
+
       - name: Validate secure signed-upload API contract
         run: |
           node --input-type=module <<'NODE'
