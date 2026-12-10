@@ -28,6 +28,9 @@ for (const marker of [
   'track.offset=0',
   "track.role=slot.role",
   "$('#studio-vocal-list').append(track.element)",
+  "applyPluginPreset(track,'lead')",
+  "applyPluginPreset(track,'backing')",
+  "const pan=slot.name==='Backup Vocal 1'?-0.18:0.18",
   'updateGraph()',
   'drawTimeline()',
   'scheduleCloudAutosave()'
