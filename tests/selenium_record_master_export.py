@@ -29,8 +29,27 @@ def wait_downloads(timeout=180):
         time.sleep(1)
     raise TimeoutError("Expected final WAV and MP3 downloads; found "+str([p.name for p in DOWNLOADS.iterdir()]))
 
+# Prepare deterministic PCM audio before Chrome starts; Chromium uses this as its fake microphone input.
+wav=Path(tempfile.gettempdir())/"stem-record-master-fixture.wav"
+mic_wav=Path(tempfile.gettempdir())/"stem-fake-microphone.wav"
+rate=44100
+with wave.open(str(wav),"wb") as f:
+    f.setnchannels(2); f.setsampwidth(2); f.setframerate(rate)
+    frames=bytearray()
+    for n in range(rate*3):
+        v=int(3500*math.sin(2*math.pi*440*n/rate))
+        frames.extend(struct.pack("<hh",v,v))
+    f.writeframes(frames)
+with wave.open(str(mic_wav),"wb") as f:
+    f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate)
+    frames=bytearray()
+    for n in range(rate*8):
+        v=int(9000*math.sin(2*math.pi*660*n/rate))
+        frames.extend(struct.pack("<h",v))
+    f.writeframes(frames)
+
 options=Options()
-for arg in ["--headless=new","--no-sandbox","--disable-dev-shm-usage","--window-size=1440,1100","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=no-user-gesture-required"]:
+for arg in ["--headless=new","--no-sandbox","--disable-dev-shm-usage","--window-size=1440,1100","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=no-user-gesture-required",f"--use-file-for-fake-audio-capture={mic_wav}"]:
     options.add_argument(arg)
 options.add_experimental_option("prefs",{"download.default_directory":str(DOWNLOADS),"download.prompt_for_download":False,"download.directory_upgrade":True,"safebrowsing.enabled":True})
 options.set_capability("goog:loggingPrefs",{"browser":"ALL"})
@@ -52,15 +71,6 @@ try:
     WebDriverWait(driver,60).until(lambda d:d.execute_script("return !!sessionStorage.getItem('stemSeparationToken')"))
     check("Real account login succeeded",True,"Session token issued in production browser")
 
-    wav=Path(tempfile.gettempdir())/"stem-record-master-fixture.wav"
-    rate=44100
-    with wave.open(str(wav),"wb") as f:
-        f.setnchannels(2); f.setsampwidth(2); f.setframerate(rate)
-        frames=bytearray()
-        for n in range(rate*3):
-            v=int(3500*math.sin(2*math.pi*440*n/rate))
-            frames.extend(struct.pack("<hh",v,v))
-        f.writeframes(frames)
     driver.find_element(By.ID,"studio-files").send_keys(str(wav))
     driver.execute_script("document.getElementById('studio-add').click()")
     WebDriverWait(driver,30).until(lambda d:d.execute_script("return window.STEMStudio.trackCount()")==1)
