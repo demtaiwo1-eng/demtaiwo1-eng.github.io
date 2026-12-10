@@ -585,31 +585,44 @@
   function stopVocalRecording(){
     if(vocalRecorder&&vocalRecorder.state==='recording'){vocalRecorder.stop();$('#studio-record-stop').disabled=true;$('#studio-record-stop').textContent='Saving take…';$('#studio-record-start').disabled=true;$('#studio-record-stop').textContent='■ Stop & add take';}
   }
+  function assignVocalSlots(files){
+    const slots=[{role:'lead',name:'Lead Vocal'},{role:'backing',name:'Backup Vocal 1'},{role:'backing',name:'Backup Vocal 2'}];
+    const assignments=files.map((file,index)=>({file,index,slotIndex:-1,preferred:-1}));
+    const preferredSlot=file=>{
+      const name=String(file.name||'').toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+      if(/\b(lead|main vox|lead vox)\b/.test(name))return 0;
+      if(/\b(backup|backing|bgv|harmony|double)\s*(?:vocal\s*)?(?:2|two|ii|second)\b|\b(?:2|two|ii|second)\s*(?:backup|backing|bgv|harmony)\b/.test(name))return 2;
+      if(/\b(backup|backing|bgv|harmony|double)\s*(?:vocal\s*)?(?:1|one|i|first)\b|\b(?:1|one|i|first)\s*(?:backup|backing|bgv|harmony)\b/.test(name))return 1;
+      if(/\b(backing|backup|bgv|harmony|double|choir)\b/.test(name))return 1;
+      return -1;
+    };
+    assignments.forEach(item=>{item.preferred=preferredSlot(item.file);});
+    const used=new Set();
+    assignments.forEach(item=>{
+      if(item.preferred>=0&&!used.has(item.preferred)){item.slotIndex=item.preferred;used.add(item.slotIndex);}
+    });
+    assignments.forEach(item=>{
+      if(item.slotIndex<0){item.slotIndex=[0,1,2].find(slot=>!used.has(slot));if(item.slotIndex!==undefined)used.add(item.slotIndex);}
+    });
+    return assignments.filter(item=>item.slotIndex>=0).map(item=>({...item,slot:slots[item.slotIndex]})).sort((a,b)=>a.slotIndex-b.slotIndex);
+  }
   function addVocalFiles(){
     const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);
-    if(!files.length){setStatus('Choose your three vocal recordings first: Lead Vocal, Backup Vocal 1 and Backup Vocal 2.',true);return;}
+    if(!files.length){setStatus('Choose your vocal recordings first. Select Lead Vocal, Backup Vocal 1 and Backup Vocal 2 together when available.',true);return;}
     const valid=files.filter(file=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(file.name));
     if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}
-    if(valid.length>3){setStatus('Add up to three performances in this vocal pass: Lead Vocal, Backup Vocal 1 and Backup Vocal 2. Add further takes in another pass.',true);return;}
+    if(valid.length>3){setStatus('Add up to three performances in one pass: Lead Vocal, Backup Vocal 1 and Backup Vocal 2.',true);return;}
     if(valid.some(file=>file.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}
     if(valid.reduce((total,file)=>total+file.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}
     if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}
-    const slots=[{role:'lead',name:'Lead Vocal'},{role:'backing',name:'Backup Vocal 1'},{role:'backing',name:'Backup Vocal 2'}];
-    const assigned=new Set();
-    const explicitRole=file=>inferVocalRole(file.name);
-    const ordered=valid.map((file,index)=>{
-      const detected=explicitRole(file);
-      let slotIndex=-1;
-      if(detected==='lead')slotIndex=0;
-      else if(detected==='backing'||detected==='harmony')slotIndex=/2|two|second|b2|backup.?b/i.test(file.name)?2:1;
-      if(slotIndex<0||assigned.has(slotIndex))slotIndex=[0,1,2].find(candidate=>!assigned.has(candidate));
-      assigned.add(slotIndex);
-      return {file,slot:slots[slotIndex],slotIndex};
-    }).sort((a,b)=>a.slotIndex-b.slotIndex);
+    const ordered=assignVocalSlots(valid);
     const added=[];
     try{
-      ordered.forEach(({file,slot,slotIndex})=>{
-        const track=makeTrack(file,URL.createObjectURL(file),'local-vocal');
+      ordered.forEach(({file,slot})=>{
+        const url=URL.createObjectURL(file);
+        let track;
+        try{track=makeTrack(file,url,'local-vocal');}
+        catch(error){URL.revokeObjectURL(url);throw error;}
         track.name=slot.name;
         track.category='vocals';
         track.role=slot.role;
@@ -619,7 +632,7 @@
         track.trimEnd=null;
         $('.studio-track-top strong',track.element).textContent=track.name;
         $('.studio-category',track.element).value='vocals';
-        $('.studio-role',track.element).value=track.role;
+        $('.studio-role',track.element).value=slot.role;
         $('.studio-section',track.element).value=track.section;
         $('.studio-vocal-fx',track.element).hidden=false;
         $('.studio-export-dry',track.element).hidden=false;
@@ -637,7 +650,7 @@
     filterTrackLists();
     updateGraph();
     drawTimeline();
-    setStatus(added.length+' vocal track(s) added to the existing instrumental session: '+added.map(track=>track.name).join(', ')+'. All start at 0:00 so the recordings retain their original leading silence. Drag clips or adjust Timeline Position to correct any recording offset, then save the project online.');
+    setStatus(added.length+' vocal track(s) added to the existing instrumental session: '+added.map(track=>track.name).join(', ')+'. Source timing is preserved from 0:00; move clips or adjust Timeline Position to match the instrumental. Sign in and save to store all tracks in your private cloud project.');
     scheduleCloudAutosave();
   }
   async function loginStudio(){
