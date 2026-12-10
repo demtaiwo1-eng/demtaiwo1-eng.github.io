@@ -1,6 +1,14 @@
 name: STEM read-only browser recovery
 
 on:
+  pull_request:
+    paths:
+      - 'tests/selenium_existing_project_recovery.py'
+      - '.github/workflows/stem-browser-recovery.yml'
+      - 'engineering-room.html'
+      - 'studio-engine.js'
+      - 'styles.css'
+      - 'api-config.js'
   push:
     branches: [main]
     paths:

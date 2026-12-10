@@ -143,10 +143,20 @@ try:
     )
     check("Engineering Room mounts", True, driver.current_url)
 
-    driver.find_element(By.ID, "studio-login-user").clear()
-    driver.find_element(By.ID, "studio-login-user").send_keys(USERNAME)
-    driver.find_element(By.ID, "studio-login-pass").send_keys(PASSWORD)
-    driver.find_element(By.ID, "studio-login").click()
+    # The account form lives inside a collapsed <details> panel on first load.
+    # Open it and populate the real inputs before invoking the normal login handler.
+    # This mirrors the interaction already proven by the three-vocal cloud test.
+    driver.execute_script("""
+      const fold = document.querySelector('.studio-account-fold');
+      if (fold) fold.open = true;
+      const username = document.getElementById('studio-login-user');
+      const password = document.getElementById('studio-login-pass');
+      username.value = arguments[0];
+      password.value = arguments[1];
+      username.dispatchEvent(new Event('input', {bubbles: true}));
+      password.dispatchEvent(new Event('input', {bubbles: true}));
+      document.getElementById('studio-login').click();
+    """, USERNAME, PASSWORD)
     wait_for_signed_in(driver)
     check("Dedicated STEM test account signs in", True,
           driver.find_element(By.ID, "studio-account-status").text)
@@ -164,15 +174,36 @@ try:
             EC.invisibility_of_element_located((By.ID, "studio-skip-separation"))
         )
 
-    # Read-only selection: no upload, edit, save, rename, delete, or export is performed.
-    selected = before[0]
+    # Read-only selection: some library entries may be empty drafts. Find the
+    # first project that actually has persisted audio rather than assuming the
+    # newest row is restorable. No project is modified during this search.
+    selected = None
+    details = None
+    empty_or_unreadable = []
+    for candidate in before:
+        candidate_details = get_project_details(driver, candidate["id"])
+        if not candidate_details.get("ok"):
+            empty_or_unreadable.append({
+                "id": candidate["id"],
+                "error": candidate_details.get("error") or candidate_details.get("status"),
+            })
+            continue
+        candidate_project = candidate_details["project"]
+        candidate_assets = candidate_project.get("assets") or []
+        if candidate_assets:
+            selected = candidate
+            details = candidate_details
+            break
+        empty_or_unreadable.append({"id": candidate["id"], "assets": 0})
+
+    check("At least one existing saved project contains restorable audio",
+          selected is not None,
+          f"checked={len(empty_or_unreadable) + (1 if selected else 0)}; "
+          f"library_projects={len(before)}; skipped={empty_or_unreadable[:8]}")
     driver.execute_script(
         "document.getElementById('studio-master-session').value=arguments[0]",
         selected["id"],
     )
-    # The library endpoint's trackCount is shown in the picker only for the
-    # vocal selector; retrieve the selected project's details via its GET API.
-    details = get_project_details(driver, selected["id"])
     check("Selected project details can be read", details.get("ok") is True,
           details.get("error") or f"HTTP {details.get('status')}")
     project = details["project"]
