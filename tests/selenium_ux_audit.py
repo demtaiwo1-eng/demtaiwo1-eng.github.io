@@ -69,6 +69,8 @@ try:
     check("account panel opens from its Menu toggle", account_toggle.get_attribute("aria-expanded") == "true")
     wait.until(lambda current: current.find_element(By.CSS_SELECTOR, ".studio-menu #studio-login").is_displayed())
     check("sign-in is nested inside Menu", driver.find_element(By.CSS_SELECTOR, ".studio-menu #studio-login").is_displayed())
+    check("username field is visible when account opens", driver.find_element(By.ID, "studio-login-user").is_displayed())
+    check("password field is visible when account opens", driver.find_element(By.ID, "studio-login-pass").is_displayed())
     check("password is not prefilled", driver.find_element(By.ID, "studio-login-pass").get_attribute("value") == "")
     for selector in ["#studio-vocal-library", "#studio-master-session"]:
         picker = driver.find_element(By.CSS_SELECTOR, selector)
