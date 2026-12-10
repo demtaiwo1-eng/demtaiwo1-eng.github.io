@@ -126,8 +126,10 @@
       const recordControl=target?.closest('#studio-record-start, #studio-record-stop');
       if(!recordControl)return;
       event.preventDefault();
-      if(recordControl.id==='studio-record-start')startVocalRecording();
-      else stopVocalRecording();
+      if(recordControl.id==='studio-record-start'){
+        if(window.__STEM_TEST_MODE)document.documentElement.dataset.stemStartHandlerCalled='true';
+        startVocalRecording();
+      }else stopVocalRecording();
     },true);
     host.addEventListener('click',event=>{
       const control=event.target instanceof Element?event.target.closest('.studio-console-tab, .studio-workflow-step'):null;
