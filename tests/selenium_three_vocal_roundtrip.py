@@ -239,14 +239,21 @@ try:
     choir_buttons = driver.find_elements(By.ID, "studio-build-choir")
     visible_choir_buttons = [button for button in choir_buttons if button.is_displayed() and button.is_enabled()]
     geometry = driver.execute_script("""
-      return arguments[0] ? (() => {
-        const r=arguments[0].getBoundingClientRect(), s=getComputedStyle(arguments[0]);
-        return {count:arguments[1],display:s.display,visibility:s.visibility,opacity:s.opacity,
-          width:r.width,height:r.height,disabled:arguments[0].disabled,
-          parent:arguments[0].parentElement?.className,
-          ancestorHidden:!!arguments[0].closest('[hidden]')};
-      })() : {count:arguments[1],missing:true};
-    """, visible_choir_buttons[0] if visible_choir_buttons else None, len(choir_buttons))
+      const el=document.getElementById('studio-build-choir');
+      if(!el)return {count:arguments[0],missing:true};
+      const chain=[];let node=el;
+      while(node&&chain.length<8){
+        const s=getComputedStyle(node),r=node.getBoundingClientRect();
+        chain.push({tag:node.tagName,id:node.id,cls:node.className,hidden:node.hidden,
+          display:s.display,visibility:s.visibility,opacity:s.opacity,width:r.width,height:r.height,
+          ariaHidden:node.getAttribute('aria-hidden')});
+        node=node.parentElement;
+      }
+      const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+      return {count:arguments[0],chain,buttonDisabled:el.disabled,outer:el.outerHTML,
+        workflowPanel:el.closest('[data-console-panel]')?.getAttribute('data-console-panel'),
+        workflowPanelHidden:el.closest('[data-console-panel]')?.hidden};
+    """, choir_buttons.length)
     check("Choir composite action is present and visibly interactive",
           len(visible_choir_buttons) == 1 and geometry.get("width",0) > 0 and geometry.get("height",0) > 0,
           geometry)
