@@ -256,7 +256,17 @@ try:
     check("Choir composite action is present and visibly interactive",
           len(visible_choir_buttons) == 1 and geometry.get("width",0) > 0 and geometry.get("height",0) > 0,
           geometry)
-    choir_button = visible_choir_buttons[0]
+    # The vocal import schedules a private cloud save of all nine source files.
+    # Do not race that asynchronous upload with the composite action: wait until
+    # the app confirms the nine-track snapshot is committed before continuing.
+    WebDriverWait(driver, 240).until(lambda d: (
+        'Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
+        or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
+    ))
+    save_status = driver.find_element(By.ID, 'studio-status').text
+    check("Nine source tracks finish their initial cloud save before composite rendering",
+          'Cloud project saved:' in save_status, save_status)
+    choir_button = driver.find_element(By.ID, "studio-build-choir")
     driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
     choir_button.click()
