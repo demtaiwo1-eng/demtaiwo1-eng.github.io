@@ -44,6 +44,8 @@ for (const marker of [
 ]) assert.ok(handler.includes(marker), 'Missing three-vocal import contract: ' + marker);
 assert.match(handler, /valid\.length>3/, 'The guided vocal batch must be limited to three tracks');
 assert.match(handler, /tracks\.length\+valid\.length>40/, 'The session track limit must be respected');
-assert.ok(source.includes('Upload up to three vocals together · Lead first, then Backup 1 and Backup 2'),
-  'The upload control must explain the three-file order');
+assert.ok(source.includes('Choose up to three vocal recordings together · STEM adds them automatically as separate editable tracks'),
+  'The upload control must explain automatic three-file import');
+assert.ok(source.includes("$('#studio-vocal-files').addEventListener('change',e=>{const count=Array.from(e.target.files||[]).length;if(count){setStatus('Adding '+count+' vocal recording(s) to your existing song…');addVocalFiles();}});"),
+  'Selecting vocal files must immediately add them to the existing song without an extra button click');
 console.log('TUS creation content type and three-vocal filename mapping, timeline insertion, instrumental preservation and cloud-autosave contracts passed.');
