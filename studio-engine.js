@@ -197,16 +197,18 @@
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-focus').addEventListener('change',filterTrackLists);
-    // Delegate composite actions from the stable studio root. This survives
-    // workflow-panel refreshes and guarantees the visible controls use the same
-    // production path as dynamically refreshed track panels.
-    host.addEventListener('click',event=>{
-      const compositeButton=event.target.closest('#studio-build-choir,#studio-build-chorus');
-      if(!compositeButton||!host.contains(compositeButton))return;
+    // Capture composite actions at document level so workflow-panel replacement,
+    // nested SVG/text targets, and delegated handlers cannot detach the action.
+    // The actual button remains inside this studio instance.
+    document.addEventListener('click',event=>{
+      const target=event.target instanceof Element?event.target:event.target?.parentElement;
+      const compositeButton=target?.closest?.('#studio-build-choir,#studio-build-chorus');
+      if(!compositeButton||!host.contains(compositeButton)||compositeButton.disabled)return;
+      if(compositeButton.dataset.stemCompositeRunning==='true')return;
+      compositeButton.dataset.stemCompositeRunning='true';
       const kind=compositeButton.id==='studio-build-choir'?'choir':'chorus';
-      if(compositeButton.disabled)return;
       window.__STEM_COMPOSITE_CLICKED=kind;
-      void buildVocalComposite(kind);
+      void buildVocalComposite(kind).finally(()=>{compositeButton.dataset.stemCompositeRunning='false';});
     },true);
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
