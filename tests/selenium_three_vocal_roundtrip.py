@@ -215,7 +215,6 @@ try:
         lambda d: d.find_element(By.CSS_SELECTOR, '[data-console-panel="vocals"]').is_displayed()
     )
     driver.find_element(By.ID, "studio-vocal-files").send_keys("\n".join(str(p) for p in fixtures[6:]))
-    driver.execute_script("document.getElementById('studio-vocal-add').click()")
     WebDriverWait(driver, 30).until(
         lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 9
     )
