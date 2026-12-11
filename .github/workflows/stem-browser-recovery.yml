@@ -216,7 +216,7 @@ jobs:
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_cloud_roundtrip.py
 
-      - name: Verify real microphone recording, mixing, mastering and final WAV/MP3 export
+      - name: Verify synthetic microphone recording, mixing, mastering and final WAV/MP3 export
         env:
           STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
