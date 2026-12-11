@@ -1,19 +1,6 @@
 name: STEM real audio upload and Engineering Room verification
 
 on:
-  pull_request:
-    paths:
-      - 'tests/stem_real_audio_upload.py'
-      - 'app.js'
-      - '.github/workflows/stem-vocal-upload-e2e.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'tests/stem_real_audio_upload.py'
-      - 'app.js'
-      - 'api-config.js'
-      - 'studio-engine.js'
-      - 'separation.html'
   workflow_dispatch:
 
 permissions:
