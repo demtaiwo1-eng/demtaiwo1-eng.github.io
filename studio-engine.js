@@ -197,8 +197,17 @@
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-focus').addEventListener('change',filterTrackLists);
-    $('#studio-build-choir').addEventListener('click',()=>{window.__STEM_COMPOSITE_CLICKED='choir';return buildVocalComposite('choir');});
-    $('#studio-build-chorus').addEventListener('click',()=>buildVocalComposite('chorus'));
+    // Delegate composite actions from the stable studio root. This survives
+    // workflow-panel refreshes and guarantees the visible controls use the same
+    // production path as dynamically refreshed track panels.
+    host.addEventListener('click',event=>{
+      const compositeButton=event.target.closest('#studio-build-choir,#studio-build-chorus');
+      if(!compositeButton||!host.contains(compositeButton))return;
+      const kind=compositeButton.id==='studio-build-choir'?'choir':'chorus';
+      if(compositeButton.disabled)return;
+      window.__STEM_COMPOSITE_CLICKED=kind;
+      void buildVocalComposite(kind);
+    },true);
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
     $('#studio-vocal-files').addEventListener('change',addVocalFiles);
