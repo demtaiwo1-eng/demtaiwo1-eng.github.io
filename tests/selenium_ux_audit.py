@@ -92,7 +92,7 @@ try:
     check("three-vocal gate is present after separation", driver.find_element(By.ID, "festival-vocal-files").get_attribute("multiple") is not None)
     check("Engineering Room handoff requires three vocals", driver.find_element(By.ID, "send-to-engineering").get_attribute("disabled") is not None)
     check("separation navigation cannot bypass the vocal upload", driver.find_elements(By.CSS_SELECTOR, ".stem-flow-nav a[href='engineering-room.html?continue=1']") == [])
-    check("Engineering Room handoff is gated by the vocal step", driver.find_element(By.CSS_SELECTOR, ".stem-flow-nav .flow-step:nth-of-type(5)").get_attribute("href").endswith("#festival-vocal-upload"))
+    check("Engineering Room handoff is gated by the vocal step", driver.find_element(By.CSS_SELECTOR, ".stem-flow-nav a.flow-step:last-of-type").get_attribute("href").endswith("#festival-vocal-upload"))
     check("upload form has a supported audio/ZIP accept filter", "application/zip" in driver.find_element(By.ID, "audio-file").get_attribute("accept"))
     check("private resume panel is hidden when signed out", not driver.find_element(By.ID, "resume-task").is_displayed())
     check("sign-in is not forced just to prepare audio", not driver.find_element(By.CSS_SELECTOR, ".separation-account").is_displayed())
