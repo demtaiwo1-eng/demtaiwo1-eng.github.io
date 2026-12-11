@@ -155,12 +155,12 @@ jobs:
             if [ "$stamp" = "yes" ]; then grep -q "v=${short}" "$output" || return 1; fi
           }
           for attempt in $(seq 1 24); do
-            if verify_page "" "Make a new song" "no" &&
+            if verify_page "" "Upload your instrumentals" "no" &&
                verify_page "engineering-room.html" "engineering-room-mount" "yes" &&
-               verify_page "separation.html" "audio-file" "yes" &&
-               verify_page "stem.github.io/" "Make a new song" "no" &&
+               verify_page "separation.html" "festival-vocal-upload" "yes" &&
+               verify_page "stem.github.io/" "Upload your instrumentals" "no" &&
                verify_page "stem.github.io/engineering-room.html" "engineering-room-mount" "yes" &&
-               verify_page "stem.github.io/separation.html" "audio-file" "yes"; then
+               verify_page "stem.github.io/separation.html" "festival-vocal-upload" "yes"; then
               echo "All public STEM pages serve release ${short}."
               exit 0
             fi
