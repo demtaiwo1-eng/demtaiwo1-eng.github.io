@@ -281,7 +281,7 @@ try:
     driver.execute_script("document.getElementById('studio-master-restore').click()")
     wait_status(driver, "Restored 10 audio track(s)", 240)
     restored_status = driver.find_element(By.ID, "studio-status").text
-    check("Cloud project reopens with all nine audio assets",
+    check("Cloud project reopens with all ten audio assets",
           project_name in restored_status, restored_status)
     restored_inventory = track_inventory(driver)
     restored_vocals = [item for item in restored_inventory if item["category"] == "vocals"]
