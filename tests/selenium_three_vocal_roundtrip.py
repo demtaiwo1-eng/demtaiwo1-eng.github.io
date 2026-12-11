@@ -253,8 +253,8 @@ try:
     driver.execute_script("document.getElementById('studio-master-save').click()")
     wait_status(driver, "Cloud project saved", 240)
     saved_status = driver.find_element(By.ID, "studio-status").text
-    check("Nine-track project committed to private cloud storage",
-          "9 audio file(s)" in saved_status and project_name in saved_status, saved_status)
+    check("Ten-track project including merged vocals committed to private cloud storage",
+          "10 audio file(s)" in saved_status and project_name in saved_status, saved_status)
 
     def project_option(d):
         return d.execute_script("""
@@ -279,7 +279,7 @@ try:
     driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
     driver.execute_script("document.getElementById('studio-master-session').value=arguments[0];", project_id)
     driver.execute_script("document.getElementById('studio-master-restore').click()")
-    wait_status(driver, "Restored 9 audio track(s)", 240)
+    wait_status(driver, "Restored 10 audio track(s)", 240)
     restored_status = driver.find_element(By.ID, "studio-status").text
     check("Cloud project reopens with all nine audio assets",
           project_name in restored_status, restored_status)
@@ -288,18 +288,18 @@ try:
     restored_instruments = [item for item in restored_inventory if item["category"] != "vocals"]
     check("All six instrumental stems survive save and reopen",
           sorted(item["name"] for item in restored_instruments) == sorted([Path(x).stem for x in INSTRUMENTS]), restored_instruments)
-    check("Lead and two backup vocals survive save and reopen",
-          sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal"], restored_vocals)
+    check("Three source vocals and merged composite survive save and reopen",
+          sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal", "STEM_choir_composite_24bit.wav"], restored_vocals)
     restored_roles = {item["name"]: item["role"] for item in restored_vocals}
-    check("Vocal roles survive cloud restore",
-          restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing"}, restored_roles)
-    check("Restored session contains exactly nine tracks",
-          driver.execute_script("return window.STEMStudio.trackCount()") == 9,
+    check("Original vocal roles and composite role survive cloud restore",
+          restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing", "STEM_choir_composite_24bit.wav": "full"}, restored_roles)
+    check("Restored session contains six instruments, three vocals and composite",
+          driver.execute_script("return window.STEMStudio.trackCount()") == 10,
           driver.find_element(By.ID, "studio-count").text)
 
     driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
-    assert_aligned(driver, 9)
-    verify_playback(driver, "After cloud restore")
+    assert_aligned(driver, 10)
+    verify_playback(driver, "After cloud restore", 10)
 
     report["project_name"] = project_name
     report["project_id"] = project_id
