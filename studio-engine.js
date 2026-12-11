@@ -1078,7 +1078,7 @@
       $('.studio-category',generated.element).value='vocals';$('.studio-role',generated.element).value=generated.role;$('.studio-section',generated.element).value=generated.section;
       setStatus((kind==='choir'?'Choir':'Chorus')+' '+(syntheticChorus?'enhancement layer':'composite')+' created from '+selected.length+' vocal track(s), with modulation, stereo doubles and controlled width. '+(syntheticChorus?'No backing tracks were labelled, so this is an effect-generated chorus layer from the available vocal stem; it does not isolate or invent separate singers.':'Labelled backing and harmony tracks were used.')+' Exported as 24-bit WAV. Check timing, phase, pitch and balance before mixing.');
       scheduleCloudAutosave();
-    }catch(error){setStatus('Could not create '+kind+' composite: '+error.message,true);}
+    }catch(error){window.__STEM_LAST_COMPOSITE_ERROR={kind,message:error?.message||String(error),stack:error?.stack||''};setStatus('Could not create '+kind+' composite: '+(error?.message||String(error)),true);}
     finally{button.disabled=false;button.textContent=original;}
   }
   async function render(){
