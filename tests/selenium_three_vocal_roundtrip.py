@@ -236,7 +236,7 @@ try:
     # Render a single aligned composite from all three uploaded vocal takes.
     driver.find_element(By.ID, "studio-build-choir").click()
     WebDriverWait(driver, 120).until(lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 10)
-    composite = next((item for item in track_inventory(driver) if item["name"] == "STEM_choir_composite_24bit.wav"), None)
+    composite = next((item for item in track_inventory(driver) if item["name"] == "STEM_choir_composite_24bit"), None)
     check("Three vocal takes render to one 24-bit WAV composite", composite is not None and composite["category"] == "vocals" and composite["role"] == "full", composite)
     check("Composite uses all three source vocals", "created from 3 vocal track(s)" in driver.find_element(By.ID, "studio-status").text, driver.find_element(By.ID, "studio-status").text)
     driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
@@ -289,7 +289,7 @@ try:
     check("All six instrumental stems survive save and reopen",
           sorted(item["name"] for item in restored_instruments) == sorted([Path(x).stem for x in INSTRUMENTS]), restored_instruments)
     check("Three source vocals and merged composite survive save and reopen",
-          sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal", "STEM_choir_composite_24bit.wav"], restored_vocals)
+          sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal", "STEM_choir_composite_24bit"], restored_vocals)
     restored_roles = {item["name"]: item["role"] for item in restored_vocals}
     check("Original vocal roles and composite role survive cloud restore",
           restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing", "STEM_choir_composite_24bit.wav": "full"}, restored_roles)
