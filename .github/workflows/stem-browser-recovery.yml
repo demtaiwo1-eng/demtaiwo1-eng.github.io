@@ -73,6 +73,9 @@ jobs:
           print(f'Validated {len(pages)} HTML pages and their local assets.')
           PY
 
+      - name: Validate deploy-and-open helper script
+        run: bash -n scripts/deploy-and-open-stem.sh
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
