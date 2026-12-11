@@ -292,7 +292,7 @@ try:
           sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal", "STEM_choir_composite_24bit"], restored_vocals)
     restored_roles = {item["name"]: item["role"] for item in restored_vocals}
     check("Original vocal roles and composite role survive cloud restore",
-          restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing", "STEM_choir_composite_24bit.wav": "full"}, restored_roles)
+          restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing", "STEM_choir_composite_24bit": "full"}, restored_roles)
     check("Restored session contains six instruments, three vocals and composite",
           driver.execute_script("return window.STEMStudio.trackCount()") == 10,
           driver.find_element(By.ID, "studio-count").text)
