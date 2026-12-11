@@ -197,19 +197,21 @@
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-focus').addEventListener('change',filterTrackLists);
-    // Capture composite actions at document level so workflow-panel replacement,
-    // nested SVG/text targets, and delegated handlers cannot detach the action.
-    // The actual button remains inside this studio instance.
-    document.addEventListener('click',event=>{
-      const target=event.target instanceof Element?event.target:event.target?.parentElement;
-      const compositeButton=target?.closest?.('#studio-build-choir,#studio-build-chorus');
-      if(!compositeButton||!host.contains(compositeButton)||compositeButton.disabled)return;
-      if(compositeButton.dataset.stemCompositeRunning==='true')return;
-      compositeButton.dataset.stemCompositeRunning='true';
-      const kind=compositeButton.id==='studio-build-choir'?'choir':'chorus';
-      window.__STEM_COMPOSITE_CLICKED=kind;
-      void buildVocalComposite(kind).finally(()=>{compositeButton.dataset.stemCompositeRunning='false';});
-    },true);
+    // Bind the composite actions directly to their stable button elements.
+    // A document-level delegate can miss clicks when the studio is embedded or
+    // the surrounding workflow is re-mounted; direct listeners cannot.
+    ['choir','chorus'].forEach(kind=>{
+      const compositeButton=$('#studio-build-'+kind,host);
+      if(!compositeButton)return;
+      compositeButton.addEventListener('click',event=>{
+        event.preventDefault();
+        if(compositeButton.disabled||compositeButton.dataset.stemCompositeRunning==='true')return;
+        compositeButton.dataset.stemCompositeRunning='true';
+        window.__STEM_COMPOSITE_CLICKED=kind;
+        window.__STEM_COMPOSITE_STARTED_AT=Date.now();
+        void buildVocalComposite(kind).finally(()=>{compositeButton.dataset.stemCompositeRunning='false';});
+      });
+    });
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
     $('#studio-vocal-files').addEventListener('change',addVocalFiles);
