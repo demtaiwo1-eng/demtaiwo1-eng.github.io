@@ -82,14 +82,14 @@ def assert_aligned(driver, expected_count):
           len(rows) == expected_count and all("0.00 s" in row for row in rows), rows)
 
 
-def verify_playback(driver, stage):
+def verify_playback(driver, stage, expected_count=9):
     clock_before = driver.find_element(By.ID, "studio-clock").text
     driver.find_element(By.ID, "studio-play").click()
     WebDriverWait(driver, 15).until(
         lambda d: "session playback" in d.find_element(By.ID, "studio-status").text.lower()
     )
     check(f"{stage}: session playback starts with all tracks",
-          "9 track(s)" in driver.find_element(By.ID, "studio-status").text,
+          f"{expected_count} track(s)" in driver.find_element(By.ID, "studio-status").text,
           driver.find_element(By.ID, "studio-status").text)
     WebDriverWait(driver, 8).until(
         lambda d: d.find_element(By.ID, "studio-clock").text != clock_before
@@ -233,9 +233,15 @@ try:
           driver.execute_script("return window.STEMStudio.trackCount()") == 9,
           driver.find_element(By.ID, "studio-count").text)
 
+    # Render a single aligned composite from all three uploaded vocal takes.
+    driver.find_element(By.ID, "studio-build-choir").click()
+    WebDriverWait(driver, 120).until(lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 10)
+    composite = next((item for item in track_inventory(driver) if item["name"] == "STEM_choir_composite_24bit.wav"), None)
+    check("Three vocal takes render to one 24-bit WAV composite", composite is not None and composite["category"] == "vocals" and composite["role"] == "full", composite)
+    check("Composite uses all three source vocals", "created from 3 vocal track(s)" in driver.find_element(By.ID, "studio-status").text, driver.find_element(By.ID, "studio-status").text)
     driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
-    assert_aligned(driver, 9)
-    verify_playback(driver, "Before cloud save")
+    assert_aligned(driver, 10)
+    verify_playback(driver, "Before cloud save", 10)
     if not auth_token:
         report["local_result"] = "passed"
         report["cloud_roundtrip"] = {"status":"blocked","detail":auth_error or "Update STEM_TEST_USERNAME and STEM_TEST_PASSWORD in GitHub Actions secrets."}
