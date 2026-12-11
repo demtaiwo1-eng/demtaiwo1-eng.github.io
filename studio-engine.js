@@ -1018,7 +1018,7 @@
     if(!chunks.length)throw new Error('MP3 encoder returned an empty file.');
     return new Blob(chunks,{type:'audio/mpeg'});
   }
-  async function buildVocalComposite(kind){
+  async async function buildVocalComposite(kind){
     const button=$('#studio-build-'+kind);
     const original=button.textContent;
     button.disabled=true;button.textContent='Building WAV…';
