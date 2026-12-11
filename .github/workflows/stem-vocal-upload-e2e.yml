@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stem-vocal-upload-e2e-v2
+  group: stem-vocal-upload-e2e-render-v1
   cancel-in-progress: false
 
 jobs:
