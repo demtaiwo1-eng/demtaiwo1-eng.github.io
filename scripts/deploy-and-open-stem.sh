@@ -57,7 +57,7 @@ check_page() {
 }
 
 echo "Verifying the exact public homepage..."
-check_page "$BASE_URL" "Make a new song" || {
+check_page "$BASE_URL" "Upload your instrumentals" || {
   echo "ERROR: Homepage did not pass live verification; refusing to open it." >&2
   exit 1
 }
