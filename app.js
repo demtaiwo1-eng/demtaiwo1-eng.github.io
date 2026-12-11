@@ -675,45 +675,55 @@ function poll(id) {
   pollHandle = setInterval(check, 3000);
 }
 
+async function saveFestivalVocalHandoff(files){
+  await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('stem-audio-handoff',1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction('uploads','readwrite');
+      tx.objectStore('uploads').put(files,'pending-vocals');
+      tx.oncomplete=()=>{db.close();resolve();};
+      tx.onerror=()=>{const error=tx.error;db.close();reject(error);};
+    };
+  });
+}
 async function sendStemsToEngineering() {
   const id = activeJob;
   if (!id) return showMessage('No completed separation job is selected.');
+  const vocalInput=$('#festival-vocal-files');
+  const vocalFiles=Array.from(vocalInput?.files||[]);
+  const vocalStatus=$('#festival-vocal-status');
   const sendButton = $('#send-to-engineering');
+  if(vocalFiles.length!==3){
+    if(vocalStatus)vocalStatus.textContent='Select exactly three vocal recordings before continuing.';
+    if(vocalInput)vocalInput.focus();
+    return;
+  }
+  const supported=/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+  if(vocalFiles.some(file=>!supported.test(file.name))){if(vocalStatus)vocalStatus.textContent='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';return;}
+  if(vocalFiles.some(file=>file.size>50*1024*1024)){if(vocalStatus)vocalStatus.textContent='Each vocal recording must be 50 MiB or smaller.';return;}
+  if(vocalFiles.reduce((sum,file)=>sum+file.size,0)>500*1024*1024){if(vocalStatus)vocalStatus.textContent='The three recordings exceed the 500 MiB total upload limit.';return;}
   sendButton.disabled = true;
-  sendButton.textContent = 'Preparing stem handoff…';
+  sendButton.textContent = 'Preparing your production…';
   try {
+    await saveFestivalVocalHandoff(vocalFiles);
     const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not retrieve the separated stems.');
     const allFiles = (data.files || []).filter(file => file && file.streamUrl && file.stem);
-    const wavFiles = allFiles.filter(file => /\.wav$/i.test(String(file.fileName || '')));
-    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\.mp3$/i.test(String(file.fileName || '')));
+    const wavFiles = allFiles.filter(file => /\\.wav$/i.test(String(file.fileName || '')));
+    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\\.mp3$/i.test(String(file.fileName || '')));
     if (!files.length) throw new Error('No importable separated stem files were found.');
-    const handoff = {
-      type: 'STEM_SEPARATION_RESULTS',
-      jobId: id,
-      apiBase,
-      files,
-      studioReport: data.studioReport || null,
-      createdAt: Date.now()
-    };
-    // Deliver directly to the tab that opened this page when possible.
-    if (window.opener && !window.opener.closed) {
-      window.opener.postMessage(handoff, window.location.origin);
-      try { window.opener.focus(); } catch (_) {}
-    }
-    // Keep a same-origin handoff as a durable fallback. This also works when
-    // the Separation Machine was opened directly or the opener was lost.
-    try {
-      localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify(handoff));
-    } catch (storageError) {
-      if (!window.opener || window.opener.closed) throw new Error('The Engineering Room is not open and this browser could not keep a handoff copy: ' + storageError.message);
-    }
-    sendButton.textContent = 'Stems ready for Engineering Room ✓';
-    $('#job-message').textContent = files.length + ' separated stem file(s) are ready. They have been sent to the open Engineering Room or saved for it to import when you return.';
+    const handoff = {type:'STEM_SEPARATION_RESULTS',jobId:id,apiBase,files,studioReport:data.studioReport||null,createdAt:Date.now()};
+    try { localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify(handoff)); }
+    catch(storageError){throw new Error('Could not keep the instrumental stems ready for Engineering Room: '+storageError.message);}
+    sendButton.textContent = 'Opening Engineering Room…';
+    $('#job-message').textContent = 'Your instrumental stems and three vocal recordings are ready. Opening one Engineering Room session now.';
+    window.location.assign('engineering-room.html?continue=1');
   } catch (error) {
     sendButton.disabled = false;
-    sendButton.textContent = 'Send stems to Engineering Room →';
+    sendButton.textContent = 'Continue to Engineering Room →';
     showMessage(error.message);
   }
 }
@@ -1340,6 +1350,12 @@ async function loadResults(id) {
   }
   mixer.hidden = !activeSessions.some(session => session.channels.length);
   $('#results-panel').hidden = false;
+  const vocalStage=$('#festival-vocal-upload');
+  if(vocalStage){
+    vocalStage.hidden=false;
+    const continueButton=$('#send-to-engineering');
+    if(continueButton){continueButton.hidden=false;continueButton.disabled=!($('#festival-vocal-files')?.files?.length===3);}
+  }
   if (!mixer.hidden) {
     const label = activeSessions.length === 1 ? '1 session loaded' : activeSessions.length + ' sessions loaded';
     $('#job-message').textContent += ' ' + label + ' in the producer mixer.';
