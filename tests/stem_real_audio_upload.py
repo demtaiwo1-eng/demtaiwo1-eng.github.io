@@ -2,6 +2,7 @@
 """Browser-to-worker STEM upload, separation, download and Engineering Room E2E test.
 
 This run is configured to verify the alternate Render-hosted frontend.
+The Render validation uses its own concurrency group.
 
 Uses the public-domain 1911 vocal recording "That Haunting Melody" from the
 Internet Archive collection linked by Wikimedia Commons. The test creates
