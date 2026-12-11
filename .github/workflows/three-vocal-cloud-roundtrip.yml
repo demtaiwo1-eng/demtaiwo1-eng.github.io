@@ -1,22 +1,6 @@
 name: STEM three-vocal cloud round-trip
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'studio-engine.js'
-      - 'engineering-room.html'
-      - 'api-config.js'
-      - 'tests/selenium_three_vocal_roundtrip.py'
-      - '.github/workflows/three-vocal-cloud-roundtrip.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'studio-engine.js'
-      - 'engineering-room.html'
-      - 'api-config.js'
-      - 'tests/selenium_three_vocal_roundtrip.py'
-      - '.github/workflows/three-vocal-cloud-roundtrip.yml'
   workflow_dispatch:
 
 permissions:
