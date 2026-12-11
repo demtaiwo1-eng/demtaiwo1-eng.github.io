@@ -703,7 +703,8 @@
       });
     }catch(error){
       added.forEach(track=>removeTrack(track.id));
-      setStatus('The vocal tracks could not all be added. No partial vocal batch was kept: '+error.message,true);\n      return false;
+      setStatus('The vocal tracks could not all be added. No partial vocal batch was kept: '+error.message,true);
+      return false;
     }
     input.value='';
     showConsole('vocals');
@@ -712,7 +713,9 @@
     updateGraph();
     drawTimeline();
     setStatus(added.length+' vocal track(s) added to the existing instrumental session: '+added.map(track=>track.name).join(', ')+'. Source timing is preserved from 0:00; move clips or adjust Timeline Position to match the instrumental. Sign in and save to store all tracks in your private cloud project.');
-    scheduleCloudAutosave();\n    return true;\n  }
+    scheduleCloudAutosave();
+    return true;
+  }
   async function loginStudio(){
     const button=$('#studio-login');button.disabled=true;button.textContent='Signing in…';
     try{
