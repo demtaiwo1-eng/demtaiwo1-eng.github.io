@@ -197,7 +197,7 @@
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-focus').addEventListener('change',filterTrackLists);
-    $('#studio-build-choir').addEventListener('click',()=>buildVocalComposite('choir'));
+    $('#studio-build-choir').addEventListener('click',()=>{window.__STEM_COMPOSITE_CLICKED='choir';return buildVocalComposite('choir');});
     $('#studio-build-chorus').addEventListener('click',()=>buildVocalComposite('chorus'));
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
