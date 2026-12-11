@@ -253,7 +253,7 @@ try:
       return {count:arguments[0],chain,buttonDisabled:el.disabled,outer:el.outerHTML,
         workflowPanel:el.closest('[data-console-panel]')?.getAttribute('data-console-panel'),
         workflowPanelHidden:el.closest('[data-console-panel]')?.hidden};
-    """, choir_buttons.length)
+    """, len(choir_buttons))
     check("Choir composite action is present and visibly interactive",
           len(visible_choir_buttons) == 1 and geometry.get("width",0) > 0 and geometry.get("height",0) > 0,
           geometry)
