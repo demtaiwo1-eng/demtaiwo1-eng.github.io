@@ -214,7 +214,6 @@
     });
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
-    $('#studio-vocal-files').addEventListener('change',addVocalFiles);
     $('#studio-mic-refresh').addEventListener('click',refreshRecordingDevices);
     $('#studio-record-output-device').addEventListener('change',()=>applyAudioOutputDevice().catch(error=>setRecordStatus('Could not select the headphone output: '+error.message,true)));
     $('#studio-vocal-save').addEventListener('click',saveSettings);
@@ -663,13 +662,13 @@
   }
   function addVocalFiles(){
     const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);
-    if(!files.length){setStatus('Choose your vocal recordings first. Select Lead Vocal, Backup Vocal 1 and Backup Vocal 2 together when available.',true);return;}
+    if(!files.length){setStatus('Choose your vocal recordings first. Select Lead Vocal, Backup Vocal 1 and Backup Vocal 2 together when available.',true);return false;}
     const valid=files.filter(file=>/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i.test(file.name));
-    if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return;}
-    if(valid.length>3){setStatus('Add up to three performances in one pass: Lead Vocal, Backup Vocal 1 and Backup Vocal 2.',true);return;}
-    if(valid.some(file=>file.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return;}
-    if(valid.reduce((total,file)=>total+file.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return;}
-    if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return;}
+    if(valid.length!==files.length){setStatus('Choose supported WAV, MP3, FLAC, M4A, OGG, AAC or OPUS vocal files.',true);return false;}
+    if(valid.length>3){setStatus('Add up to three performances in one pass: Lead Vocal, Backup Vocal 1 and Backup Vocal 2.',true);return false;}
+    if(valid.some(file=>file.size>50*1024*1024)){setStatus('Each vocal file must be 50 MiB or smaller for private cloud storage.',true);return false;}
+    if(valid.reduce((total,file)=>total+file.size,0)>500*1024*1024){setStatus('The selected vocal uploads exceed the 500 MB batch limit.',true);return false;}
+    if(tracks.length+valid.length>40){setStatus('A production session can contain up to 40 tracks.',true);return false;}
     const ordered=assignVocalSlots(valid);
     const added=[];
     try{
@@ -1662,6 +1661,37 @@
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
     return true;
   }
+  async function restorePendingVocalUploads(){
+    const input=$('#studio-vocal-files');
+    if(!input)return;
+    try{
+      const files=await new Promise((resolve,reject)=>{
+        const request=indexedDB.open('stem-audio-handoff',1);
+        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
+        request.onerror=()=>reject(request.error);
+        request.onsuccess=()=>{
+          const db=request.result,get=db.transaction('uploads','readonly').objectStore('uploads').get('pending-vocals');
+          get.onsuccess=()=>{const value=get.result||[];db.close();resolve(value);};
+          get.onerror=()=>{const error=get.error;db.close();reject(error);};
+        };
+      });
+      if(!files.length)return;
+      const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));input.files=transfer.files;
+      if(addVocalFiles()){
+        await new Promise((resolve,reject)=>{
+          const request=indexedDB.open('stem-audio-handoff',1);
+          request.onerror=()=>reject(request.error);
+          request.onsuccess=()=>{
+            const db=request.result,tx=db.transaction('uploads','readwrite');
+            tx.objectStore('uploads').delete('pending-vocals');
+            tx.oncomplete=()=>{db.close();resolve();};
+            tx.onerror=()=>{const error=tx.error;db.close();reject(error);};
+          };
+        });
+        setStatus('Your three vocal recordings have been added to the same Engineering Room session as the separated instrumentals. Save the project to keep all source tracks.');
+      }
+    }catch(error){setStatus('Your three vocals are waiting to be imported. Use the vocal upload control in Engineering Room to retry: '+error.message,true);}
+  }
   function consumePendingSeparationHandoff(raw){
     // Restoration replaces the active track list. Defer a concurrent handoff
     // until restoreSettings has rebuilt the saved project.
@@ -1717,6 +1747,7 @@
   }catch(error){
     setStatus('The saved separation handoff could not be restored: '+error.message,true);
   }
+  setTimeout(()=>restorePendingVocalUploads(),0);
   window.addEventListener('storage',event=>{
     if(event.key==='stemPendingSeparationHandoff'&&event.newValue){
       consumePendingSeparationHandoff(event.newValue);
