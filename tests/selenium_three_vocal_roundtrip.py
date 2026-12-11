@@ -260,6 +260,9 @@ try:
     driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
     choir_button.click()
+    WebDriverWait(driver, 10).until(lambda d:
+        d.execute_script("return window.__STEM_COMPOSITE_CLICKED === 'choir'")
+    )
     WebDriverWait(driver, 120).until(lambda d:
         d.execute_script("return window.STEMStudio.trackCount()") == 10
         or bool(d.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null"))
