@@ -234,7 +234,26 @@ try:
           driver.find_element(By.ID, "studio-count").text)
 
     # Render a single aligned composite from all three uploaded vocal takes.
-    driver.find_element(By.ID, "studio-build-choir").click()
+    # Resolve the visible instance explicitly: a hidden duplicate ID would make Selenium
+    # select an inert node even though the user-facing control is present.
+    choir_buttons = driver.find_elements(By.ID, "studio-build-choir")
+    visible_choir_buttons = [button for button in choir_buttons if button.is_displayed() and button.is_enabled()]
+    geometry = driver.execute_script("""
+      return arguments[0] ? (() => {
+        const r=arguments[0].getBoundingClientRect(), s=getComputedStyle(arguments[0]);
+        return {count:arguments[1],display:s.display,visibility:s.visibility,opacity:s.opacity,
+          width:r.width,height:r.height,disabled:arguments[0].disabled,
+          parent:arguments[0].parentElement?.className,
+          ancestorHidden:!!arguments[0].closest('[hidden]')};
+      })() : {count:arguments[1],missing:true};
+    """, visible_choir_buttons[0] if visible_choir_buttons else None, len(choir_buttons))
+    check("Choir composite action is present and visibly interactive",
+          len(visible_choir_buttons) == 1 and geometry.get("width",0) > 0 and geometry.get("height",0) > 0,
+          geometry)
+    choir_button = visible_choir_buttons[0]
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
+    WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
+    choir_button.click()
     WebDriverWait(driver, 120).until(lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 10)
     composite = next((item for item in track_inventory(driver) if item["name"] == "STEM_choir_composite_24bit"), None)
     check("Three vocal takes render to one 24-bit WAV composite", composite is not None and composite["category"] == "vocals" and composite["role"] == "full", composite)
