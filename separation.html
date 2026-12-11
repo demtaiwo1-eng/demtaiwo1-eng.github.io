@@ -8,6 +8,13 @@
   <meta name="description" content="STEM Audio Workbench — separate a song into six aligned audio stems.">
   <title>STEM — Audio Separation</title>
   <link rel="stylesheet" href="styles.css?v=suno-link-import-20261206">
+<style>
+.festival-vocal-upload{margin:22px 0 0;padding:22px;border:1px solid #45617b;border-radius:16px;background:#0d1929}
+.festival-vocal-upload h3{margin:7px 0;font-size:22px}.festival-vocal-upload p{color:var(--muted);font-size:13px;line-height:1.6}
+.festival-vocal-upload label{display:block;margin:16px 0 7px;font-size:13px;font-weight:750}
+.festival-vocal-upload input{display:block;width:100%;min-height:50px;padding:12px;border:1px dashed #71859f;border-radius:11px;background:#101e30;color:var(--text)}
+@media(max-width:650px){.festival-vocal-upload{padding:16px}}
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -17,18 +24,18 @@
     </a>
     <span class="status-pill" id="service-pill"><i></i> Local studio</span>
     <nav class="stem-flow-nav" aria-label="Your music workflow">
-    <a class="flow-step is-active" href="separation.html" aria-current="step"><span>1</span><strong>Prepare audio</strong><small>Upload or separate</small></a>
+    <a class="flow-step is-active" href="#upload-form" aria-current="step"><span>1</span><strong>Instrumentals</strong><small>Upload &amp; separate</small></a>
     <span class="flow-line" aria-hidden="true"></span>
-    <a class="flow-step" href="engineering-room.html"><span>2</span><strong>Make your song</strong><small>Record and balance</small></a>
+    <a class="flow-step" href="#festival-vocal-upload"><span>2</span><strong>Three vocals</strong><small>Upload together</small></a>
     <span class="flow-line" aria-hidden="true"></span>
-    <a class="flow-step" href="engineering-room.html#studio-final-approval"><span>3</span><strong>Finish &amp; export</strong><small>Review and download</small></a>
+    <a class="flow-step" href="engineering-room.html?continue=1"><span>3</span><strong>Engineering Room</strong><small>Produce &amp; export</small></a>
   </nav>
 </header>
   <main>
     <section class="hero">
-      <div class="eyebrow">AI-ASSISTED MUSIC PRODUCTION</div>
-      <h1>Split your song into parts.<br><em>Keep every part in sync.</em></h1>
-      <p class="intro">Upload a recording for private cloud processing, then bring the original six stems and any extracted vocal layers into your Engineering Room for detailed production.</p>
+      <div class="eyebrow">STEP 1 OF 3 · INSTRUMENTAL STEMS</div>
+      <h1>Upload your instrumentals.<br><em>Separate them into stems.</em></h1>
+      <p class="intro">Choose the instrumental audio you want separated. When processing is complete, upload your three vocal recordings together before entering the Engineering Room.</p>
     </section>
 
     <section class="separation-account" aria-label="STEM account sign in" hidden>
@@ -106,7 +113,15 @@
         <p id="job-message">Your audio is being prepared…</p>
         <button class="primary" id="start-separation-later" type="button" hidden>Start separation now <span>→</span></button>
         <a class="download" id="download-link" href="#" hidden>Download complete stem pack <span>↓</span></a>
-        <button class="primary" id="send-to-engineering" type="button" hidden>Send stems to Engineering Room →</button>
+        <section id="festival-vocal-upload" class="festival-vocal-upload" hidden aria-labelledby="festival-vocal-title">
+          <div class="eyebrow">STEP 2 OF 3 · VOCAL RECORDINGS</div>
+          <h3 id="festival-vocal-title">Upload your three vocals together</h3>
+          <p>Select the three finished vocal recordings in one selection. STEM will add them to this same production as separate editable tracks.</p>
+          <label for="festival-vocal-files">Choose exactly 3 vocal files</label>
+          <input id="festival-vocal-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple>
+          <p id="festival-vocal-status" role="status" aria-live="polite">No vocal files selected · 3 required · up to 50 MiB each.</p>
+          <button class="primary" id="send-to-engineering" type="button" hidden disabled>Continue to Engineering Room →</button>
+        </section>
       </div>
 
       <div id="results-panel" class="results-panel" hidden aria-live="polite">
