@@ -102,6 +102,35 @@ try:
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     check("signed-out refresh does not restore a private previous job", not driver.find_element(By.ID, "job").is_displayed())
     driver.execute_script("localStorage.removeItem('stemActiveJob')")
+    # Exercise the real three-file transfer with inert placeholder files only.
+    # No microphone, voice recording, or audio-content test is performed here.
+    driver.execute_script("""
+      localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify({
+        type:'STEM_SEPARATION_RESULTS',
+        jobId:'selenium-vocal-handoff-check',
+        createdAt:Date.now(),
+        files:[{stem:'drums',track:'Handoff test instrumental',streamUrl:'https://example.com/handoff-test.wav',fileName:'drums.wav'}]
+      }));
+      document.getElementById('results-panel').hidden=false;
+      document.getElementById('festival-vocal-upload').hidden=false;
+      const input=document.getElementById('festival-vocal-files');
+      const transfer=new DataTransfer();
+      ['Lead.wav','Backup1.wav','Backup2.wav'].forEach(name =>
+        transfer.items.add(new File([new Uint8Array([0,0,0,0])],name,{type:'audio/wav'}))
+      );
+      input.files=transfer.files;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      document.getElementById('send-to-engineering').hidden=false;
+    """)
+    continue_button=driver.find_element(By.ID, "send-to-engineering")
+    check("three selected vocal files enable the handoff", continue_button.is_enabled(), continue_button.get_attribute("disabled"))
+    continue_button.click()
+    wait.until(lambda d: "engineering-room.html" in d.current_url)
+    wait.until(lambda d: all(label in d.find_element(By.ID,"studio-vocal-list").text for label in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]))
+    check("all three vocal files transfer into Engineering Room", all(label in driver.find_element(By.ID,"studio-vocal-list").text for label in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]), driver.find_element(By.ID,"studio-vocal-list").text)
+    check("instrumental handoff remains in the same Engineering Room session", driver.execute_script("return window.STEMStudio && window.STEMStudio.trackCount()") == 4)
+    driver.get(BASE + "separation.html")
+    wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     driver.save_screenshot(str(OUT / "stem-separation-desktop.png"))
 
     # Mobile checks on both main application surfaces.
