@@ -34,13 +34,14 @@ try:
     # The canonical home must be a fresh landing page, not an automatic redirect
     # into a signed-in or separation workflow.
     driver.get(BASE)
-    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "a.button.primary[href='engineering-room.html']")))
+    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "main a[href='separation.html']")))
     check("fresh landing page is served", "demtaiwo1-eng.github.io" in driver.current_url and "separation.html" not in driver.current_url, driver.current_url)
     icon_link = driver.find_element(By.CSS_SELECTOR, 'link[rel="icon"]')
     check("STEM favicon is explicitly linked", icon_link.get_attribute("href").endswith("/favicon.svg"), icon_link.get_attribute("href"))
-    check("new-song action opens the Engineering Room", driver.find_element(By.CSS_SELECTOR, "a.button.primary[href='engineering-room.html']").is_displayed())
-    check("audio separation is a separate optional action", driver.find_element(By.CSS_SELECTOR, "a.button.secondary[href='separation.html']").is_displayed())
-    check("landing page promises a fresh workspace", "Start fresh whenever you visit" in driver.find_element(By.TAG_NAME, "main").text)
+    start_action = driver.find_element(By.CSS_SELECTOR, "main a[href='separation.html']")
+    check("production starts with instrumental upload", start_action.is_displayed() and "Upload instrumentals" in start_action.text, start_action.text)
+    landing_text = driver.find_element(By.TAG_NAME, "main").text
+    check("three production stages are shown in order", all(label in landing_text for label in ["Upload & separate instrumentals", "Upload all 3 vocals together", "Engineer, master & export"]), landing_text)
     driver.save_screenshot(str(OUT / "stem-landing-desktop.png"))
 
     driver.get(BASE + "engineering-room.html")
@@ -88,6 +89,8 @@ try:
     driver.get(BASE + "separation.html")
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     check("audio upload form is available", driver.find_element(By.ID, "audio-file").get_attribute("type") == "file")
+    check("three-vocal gate is present after separation", driver.find_element(By.ID, "festival-vocal-files").get_attribute("multiple") is not None)
+    check("Engineering Room handoff requires three vocals", driver.find_element(By.ID, "send-to-engineering").get_attribute("disabled") is not None)
     check("upload form has a supported audio/ZIP accept filter", "application/zip" in driver.find_element(By.ID, "audio-file").get_attribute("accept"))
     check("private resume panel is hidden when signed out", not driver.find_element(By.ID, "resume-task").is_displayed())
     check("sign-in is not forced just to prepare audio", not driver.find_element(By.CSS_SELECTOR, ".separation-account").is_displayed())
