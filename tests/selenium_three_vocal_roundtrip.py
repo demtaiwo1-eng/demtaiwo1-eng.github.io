@@ -249,7 +249,7 @@ try:
         node=node.parentElement;
       }
       const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-      return {count:arguments[0],chain,buttonDisabled:el.disabled,outer:el.outerHTML,
+      return {count:arguments[0],chain,width:r.width,height:r.height,buttonDisabled:el.disabled,outer:el.outerHTML,
         workflowPanel:el.closest('[data-console-panel]')?.getAttribute('data-console-panel'),
         workflowPanelHidden:el.closest('[data-console-panel]')?.hidden};
     """, len(choir_buttons))
