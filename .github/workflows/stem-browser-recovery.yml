@@ -105,6 +105,18 @@ jobs:
           print('Stamped release ' + version)
           PY
 
+      - name: Publish a project-path copy at /stem.github.io/
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p stem.github.io
+          rsync -a --delete --exclude='.git' --exclude='stem.github.io/' ./ stem.github.io/
+          test -f stem.github.io/index.html
+          test -f stem.github.io/engineering-room.html
+          test -f stem.github.io/separation.html
+          test -f stem.github.io/api-config.js
+          echo "Prepared project site at /stem.github.io/ with relative assets preserved."
+
       - name: Upload production Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -142,7 +154,7 @@ jobs:
           for attempt in $(seq 1 24); do
             if verify_page "" "Make a new song" "no" &&
                verify_page "engineering-room.html" "engineering-room-mount" "yes" &&
-               verify_page "separation.html" "audio-file" "yes"; then
+               verify_page "separation.html" "audio-file" "yes" &&\n               verify_page "stem.github.io/" "Make a new song" "no" &&\n               verify_page "stem.github.io/engineering-room.html" "engineering-room-mount" "yes" &&\n               verify_page "stem.github.io/separation.html" "audio-file" "yes"; then
               echo "All public STEM pages serve release ${short}."
               exit 0
             fi
@@ -189,7 +201,7 @@ jobs:
       - name: Verify existing cloud projects restore without mutation
         shell: bash
         env:
-          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}engineering-room.html
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_existing_project_recovery.py
