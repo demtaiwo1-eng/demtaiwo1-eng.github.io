@@ -9,6 +9,16 @@
   <title>STEM — Audio Separation</title>
   <link rel="stylesheet" href="styles.css?v=suno-link-import-20261206">
 <style>
+/* Keep this screen focused on the three actions in the production flow. */
+section.separation-library-panel[aria-label="Your saved separations"],
+.service-details,.suno-import-card,.stem-section{display:none!important}
+.separation-account{display:none!important}
+.hero{padding:38px 0 22px}
+.hero h1{font-size:clamp(34px,5vw,48px);line-height:1.08;margin:10px 0}
+.hero .intro{max-width:700px;font-size:15px}
+.workspace{padding:clamp(18px,3vw,30px)}
+#upload-form{display:grid;gap:14px}
+#upload-form .primary{margin-top:0}
 .festival-vocal-upload{margin:22px 0 0;padding:22px;border:1px solid #45617b;border-radius:16px;background:#0d1929}
 .festival-vocal-upload h3{margin:7px 0;font-size:22px}.festival-vocal-upload p{color:var(--muted);font-size:13px;line-height:1.6}
 .festival-vocal-upload label{display:block;margin:16px 0 7px;font-size:13px;font-weight:750}
@@ -55,7 +65,7 @@
 
     <section class="workspace">
       <div class="section-head">
-        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Choose the song you want to split</h2></div>
+        <div><div class="eyebrow">01 / YOUR RECORDING</div><h2>Choose the instrumental you want to split</h2></div>
         <span class="tag">MP3 · WAV · FLAC · M4A · AAC · OGG · ZIP</span>
       </div>
       <p class="server-help" id="server-status" role="status">Checking the secure processing service… You can also open the Engineering Room to work with audio already on your device.</p>
@@ -66,7 +76,7 @@
       <form id="upload-form">
         <label class="dropzone" id="dropzone" for="audio-file">
           <span class="upload-icon">↑</span>
-          <strong>Drop your song or ZIP package here</strong>
+          <strong>Drop your instrumental audio or ZIP package here</strong>
           <span>or browse audio or ZIP files from your device</span>
           <small>Your audio is uploaded to private STEM storage and processed by the free cloud worker. Maximum upload size: 50 MiB per file.</small>
           <input id="audio-file" name="audio" type="file" accept="audio/*,.flac,.m4a,.opus,.zip,application/zip" required>
@@ -114,7 +124,7 @@
         <button class="primary" id="start-separation-later" type="button" hidden>Start separation now <span>→</span></button>
         <a class="download" id="download-link" href="#" hidden>Download complete stem pack <span>↓</span></a>
         <section id="festival-vocal-upload" class="festival-vocal-upload" hidden aria-labelledby="festival-vocal-title">
-          <div class="eyebrow">STEP 2 OF 3 · VOCAL RECORDINGS</div>
+          <div class="eyebrow">STEP 2 OF 3 · THREE VOCALS</div>
           <h3 id="festival-vocal-title">Upload your three vocals together</h3>
           <p>Select the three finished vocal recordings in one selection. STEM will add them to this same production as separate editable tracks.</p>
           <label for="festival-vocal-files">Choose exactly 3 vocal files</label>
@@ -143,7 +153,7 @@
 
     <section class="stem-section">
       <div class="eyebrow">04 / SOURCE SEPARATION</div>
-      <h2>The six parts of your song</h2>
+      <h2>Six instrumental stems</h2>
       <div class="stem-grid">
         <article><b>01</b><strong>Vocals</strong><span>Lead and backing vocal content (may remain blended)</span></article>
         <article><b>02</b><strong>Drums</strong><span>Drum and percussion content</span></article>
@@ -168,7 +178,7 @@
     if(!input||!button||!status)return;
     input.addEventListener('change',()=>{
       const files=Array.from(input.files||[]);
-      const valid=/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+      const valid=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
       let message=files.length+' of 3 vocal files selected.';
       let ok=files.length===3;
       if(files.length!==3)message='Select exactly 3 vocal recordings together.';
