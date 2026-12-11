@@ -1664,7 +1664,7 @@
   }
   async function restorePendingVocalUploads(){
     const input=$('#studio-vocal-files');
-    if(!input)return;
+    if(!input||!importedSeparationJobs.size)return;
     try{
       const files=await new Promise((resolve,reject)=>{
         const request=indexedDB.open('stem-audio-handoff',1);
