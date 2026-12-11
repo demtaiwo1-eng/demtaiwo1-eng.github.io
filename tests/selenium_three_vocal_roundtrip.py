@@ -260,7 +260,14 @@ try:
     driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
     choir_button.click()
-    WebDriverWait(driver, 120).until(lambda d: d.execute_script("return window.STEMStudio.trackCount()") == 10)
+    WebDriverWait(driver, 120).until(lambda d:
+        d.execute_script("return window.STEMStudio.trackCount()") == 10
+        or bool(d.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null"))
+    )
+    composite_error = driver.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null")
+    if composite_error:
+        report["composite_error"] = composite_error
+        raise AssertionError("Vocal composite renderer threw: " + json.dumps(composite_error))
     composite = next((item for item in track_inventory(driver) if item["name"] == "STEM_choir_composite_24bit"), None)
     check("Three vocal takes render to one 24-bit WAV composite", composite is not None and composite["category"] == "vocals" and composite["role"] == "full", composite)
     check("Composite uses all three source vocals", "created from 3 vocal track(s)" in driver.find_element(By.ID, "studio-status").text, driver.find_element(By.ID, "studio-status").text)
@@ -339,6 +346,8 @@ except Exception as exc:
         driver.save_screenshot(str(OUT / "three-vocal-roundtrip-failure.png"))
         report["page_status"] = driver.find_element(By.ID, "studio-status").text
         report["account_status"] = driver.find_element(By.ID, "studio-account-status").text
+        report["composite_error"] = driver.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null")
+        report["browser_console_errors"] = [entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"]
         report["track_inventory"] = track_inventory(driver)
     except Exception:
         pass
