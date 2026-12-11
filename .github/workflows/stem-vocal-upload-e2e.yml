@@ -54,7 +54,7 @@ jobs:
           STEM_API_BASE: https://eixzrtqqosbyyxxbpvjp.supabase.co/functions/v1/stem-api
           STEM_STORAGE_URL: https://eixzrtqqosbyyxxbpvjp.storage.supabase.co
           STEM_SUPABASE_KEY: sb_publishable_g87GblqXdWCxKLbxkI6i6w_Tn_En2sR
-          STEM_BASE_URL: https://demtaiwo1-eng.github.io/
+          STEM_BASE_URL: https://stem-studio-web.onrender.com/
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/stem_real_audio_upload.py
