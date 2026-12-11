@@ -154,7 +154,10 @@ jobs:
           for attempt in $(seq 1 24); do
             if verify_page "" "Make a new song" "no" &&
                verify_page "engineering-room.html" "engineering-room-mount" "yes" &&
-               verify_page "separation.html" "audio-file" "yes" &&\n               verify_page "stem.github.io/" "Make a new song" "no" &&\n               verify_page "stem.github.io/engineering-room.html" "engineering-room-mount" "yes" &&\n               verify_page "stem.github.io/separation.html" "audio-file" "yes"; then
+               verify_page "separation.html" "audio-file" "yes" &&
+               verify_page "stem.github.io/" "Make a new song" "no" &&
+               verify_page "stem.github.io/engineering-room.html" "engineering-room-mount" "yes" &&
+               verify_page "stem.github.io/separation.html" "audio-file" "yes"; then
               echo "All public STEM pages serve release ${short}."
               exit 0
             fi
@@ -186,7 +189,7 @@ jobs:
 
       - name: Audit production landing, Menu sign-in, audio preparation and mobile layout
         env:
-          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/
         run: python tests/selenium_ux_audit.py
 
       - name: Verify read-only recovery credentials are configured
@@ -215,7 +218,7 @@ jobs:
 
       - name: Verify real microphone recording, mixing, mastering and final WAV/MP3 export
         env:
-          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}engineering-room.html
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_record_master_export.py
