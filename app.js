@@ -700,7 +700,7 @@ async function sendStemsToEngineering() {
     if(vocalInput)vocalInput.focus();
     return;
   }
-  const supported=/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+  const supported=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
   if(vocalFiles.some(file=>!supported.test(file.name))){if(vocalStatus)vocalStatus.textContent='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';return;}
   if(vocalFiles.some(file=>file.size>50*1024*1024)){if(vocalStatus)vocalStatus.textContent='Each vocal recording must be 50 MiB or smaller.';return;}
   if(vocalFiles.reduce((sum,file)=>sum+file.size,0)>500*1024*1024){if(vocalStatus)vocalStatus.textContent='The three recordings exceed the 500 MiB total upload limit.';return;}
@@ -712,8 +712,8 @@ async function sendStemsToEngineering() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not retrieve the separated stems.');
     const allFiles = (data.files || []).filter(file => file && file.streamUrl && file.stem);
-    const wavFiles = allFiles.filter(file => /\\.wav$/i.test(String(file.fileName || '')));
-    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\\.mp3$/i.test(String(file.fileName || '')));
+    const wavFiles = allFiles.filter(file => /\.wav$/i.test(String(file.fileName || '')));
+    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\.mp3$/i.test(String(file.fileName || '')));
     if (!files.length) throw new Error('No importable separated stem files were found.');
     const handoff = {type:'STEM_SEPARATION_RESULTS',jobId:id,apiBase,files,studioReport:data.studioReport||null,createdAt:Date.now()};
     try { localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify(handoff)); }
