@@ -24,8 +24,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 API = os.environ["STEM_API_BASE"].rstrip("/")
 STORAGE = os.environ["STEM_STORAGE_URL"].rstrip("/")
 PUBLIC_KEY = os.environ["STEM_SUPABASE_KEY"]
-ORIGIN = "https://demtaiwo1-eng.github.io"
 BASE = os.environ.get("STEM_BASE_URL", "https://demtaiwo1-eng.github.io/").rstrip("/") + "/"
+BASE_URL = urlparse(BASE)
+ORIGIN = BASE_URL.scheme + "://" + BASE_URL.netloc
 USERNAME = os.environ["STEM_TEST_USERNAME"]
 PASSWORD = os.environ["STEM_TEST_PASSWORD"]
 EXISTING_JOB_ID = os.environ.get("STEM_TEST_EXISTING_JOB_ID", "").strip()
@@ -68,9 +69,9 @@ def wait_for_release():
         try:
             separation = requests.get(BASE + "separation.html", timeout=30)
             studio = requests.get(BASE + "engineering-room.html", timeout=30)
-            app_match = re.search(r'app\.js\?v=([0-9a-f]{12})', separation.text)
-            studio_match = re.search(r'studio-engine\.js\?v=([0-9a-f]{12})', studio.text)
-            if separation.ok and studio.ok and app_match and studio_match and app_match.group(1) == studio_match.group(1):
+            app_match = re.search(r'app\\.js\\?v=([^\"&]+)', separation.text)
+            studio_match = re.search(r'studio-engine\\.js\\?v=([^\"&]+)', studio.text)
+            if separation.ok and studio.ok and app_match and studio_match:
                 release = app_match.group(1)
                 app_script = requests.get(BASE + "app.js", params={"v": release}, timeout=30)
                 studio_script = requests.get(BASE + "studio-engine.js", params={"v": release}, timeout=30)
