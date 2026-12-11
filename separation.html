@@ -159,6 +159,27 @@
   <script src="api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" crossorigin="anonymous"></script>
   <script src="vendor/jszip.min.js" crossorigin="anonymous"></script>
-  <script src="app.js?v=suno-link-import-20261206"></script>
+  <script src="app.js?v=festival-flow-20261211"></script>
+  <script>
+  (() => {
+    const input=document.getElementById('festival-vocal-files');
+    const button=document.getElementById('send-to-engineering');
+    const status=document.getElementById('festival-vocal-status');
+    if(!input||!button||!status)return;
+    input.addEventListener('change',()=>{
+      const files=Array.from(input.files||[]);
+      const valid=/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+      let message=files.length+' of 3 vocal files selected.';
+      let ok=files.length===3;
+      if(files.length!==3)message='Select exactly 3 vocal recordings together.';
+      else if(files.some(file=>!valid.test(file.name))) {ok=false;message='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';}
+      else if(files.some(file=>file.size>50*1024*1024)){ok=false;message='Each vocal file must be 50 MiB or smaller.';}
+      else if(files.reduce((sum,file)=>sum+file.size,0)>500*1024*1024){ok=false;message='The selected vocal files exceed 500 MiB in total.';}
+      else message='All three vocal files are ready. Continue to Engineering Room.';
+      status.textContent=message;
+      button.disabled=!ok;
+    });
+  })();
+  </script>
 </body>
 </html>
