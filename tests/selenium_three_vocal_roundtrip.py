@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real Chromium test for three-vocal import, instrumental preservation, playback and cloud round-trip."""
+"""Real Chromium test for three-vocal import, composite render, playback and cloud round-trip."""
 import json
 import math
 import os
