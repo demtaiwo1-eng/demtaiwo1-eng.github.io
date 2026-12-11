@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Browser-to-worker STEM upload, separation, download and Engineering Room E2E test.
 
+This run is configured to verify the alternate Render-hosted frontend.
+
 Uses the public-domain 1911 vocal recording "That Haunting Melody" from the
 Internet Archive collection linked by Wikimedia Commons. The test creates
 and cleans up only its own STEM job.
