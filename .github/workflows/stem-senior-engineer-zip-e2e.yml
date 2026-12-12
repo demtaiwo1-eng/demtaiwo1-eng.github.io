@@ -59,6 +59,12 @@ jobs:
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_three_vocal_roundtrip.py
+      - name: Verify mastering progress, final WAV and MP3 delivery in Chromium
+        env:
+          STEM_BASE_URL: http://127.0.0.1:8765/engineering-room.html
+          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
+          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
+        run: python tests/selenium_record_master_export.py
       - name: Upload three-vocal browser evidence
         if: always()
         uses: actions/upload-artifact@v4
