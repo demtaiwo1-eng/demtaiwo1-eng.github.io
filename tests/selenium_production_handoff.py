@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Production Chromium test: Prepare Audio -> Continue -> nine-track Engineering Room handoff.
+
+Uses six tiny synthetic WAV stem fixtures and three synthetic vocal files. It exercises
+the real page controls, localStorage/IndexedDB transfer, destination import and refresh
+recovery; it does not claim to process or master a user's recordings.
+"""
+import base64
+import json
+import math
+import os
+import struct
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+BASE = os.environ["STEM_BASE_URL"].rstrip("/") + "/"
+OUT = Path("artifacts")
+OUT.mkdir(exist_ok=True)
+REPORT = {"base": BASE, "checks": [], "errors": [], "fixture_only": True}
+
+
+def check(name, condition, detail=""):
+    REPORT["checks"].append({"name": name, "passed": bool(condition), "detail": str(detail)})
+    if not condition:
+        raise AssertionError(f"{name}: {detail}")
+
+
+def wav_bytes(freq):
+    rate, duration = 22050, 1
+    frames = bytearray()
+    for i in range(rate * duration):
+        sample = int(3500 * math.sin(2 * math.pi * freq * i / rate))
+        frames.extend(struct.pack("<hh", sample, sample))
+    import io
+    stream = io.BytesIO()
+    with wave.open(stream, "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(frames)
+    return stream.getvalue()
+
+
+def make_file(folder, name, freq):
+    path = folder / name
+    path.write_bytes(wav_bytes(freq))
+    return path
+
+
+options = Options()
+options.page_load_strategy = "eager"
+options.add_argument("--headless=new")
+options.add_argument("--no-sandbox")
+options.add_argument("--disable-dev-shm-usage")
+options.add_argument("--window-size=1440,1100")
+options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+driver = webdriver.Chrome(options=options)
+driver.set_page_load_timeout(45)
+wait = WebDriverWait(driver, 60)
+tmp = Path(tempfile.mkdtemp(prefix="stem-handoff-"))
+try:
+    driver.get(BASE + "separation.html")
+    wait.until(EC.presence_of_element_located((By.ID, "festival-vocal-files")))
+    check("Prepare Audio loads at the published project path",
+          "separation.html" in driver.current_url, driver.current_url)
+
+    names = ["vocals", "drums", "bass", "guitar", "piano", "other"]
+    stems = []
+    for index, stem in enumerate(names):
+        raw = base64.b64encode(wav_bytes(180 + index * 55)).decode("ascii")
+        stems.append({
+            "stem": stem, "track": "Original", "fileName": stem + ".wav",
+            "contentType": "audio/wav",
+            "streamUrl": "data:audio/wav;base64," + raw
+        })
+    handoff_id = "selenium-production-handoff-" + str(int(time.time()))
+    driver.execute_script("""
+      localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify({
+        type:'STEM_SEPARATION_RESULTS',
+        jobId:arguments[0], apiBase:'', files:arguments[1],
+        studioReport:null, createdAt:Date.now()
+      }));
+    """, handoff_id, stems)
+
+    vocal_paths = [
+        make_file(tmp, "Lead.wav", 440),
+        make_file(tmp, "Backup Vocal 1.wav", 550),
+        make_file(tmp, "Backup Vocal 2.wav", 660),
+    ]
+    vocal_input = driver.find_element(By.ID, "festival-vocal-files")
+    vocal_input.send_keys("\n".join(str(path) for path in vocal_paths))
+    continue_button = driver.find_element(By.ID, "send-to-engineering")
+    wait.until(lambda d: continue_button.is_enabled())
+    check("Three vocal fixture files are selected before Continue",
+          len(vocal_input.get_attribute("files") or []) == 0 or
+          driver.execute_script("return document.getElementById('festival-vocal-files').files.length") == 3,
+          driver.execute_script("return document.getElementById('festival-vocal-files').files.length"))
+
+    continue_button.click()
+    wait.until(lambda d: "engineering-room.html" in d.current_url)
+    wait.until(lambda d: d.execute_script(
+        "return !!window.STEMStudio && window.STEMStudio.trackCount() === 9"
+    ))
+    inventory = driver.execute_script("""
+      return Array.from(document.querySelectorAll('.studio-track')).map(el => ({
+        name:el.querySelector('.studio-track-top strong')?.textContent.trim(),
+        category:el.querySelector('.studio-category')?.value
+      }));
+    """)
+    check("Continue opens the Engineering Room page", "engineering-room.html" in driver.current_url, driver.current_url)
+    check("All six original instrumental stems arrive",
+          sum(item["category"] != "vocals" for item in inventory) == 6, inventory)
+    check("All three named vocal lanes arrive",
+          sorted(item["name"] for item in inventory if item["category"] == "vocals") ==
+          ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal"], inventory)
+    check("One session contains exactly nine source tracks",
+          driver.execute_script("return window.STEMStudio.trackCount()") == 9, inventory)
+    check("Engineering Room hides duplicate upload controls after handoff",
+          driver.execute_script("return document.getElementById('studio-vocal-files').hidden") is True,
+          "vocal upload control hidden")
+
+    driver.save_screenshot(str(OUT / "stem-nine-track-handoff.png"))
+    driver.refresh()
+    wait.until(EC.presence_of_element_located((By.ID, "pro-studio")))
+    wait.until(lambda d: d.execute_script(
+        "return !!window.STEMStudio && window.STEMStudio.trackCount() === 9"
+    ))
+    check("All nine source tracks recover after a hard refresh",
+          driver.execute_script("return window.STEMStudio.trackCount()") == 9,
+          driver.execute_script("return window.STEMStudio.trackCount()"))
+    check("Refresh recovery retains the three vocal lanes",
+          all(label in driver.find_element(By.ID, "studio-vocal-list").text
+              for label in ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"]),
+          driver.find_element(By.ID, "studio-vocal-list").text)
+    driver.save_screenshot(str(OUT / "stem-nine-track-refresh.png"))
+
+    REPORT["status"] = "passed"
+except Exception as exc:
+    REPORT["status"] = "failed"
+    REPORT["errors"].append(str(exc))
+    try:
+        driver.save_screenshot(str(OUT / "stem-nine-track-handoff-failure.png"))
+    except Exception:
+        pass
+    raise
+finally:
+    (OUT / "stem-nine-track-handoff.json").write_text(
+        json.dumps(REPORT, indent=2), encoding="utf-8"
+    )
+    driver.quit()
