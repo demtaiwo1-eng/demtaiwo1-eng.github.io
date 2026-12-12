@@ -274,6 +274,13 @@ try:
           and sorted(pending["vocalListNames"]) == ["Backup Vocal 1","Backup Vocal 2","Lead Vocal"]
           and pending["vocalMutes"] == ["true","true","true"]
           and pending["timelineLanes"] == 6, pending)
+    WebDriverWait(driver, 240).until(lambda d: (
+        'Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
+        or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
+    ))
+    pending_save_status = driver.find_element(By.ID, "studio-status").text
+    check("All nine original files finish the initial private cloud save before editing",
+          "Cloud project saved:" in pending_save_status, pending_save_status)
     verify_playback(driver, "Before vocal placement", 6)
 
     # Use the timeline seek control to place each vocal at a different, non-zero entry point.
