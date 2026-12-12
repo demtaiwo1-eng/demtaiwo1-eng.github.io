@@ -19,7 +19,7 @@ section.separation-library-panel[aria-label="Your saved separations"],
 #upload-form{display:grid;gap:14px}
 #upload-form .primary{margin-top:0}
 #start-separation-later.is-processing,#submit-btn.is-processing{opacity:.48;filter:blur(.45px) grayscale(.65);cursor:not-allowed;pointer-events:none;box-shadow:none;}
-.festival-vocal-slots{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0}.festival-vocal-slots label{display:grid;gap:8px;padding:14px;border:1px solid var(--line,#ddd);border-radius:12px;font-weight:650}.festival-vocal-slots input{max-width:100%;font-weight:400}@media(min-width:700px){.festival-vocal-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}.festival-vocal-upload{margin:22px 0 0;padding:22px;border:1px solid #45617b;border-radius:16px;background:#0d1929}
+.festival-vocal-slots{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0}.festival-vocal-slots label{display:grid;gap:8px;padding:14px;border:1px solid var(--line,#ddd);border-radius:12px;font-weight:650}.festival-vocal-slots input{max-width:100%;font-weight:400}@media(min-width:700px){.festival-vocal-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}.vocal-upload-divider{margin-top:30px}.festival-vocal-upload{margin:12px 0 28px;padding:22px;border:1px solid #45617b;border-radius:16px;background:#0d1929}
 .festival-vocal-upload h3{margin:7px 0;font-size:22px}.festival-vocal-upload p{color:var(--muted);font-size:13px;line-height:1.6}
 .festival-vocal-upload label{display:block;margin:16px 0 7px;font-size:13px;font-weight:750}
 .festival-vocal-upload input{display:block;width:100%;min-height:50px;padding:12px;border:1px dashed #71859f;border-radius:11px;background:#101e30;color:var(--text)}
@@ -99,22 +99,6 @@ section.separation-library-panel[aria-label="Your saved separations"],
         <button class="primary" id="submit-btn" type="submit" disabled>Upload audio <span>→</span></button>
       </form>
 
-      <section id="festival-vocal-upload" class="festival-vocal-upload" aria-labelledby="festival-vocal-title">
-        <div class="eyebrow">ONE UPLOAD · FOUR FILES</div>
-        <h3 id="festival-vocal-title">Select your song and all three vocals together</h3>
-        <p>Choose four audio files in one file-picker window: the original song to separate, the lead vocal, Backup Vocal 1 and Backup Vocal 2. After selecting them, confirm which file belongs to each role below. STEM uploads the song for six-stem separation and carries the three original vocal recordings into the same Engineering Room session.</p>
-        <label for="stem-session-files">Select all four audio files <input id="stem-session-files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple></label>
-        <div class="festival-vocal-slots">
-          <label for="stem-map-song">Song to separate <select id="stem-map-song" disabled><option value="">Choose file…</option></select></label>
-          <label for="stem-map-lead">Lead Vocal <select id="stem-map-lead" disabled><option value="">Choose file…</option></select></label>
-          <label for="stem-map-backup-one">Backup Vocal 1 <select id="stem-map-backup-one" disabled><option value="">Choose file…</option></select></label>
-          <label for="stem-map-backup-two">Backup Vocal 2 <select id="stem-map-backup-two" disabled><option value="">Choose file…</option></select></label>
-        </div>
-        <input id="festival-vocal-files" type="file" accept="audio/*" multiple hidden>
-        <p id="festival-vocal-status" role="status" aria-live="polite">No files selected. Select the song and three vocals together to begin.</p>
-        <button class="primary" id="send-to-engineering" type="button" disabled>Continue to Engineering Room →</button>
-      </section>
-
       <section class="suno-import-card" aria-labelledby="suno-import-heading">
         <div class="suno-import-heading">
           <span class="suno-import-icon" aria-hidden="true">♫</span>
@@ -130,6 +114,26 @@ section.separation-library-panel[aria-label="Your saved separations"],
         </form>
       </section>
 
+      <div class="section-head vocal-upload-divider">
+        <div><div class="eyebrow">NEXT · VOCAL LAYERS</div><h2>Add your three recorded vocals</h2></div>
+        <span class="tag">AFTER SONG UPLOAD</span>
+      </div>
+      <section id="festival-vocal-upload" class="festival-vocal-upload" aria-labelledby="festival-vocal-title">
+        <div class="eyebrow">ONE BATCH · FOUR FILES</div>
+        <h3 id="festival-vocal-title">Add the song and three vocals together</h3>
+        <p>Choose four audio files in one file-picker window: the original song to separate, the lead vocal, Backup Vocal 1 and Backup Vocal 2. After selecting them, confirm which file belongs to each role below. STEM uploads the song for six-stem separation and carries the three original vocal recordings into the same Engineering Room session.</p>
+        <label for="stem-session-files">Select all four audio files <input id="stem-session-files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple></label>
+        <div class="festival-vocal-slots">
+          <label for="stem-map-song">Song to separate <select id="stem-map-song" disabled><option value="">Choose file…</option></select></label>
+          <label for="stem-map-lead">Lead Vocal <select id="stem-map-lead" disabled><option value="">Choose file…</option></select></label>
+          <label for="stem-map-backup-one">Backup Vocal 1 <select id="stem-map-backup-one" disabled><option value="">Choose file…</option></select></label>
+          <label for="stem-map-backup-two">Backup Vocal 2 <select id="stem-map-backup-two" disabled><option value="">Choose file…</option></select></label>
+        </div>
+        <input id="festival-vocal-files" type="file" accept="audio/*" multiple hidden>
+        <p id="festival-vocal-status" role="status" aria-live="polite">No files selected. Select the song and three vocals together to begin.</p>
+        <button class="primary" id="send-to-engineering" type="button" disabled>Continue to Engineering Room →</button>
+      </section>
+
       <div class="job" id="job" hidden aria-live="polite">
         <div class="job-top">
           <div><div class="eyebrow">02 / PROCESSING</div><h3 id="job-title">Preparing your stems</h3></div>
@@ -143,7 +147,7 @@ section.separation-library-panel[aria-label="Your saved separations"],
 
       <div id="results-panel" class="results-panel" hidden aria-live="polite">
         <div class="eyebrow">03 / YOUR RESULTS</div>
-        <h2>Your instrumental stems are ready</h2><p class="server-help">Your three-vocal upload is above, beside the instrumental upload. Continue becomes available when all three vocal files and the separated instrumental stems are ready.</p>
+        <h2>Your instrumental stems are ready</h2><p class="server-help">Your vocal files are kept ready here. Continue becomes available after the song has been separated and all three vocal recordings are assigned.</p>
         <div id="studio-qc-report" class="studio-report studio-server-report" hidden></div>
 
         <section class="studio-mixer" id="studio-mixer" hidden aria-label="Synchronized multitrack stem mixer">
