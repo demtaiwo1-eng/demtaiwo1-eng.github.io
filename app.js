@@ -265,7 +265,7 @@ async function clearStudioUploadHandoff(){
 async function restoreStudioUpload(){
   if(new URLSearchParams(location.search).get('fromStudio')!=='1')return;
   try{
-    const files=await new Promise((resolve,reject)=>{const req=indexedDB.open('stem-audio-handoff',2);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('uploads'))req.result.createObjectStore('uploads');};req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('uploads'))req.result.createObjectStore('uploads');};req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,get=db.transaction('uploads','readonly').objectStore('uploads').get('pending-separation');get.onsuccess=()=>{const value=get.result||[];db.close();resolve(value);};get.onerror=()=>reject(get.error);};});
+    const files=await new Promise((resolve,reject)=>{const req=indexedDB.open('stem-audio-handoff',2);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('uploads'))req.result.createObjectStore('uploads');};req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,get=db.transaction('uploads','readonly').objectStore('uploads').get('pending-separation');get.onsuccess=()=>{const value=get.result||[];db.close();resolve(value);};get.onerror=()=>reject(get.error);};});
     if(!files.length)return;
     const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));fileInput.files=transfer.files;
     showFile(files[0]);selected.textContent=files.length===1?files[0].name+' · ready to separate':files.length+' audio files ready to separate';
