@@ -157,7 +157,7 @@ async function queuePendingUpload(pending){
   if(!response.ok)throw new Error(data.error||'STEM could not queue your uploaded audio.');
   if(!data.id)throw new Error('The upload finished but STEM did not return a saved job.');
   try{sessionStorage.removeItem('stemPendingUpload');}catch(_){}
-  if(startSeparationLater)startSeparationLater.hidden=true;
+  if(startSeparationLater){startSeparationLater.hidden=false;startSeparationLater.disabled=true;startSeparationLater.textContent='Separation started ✓';startSeparationLater.classList.add('is-processing');startSeparationLater.setAttribute('aria-disabled','true');}
   activeJob=data.id;
   rememberCompletedJob(activeJob,pending.name);
   try{localStorage.setItem('stemActiveJob',activeJob);}catch(_){}
@@ -169,7 +169,9 @@ async function queuePendingUpload(pending){
   setProgress(5);
   setMessage(data.message||'Your song is saved to your STEM account and queued for separation.');
   button.disabled=true;
-  button.textContent='Processing in queue…';
+  button.classList.add('is-processing');
+  button.setAttribute('aria-disabled','true');
+  button.textContent='Separation started ✓';
   poll(activeJob);
   loadAccountJobs();
   return data;
