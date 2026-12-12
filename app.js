@@ -20,7 +20,7 @@ function updateAccountUI() {
   if (loginButton) loginButton.hidden = signedIn;
   if (logoutButton) logoutButton.hidden = !signedIn;
   if (loginForm) loginForm.querySelectorAll('label').forEach(label => label.hidden = signedIn);
-  if (button) button.disabled = !jobServiceOnline || isUploading;
+  refreshUploadButtonState();
   if (sunoImportButton) sunoImportButton.disabled = !jobServiceOnline || isUploading;
 }
 if (loginForm) loginForm.addEventListener('submit', async event => {
@@ -75,6 +75,16 @@ const servicePill = $('#service-pill');
 let pollHandle = null;
 let activeJob = null;
 let isUploading = false;
+let audioSelectionValid = false;
+function refreshUploadButtonState() {
+  if (!button) return;
+  const pending = !!readPendingUpload();
+  button.disabled = !jobServiceOnline || isUploading || !audioSelectionValid || pending;
+  button.classList.toggle('is-processing', isUploading);
+  if (!isUploading) button.removeAttribute('aria-disabled');
+}
+document.addEventListener('stem:selection-valid', () => { audioSelectionValid = true; refreshUploadButtonState(); });
+document.addEventListener('stem:selection-invalid', () => { audioSelectionValid = false; refreshUploadButtonState(); });
 let activeSessions = [];
 let resumeCandidate = null;
 let mixerAudioContext = null;
@@ -98,7 +108,7 @@ function setServiceState(online, message) {
   serverStatus.textContent = message;
   servicePill.classList.toggle('is-online', online);
   servicePill.classList.toggle('is-offline', !online);
-  button.disabled = !online || isUploading;
+  refreshUploadButtonState();
   if (sunoImportButton) sunoImportButton.disabled = !online || isUploading;
 }
 
@@ -132,7 +142,7 @@ function renderPendingUpload(pending){
   setProgress(0);
   setMessage('Your audio is stored privately. Start separation now, or return to this tab later. The upload reservation is kept for up to six hours.');
   if(startSeparationLater){startSeparationLater.hidden=false;startSeparationLater.disabled=false;startSeparationLater.textContent='Start separation now →';startSeparationLater.classList.remove('is-processing');startSeparationLater.removeAttribute('aria-disabled');}
-  button.disabled=!jobServiceOnline;button.classList.remove('is-processing');button.removeAttribute('aria-disabled');
+  refreshUploadButtonState();button.classList.remove('is-processing');button.removeAttribute('aria-disabled');
   button.textContent='Upload another audio →';
   return true;
 }
@@ -320,6 +330,7 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
   const create = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', endpoint);
+    xhr.timeout = 60000;
     // Supabase Storage validates the media type on the TUS creation request too.
     // The POST has no body, but must still declare the TUS offset-stream media type.
     xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
@@ -338,6 +349,7 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
       resolve(new URL(location, endpoint).toString());
     };
     xhr.onerror = () => reject(new Error('Network error while opening a resumable private upload.'));
+    xhr.ontimeout = () => reject(new Error('Timed out while opening a private upload. Check your connection and retry.'));
     xhr.send(null);
   });
 
@@ -349,6 +361,7 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
     await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PATCH', create);
+      xhr.timeout = 90000;
       xhr.setRequestHeader('apikey', apiKey);
       xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
       xhr.setRequestHeader('x-signature', signature);
@@ -367,6 +380,7 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
         resolve();
       };
       xhr.onerror = () => reject(new Error('Network error while transferring an audio chunk. Please retry the upload.'));
+      xhr.ontimeout = () => reject(new Error('Audio upload timed out while transferring a chunk. Please retry.'));
       xhr.send(chunk);
     });
   }
@@ -383,7 +397,9 @@ form.addEventListener('submit', event => {
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
   if (file.size > 50 * 1024 * 1024) return showMessage('Choose a file 50 MB or smaller.');
   if (!apiBase) return showMessage('The STEM separation API is not connected.');
+  if (!audioSelectionValid) return showMessage('Select and assign the song plus all three vocals before uploading.');
   isUploading = true;
+  refreshUploadButtonState();
   try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
   activeJob = null;
   const vocalPicker=$('#festival-vocal-files');
@@ -472,6 +488,7 @@ form.addEventListener('submit', event => {
           jobQueued = true;
         } else {
           isUploading = false;
+          refreshUploadButtonState();
           renderPendingUpload(pendingUpload);
           return;
         }
@@ -480,6 +497,7 @@ form.addEventListener('submit', event => {
         try { await apiFetch('/api/jobs/' + encodeURIComponent(uploadSession.id) + '/abort', { method: 'POST' }); } catch (_) {}
       }
       isUploading = false;
+      refreshUploadButtonState();
       if (keepUploadReservation && pendingUpload) {
         renderPendingUpload(pendingUpload);
         $('#job-state').textContent = 'NOT QUEUED';
@@ -491,7 +509,7 @@ form.addEventListener('submit', event => {
         $('#job-title').textContent = 'Audio upload did not finish';
         $('#upload-stage').textContent = error.message + ' Your audio was not queued; choose the file and retry.';
         $('#job-state').textContent = 'ERROR';
-        button.disabled = !jobServiceOnline;
+        refreshUploadButtonState();
         button.innerHTML = 'Retry upload <span>→</span>';
       }
     }
