@@ -179,7 +179,7 @@ section.separation-library-panel[aria-label="Your saved separations"],
     const maxFile=50*1024*1024,maxBatch=500*1024*1024;
     const validate=()=>{
       const files=Array.from(input.files||[]);
-      const valid=/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+      const valid=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
       let message=files.length+' of 3 vocal files selected.',ok=files.length===3;
       if(files.length!==3)message='Select exactly 3 vocal recordings together.';
       else if(files.some(file=>!valid.test(file.name))){ok=false;message='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';}
