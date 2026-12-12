@@ -202,18 +202,26 @@
     // Delegate choir/chorus actions from the studio host. The control can be
     // re-rendered as the vocal console refreshes; host delegation keeps the
     // action wired to the currently visible button without relying on a stale node.
-    host.addEventListener('click',event=>{
-      const compositeButton=event.target instanceof Element
-        ? event.target.closest('#studio-build-choir, #studio-build-chorus') : null;
-      if(!compositeButton||!host.contains(compositeButton))return;
+    // Capture composite actions at document level so clicks remain wired
+    // even when the studio panels are re-parented during workflow navigation.
+    document.addEventListener('click',event=>{
+      const target=event.target;
+      const compositeButton=target&&typeof target.closest==='function'
+        ? target.closest('#studio-build-choir, #studio-build-chorus') : null;
+      if(!compositeButton||!document.documentElement.contains(compositeButton))return;
       event.preventDefault();
+      event.stopPropagation();
       if(compositeButton.disabled||compositeButton.dataset.stemCompositeRunning==='true')return;
       const kind=compositeButton.id==='studio-build-choir'?'choir':'chorus';
       compositeButton.dataset.stemCompositeRunning='true';
+      compositeButton.setAttribute('aria-busy','true');
       window.__STEM_COMPOSITE_CLICKED=kind;
       window.__STEM_COMPOSITE_STARTED_AT=Date.now();
-      void buildVocalComposite(kind).finally(()=>{compositeButton.dataset.stemCompositeRunning='false';});
-    });
+      void buildVocalComposite(kind).finally(()=>{
+        compositeButton.dataset.stemCompositeRunning='false';
+        compositeButton.removeAttribute('aria-busy');
+      });
+    },true);
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
     $('#studio-mic-refresh').addEventListener('click',refreshRecordingDevices);
