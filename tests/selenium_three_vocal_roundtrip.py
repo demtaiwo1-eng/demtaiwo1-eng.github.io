@@ -268,12 +268,15 @@ try:
           'Cloud project saved:' in save_status, save_status)
     # Reacquire after the cloud autosave: asynchronous rendering may replace DOM nodes.
     choir_button = driver.find_element(By.ID, "studio-build-choir")
-    driver.execute_script("arguments[0].scrollIntoView({block:'end',inline:'nearest'});", choir_button)
+    # Center the target in the actual viewport. block=end put it close to the
+    # headless viewport's lower edge, where WebDriver's pointer can be clipped.
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'center'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: d.find_element(By.ID, "studio-build-choir").is_displayed() and d.find_element(By.ID, "studio-build-choir").is_enabled())
     choir_button = driver.find_element(By.ID, "studio-build-choir")
-    # Record the complete native pointer/mouse sequence at document capture,
-    # button capture and button bubble. Use a real WebDriver pointer interaction,
-    # not HTMLElement.click(), so browser hit testing and event delivery are exercised.
+    # Record every native pointer/mouse event at document capture and, when the
+    # event targets the button, at button capture and bubble. Keep document events
+    # even when the target is elsewhere so a missed hit test is distinguishable
+    # from a broken button binding.
     report["composite_click_probe"] = driver.execute_script("""
       const button=document.getElementById('studio-build-choir');
       const types=['pointermove','pointerdown','pointerup','mousedown','mouseup','click'];
@@ -281,28 +284,31 @@ try:
         connected:!!button?.isConnected};
       const record=(phase,type,e)=>window.__STEM_TEST_CLICK_PROBE.events.push({
         phase,type,targetId:e.target?.id||'',targetTag:e.target?.tagName||'',
+        targetClosestButton:!!e.target?.closest?.('#studio-build-choir'),
         pointerType:e.pointerType||null,button:e.button??null,isTrusted:e.isTrusted,
-        timeStamp:e.timeStamp
+        clientX:e.clientX??null,clientY:e.clientY??null,timeStamp:e.timeStamp
       });
       types.forEach(type=>{
-        document.addEventListener(type,e=>{
-          if(e.target?.closest?.('#studio-build-choir'))record('document-capture',type,e);
-        },true);
+        document.addEventListener(type,e=>record('document-capture',type,e),true);
         button?.addEventListener(type,e=>record('button-capture',type,e),true);
         button?.addEventListener(type,e=>record('button-bubble',type,e),false);
       });
       const r=button?.getBoundingClientRect();
-      const hit=r?document.elementFromPoint(r.left+r.width/2,r.top+r.height/2):null;
+      const cx=r?r.left+r.width/2:0,cy=r?r.top+r.height/2:0;
+      const hit=r?document.elementFromPoint(cx,cy):null;
       return {handlerReady:window.__STEM_TEST_CLICK_PROBE.handlerReady,connected:window.__STEM_TEST_CLICK_PROBE.connected,
+        viewport:{width:innerWidth,height:innerHeight,scrollY},
         pointerEvents:button?getComputedStyle(button).pointerEvents:null,
         hitTarget:hit?{tag:hit.tagName,id:hit.id,cls:String(hit.className||'')}:null,
         hitIsButton:!!(hit&&button&&(hit===button||button.contains(hit))),
-        rect:r?{x:r.x,y:r.y,width:r.width,height:r.height}:null,
+        rect:r?{x:r.x,y:r.y,width:r.width,height:r.height,centerX:cx,centerY:cy}:null,
         scriptSources:Array.from(document.scripts).map(s=>s.src).filter(s=>s.includes('studio-engine'))};
     """)
-    # ActionChains moves the actual Chromium pointer onto the control and performs
-    # a native mouse click. Capture the sequence even if the app handler fails.
-    ActionChains(driver).move_to_element(choir_button).pause(0.15).click().perform()
+    # Move first, inspect that independent pointermove, then issue a separate
+    # native WebDriver mouse click. Both actions use Chromium's real input path.
+    ActionChains(driver).move_to_element(choir_button).pause(0.2).perform()
+    report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
+    ActionChains(driver).click().perform()
     report["composite_click_probe"]["afterClick"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
