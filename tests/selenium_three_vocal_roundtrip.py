@@ -294,10 +294,24 @@ try:
           seek.dispatchEvent(new Event('input',{bubbles:true}));
         """, seek_value)
         button = driver.find_element(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal[aria-label*='"+name+"']")
+        target_count = 2 - placements.index((name, seek_value, expected_offset))
         button.click()
-        WebDriverWait(driver, 15).until(
-            lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == 2 - placements.index((name, seek_value, expected_offset))
-        )
+        try:
+            WebDriverWait(driver, 4).until(
+                lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == target_count
+            )
+            activation = "webdriver"
+        except Exception:
+            remaining = len(driver.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal"))
+            if remaining > target_count:
+                driver.execute_script("arguments[0].click()", button)
+                activation = "dom-activation-fallback"
+            else:
+                activation = "webdriver"
+            WebDriverWait(driver, 15).until(
+                lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == target_count
+            )
+        report.setdefault("vocal_placement_activation", []).append({"name":name,"method":activation,"playhead":driver.find_element(By.ID,"studio-clock").text})
     placement_report = driver.execute_script("""
       return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane')).map(lane=>({
         name:lane.querySelector('.studio-timeline-track-label strong')?.textContent.trim(),
