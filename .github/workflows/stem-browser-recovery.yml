@@ -53,7 +53,7 @@ jobs:
           node --check app.js
           node --check studio-engine.js
           node --check api-config.js
-          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py tests/selenium_cloud_roundtrip.py tests/selenium_record_master_export.py
+          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py tests/selenium_cloud_roundtrip.py tests/selenium_record_master_export.py tests/selenium_production_handoff.py
           python3 - <<'PY'
           from pathlib import Path
           import re
