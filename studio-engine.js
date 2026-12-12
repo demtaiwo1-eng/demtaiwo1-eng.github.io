@@ -1787,7 +1787,7 @@
   // same-origin handoff so a same-tab return from separation.html does not lose
   // the newly generated tracks. Signed stream URLs last one hour.
   const resumeProjectId=null;
-  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,settings,setEngineeringGate,setAudioOutputDevice:applyAudioOutputDevice};
+  window.STEMStudio={addStemTracks,importSeparationResults,trackCount:()=>tracks.length,trackSummary:()=>tracks.map(track=>({name:track.name,category:track.category,role:track.role,offset:Number(track.offset)||0,duration:Number.isFinite(track.audio?.duration)?track.audio.duration:null,readyState:track.audio?.readyState??0})),settings,setEngineeringGate,setAudioOutputDevice:applyAudioOutputDevice};
   try{
     const raw=localStorage.getItem('stemPendingSeparationHandoff');
     if(raw){
