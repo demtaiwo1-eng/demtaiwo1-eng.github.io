@@ -145,7 +145,7 @@ try:
     continue_button = driver.find_element(By.ID, "send-to-engineering")
     wait.until(lambda d: continue_button.is_enabled())
     check("Continue unlocks after real production separation with all three prerecorded vocals assigned",
-          driver.execute_script("return document.getElementById('festival-vocal-files').files.length === 3 and document.getElementById('festival-vocal-files').dataset.stemsReady === 'true'"),
+          driver.execute_script("return document.getElementById('festival-vocal-files').files.length === 3 && document.getElementById('festival-vocal-files').dataset.stemsReady === 'true'"),
           driver.find_element(By.ID, "festival-vocal-status").text)
 
     # Keep the authenticated in-memory session long enough for the real results
