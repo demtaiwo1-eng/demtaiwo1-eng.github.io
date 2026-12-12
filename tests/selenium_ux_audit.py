@@ -143,8 +143,19 @@ try:
     check("four selected files map to one song and three separate vocals",
           mapped["sourceCount"] == 1 and mapped["sourceName"] == "Song.wav" and mapped["vocalCount"] == 3 and mapped["vocalNames"] == ["Lead.wav","Backup1.wav","Backup2.wav"] and len(set(mapped["assignments"])) == 4,
           mapped)
+    readiness = driver.execute_script("""
+      return {
+        disabled:document.getElementById('submit-btn').disabled,
+        serviceStatus:document.getElementById('server-status').innerText,
+        servicePill:document.getElementById('service-pill').innerText,
+        sourceFiles:document.getElementById('audio-file').files.length,
+        vocalFiles:document.getElementById('festival-vocal-files').files.length,
+        pendingUpload:sessionStorage.getItem('stemPendingUpload'),
+        selectedFiles:document.getElementById('stem-session-files').files.length
+      };
+    """)
     check("song upload control is ready after four-file assignment",
-          upload_button.is_enabled() and driver.find_element(By.ID,"audio-file").get_attribute("type") == "file")
+          upload_button.is_enabled() and driver.find_element(By.ID,"audio-file").get_attribute("type") == "file", readiness)
     continue_button = driver.find_element(By.ID, "send-to-engineering")
     check("Continue remains locked until instrumental separation is ready",
           not continue_button.is_enabled() and continue_button.get_attribute("disabled") is not None)
