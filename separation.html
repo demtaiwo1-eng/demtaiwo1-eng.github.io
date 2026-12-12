@@ -192,7 +192,7 @@ section.separation-library-panel[aria-label="Your saved separations"],
     ];
     if(!picker||!source||!combined||!button||!status)return;
     const maxFile=50*1024*1024,maxBatch=500*1024*1024;
-    const supported=/\\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+    const supported=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
     const assign=()=>{
       const files=Array.from(picker.files||[]);
       button.disabled=true;
