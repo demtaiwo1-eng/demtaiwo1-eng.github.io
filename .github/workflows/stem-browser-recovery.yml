@@ -225,7 +225,7 @@ jobs:
           STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
-        run: python tests/selenium_three_vocal_roundtrip.py
+        run: xvfb-run -a python tests/selenium_three_vocal_roundtrip.py
 
       - name: Verify synthetic microphone recording, mixing, mastering and final WAV/MP3 export
         env:
