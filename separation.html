@@ -188,7 +188,10 @@ section.separation-library-panel[aria-label="Your saved separations"],
     if(!picker||!source||!combined||!button||!status)return;
     const maxFile=50*1024*1024,maxBatch=500*1024*1024;
     const supported=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+    const markInvalid=()=>document.dispatchEvent(new Event('stem:selection-invalid'));
+    const markValid=()=>document.dispatchEvent(new Event('stem:selection-valid'));
     const assign=()=>{
+      markInvalid();
       const files=Array.from(picker.files||[]);
       button.disabled=true;
       if(files.length!==4){status.textContent=files.length+' of 4 files selected. Select the song plus all three vocals in the same file-picker window.';roles.forEach(role=>{const el=document.getElementById(role.id);el.disabled=true;el.innerHTML='<option value="">Choose file…</option>';});source.value='';combined.value='';return;}
@@ -208,7 +211,7 @@ section.separation-library-panel[aria-label="Your saved separations"],
       const files=Array.from(picker.files||[]);
       const indexes=roles.map(role=>document.getElementById(role.id).value);
       const valid=files.length===4&&indexes.every(value=>value!=='')&&new Set(indexes).size===4;
-      if(!valid){status.textContent='Assign each of the four different files to the song, lead vocal and two backup vocal roles.';button.disabled=true;return;}
+      if(!valid){markInvalid();status.textContent='Assign each of the four different files to the song, lead vocal and two backup vocal roles.';button.disabled=true;return;}
       try{
         const sourceTransfer=new DataTransfer();sourceTransfer.items.add(files[Number(indexes[0])]);source.files=sourceTransfer.files;
         const vocalTransfer=new DataTransfer();indexes.slice(1).forEach(value=>vocalTransfer.items.add(files[Number(value)]));combined.files=vocalTransfer.files;
@@ -217,7 +220,8 @@ section.separation-library-panel[aria-label="Your saved separations"],
         status.textContent='All four files are assigned: '+roles.map((role,i)=>role.name+' — '+files[Number(indexes[i])].name).join(' · ')+'. Upload the song above to start separation; your three vocals will be held for the Engineering Room handoff.';
         button.disabled=true;
         combined.dataset.stemsReady='false';
-      }catch(error){status.textContent='This browser could not prepare the four files. Please use an up-to-date version of Firefox or Chrome.';button.disabled=true;}
+        markValid();
+      }catch(error){markInvalid();status.textContent='This browser could not prepare the four files. Please use an up-to-date version of Firefox or Chrome.';button.disabled=true;}
     };
     picker.addEventListener('change',assign);
     roles.forEach(role=>document.getElementById(role.id).addEventListener('change',apply));
