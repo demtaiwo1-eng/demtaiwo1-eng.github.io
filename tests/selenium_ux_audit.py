@@ -211,7 +211,12 @@ try:
     driver.refresh()
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     wait.until(lambda d: "Checking" not in d.find_element(By.ID, "server-status").text)
-    driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
+    session_picker = driver.find_element(By.ID, "stem-session-files")
+    session_picker.send_keys("\n".join(str(path) for path in fixture_paths))
+    wait.until(lambda d: d.execute_script("return document.getElementById('stem-session-files').files.length") == 4)
+    check("Chromium has all four selected audio files",
+          driver.execute_script("return document.getElementById('stem-session-files').files.length") == 4,
+          driver.execute_script("return Array.from(document.getElementById('stem-session-files').files).map(f => f.name)"))
     wait.until(lambda d: d.find_element(By.ID, "submit-btn").is_enabled())
     upload_button = driver.find_element(By.ID, "submit-btn")
     check("production upload button is clickable after four-file assignment",
