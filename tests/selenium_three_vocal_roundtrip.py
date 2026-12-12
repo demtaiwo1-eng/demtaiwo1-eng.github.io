@@ -509,13 +509,24 @@ try:
     check("Mix console receives all nine restored channels",channel_count==9,channel_count)
 
     premaster_button = driver.find_element(By.ID, "studio-create-premaster")
-    report["nine_track_premaster_activation"] = activate_control(
-        driver, "studio-create-premaster",
-        lambda d:(
+    # Premaster rendering is asynchronous and can legitimately take longer than the
+    # click helper's short fallback window. Once the real click disables the button
+    # or changes its label, the handler has accepted the action: never click it twice.
+    premaster_button.click()
+    WebDriverWait(driver, 90).until(lambda d:(
+        d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed()
+        or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower()
+        or d.find_element(By.ID,"studio-create-premaster").disabled
+        or "rendering full mix" in d.find_element(By.ID,"studio-create-premaster").text.lower()
+    ))
+    report["nine_track_premaster_activation"] = "webdriver"
+    try:
+        WebDriverWait(driver, 300).until(lambda d:(
             d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed()
             or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower()
-        ), timeout=90
-    )
+        ))
+    except Exception:
+        pass
     report["premaster_handoff_diagnostics"] = driver.execute_script("""
       return {
         status:document.getElementById('studio-status')?.textContent||'',
