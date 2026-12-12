@@ -240,21 +240,23 @@ try:
           click_state)
     driver.save_screenshot(str(OUT / "stem-upload-click-result.png"))
     driver.save_screenshot(str(OUT / "stem-upload-click-result.png"))
-    upload_result = driver.execute_script("""
+    # The signed-out handler must return before any upload reservation or
+    # storage request. The initial job-state/stage labels are unrelated page
+    # defaults, so do not assert that they become an ERROR response.
+    signed_out_state = driver.execute_script("""
+      const button=document.getElementById('submit-btn');
       return {
-        state:document.getElementById('job-state').innerText,
-        stage:document.getElementById('upload-stage').innerText,
-        disabled:document.getElementById('submit-btn').disabled,
-        processing:document.getElementById('submit-btn').classList.contains('is-processing'),
-        buttonLabel:document.getElementById('submit-btn').innerText
+        disabled:button.disabled,
+        processing:button.classList.contains('is-processing'),
+        label:button.innerText,
+        progressVisible:!document.getElementById('upload-progress').hidden,
+        accountStatus:document.getElementById('separation-account-status').innerText
       };
     """)
-    check("invalid production session is rejected without leaving a stuck busy button",
-          upload_result["state"] == "ERROR" and not upload_result["processing"] and not upload_result["disabled"],
-          upload_result)
-    check("upload failure explains the server rejection and allows retry",
-          any(word in upload_result["stage"].lower() for word in ["unauthorized", "invalid", "token", "sign in", "authentication", "session"]),
-          upload_result)
+    check("signed-out request leaves upload idle and retryable",
+          not signed_out_state["processing"] and not signed_out_state["progressVisible"] and
+          not signed_out_state["disabled"] and "sign in" in signed_out_state["accountStatus"].lower(),
+          signed_out_state)
     driver.execute_script("""
       sessionStorage.removeItem('stemSeparationToken');
       sessionStorage.removeItem('stemSeparationAccount');
