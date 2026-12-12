@@ -106,7 +106,6 @@ def verify_playback(driver, stage, expected_count=9):
 
 options = Options()
 options.page_load_strategy = "eager"
-options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
 # This test runs on the official Pages origin. Keep Chromium's normal security policy
