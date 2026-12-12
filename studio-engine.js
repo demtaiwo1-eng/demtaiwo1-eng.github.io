@@ -1576,7 +1576,7 @@
         $('.studio-vocal-fx',track.element).hidden=track.category!=='vocals';
         $('.studio-export-dry',track.element).hidden=track.category!=='vocals';
         if(track.category==='vocals'&&track.placementPending)addVocalPlacementControl(track);
-        $('[data-p]',track.element).forEach(input=>{
+        $$('[data-p]',track.element).forEach(input=>{
           if(Number.isFinite(Number(track[input.dataset.p]))){
             input.value=track[input.dataset.p];
             input.dispatchEvent(new Event('input'));
