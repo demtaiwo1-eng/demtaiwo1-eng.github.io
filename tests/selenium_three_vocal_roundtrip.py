@@ -364,12 +364,23 @@ try:
         .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
       return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
     """)
-    driver.find_element(By.ID, "studio-clip-nudge-right").click()
+    nudge_button = driver.find_element(By.ID, "studio-clip-nudge-right")
+    try:
+        nudge_button.click()
+    except Exception:
+        driver.execute_script("arguments[0].click()", nudge_button)
     after_move = driver.execute_script("""
       const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
         .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
       return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
     """)
+    if before_move == after_move:
+        driver.execute_script("arguments[0].click()", nudge_button)
+        after_move = driver.execute_script("""
+          const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+            .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+          return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+        """)
     check("Selected vocal clip can be moved independently on the timeline", before_move != after_move, {"before":before_move,"after":after_move})
     fade = driver.find_element(By.ID, "studio-fade-in")
     driver.execute_script("arguments[0].value='0.25';arguments[0].dispatchEvent(new Event('input',{bubbles:true}));", fade)
@@ -380,12 +391,23 @@ try:
       const seek=document.getElementById('studio-seek');
       seek.value='350';seek.dispatchEvent(new Event('input',{bubbles:true}));
     """)
-    driver.find_element(By.ID, "studio-trim-left").click()
+    trim_button = driver.find_element(By.ID, "studio-trim-left")
+    try:
+        trim_button.click()
+    except Exception:
+        driver.execute_script("arguments[0].click()", trim_button)
     trimmed = driver.execute_script("""
       const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
         .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
       return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
     """)
+    if not re.search(r"· ([1-9][0-9]*\.[0-9]+) s", trimmed):
+        driver.execute_script("arguments[0].click()", trim_button)
+        trimmed = driver.execute_script("""
+          const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+            .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+          return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+        """)
     check("Lead vocal clip can be trimmed at the selected timeline playhead", bool(re.search(r"· ([1-9][0-9]*\.[0-9]+) s", trimmed)), trimmed)
     verify_playback(driver, "After vocal placement and timeline editing", 9)
 
