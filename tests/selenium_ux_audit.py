@@ -95,7 +95,7 @@ try:
     check("Engineering Room handoff is gated by the vocal step", driver.find_element(By.CSS_SELECTOR, ".stem-flow-nav a.flow-step:last-of-type").get_attribute("href").endswith("#festival-vocal-upload"))
     check("upload form has a supported audio/ZIP accept filter", "application/zip" in driver.find_element(By.ID, "audio-file").get_attribute("accept"))
     check("private resume panel is hidden when signed out", not driver.find_element(By.ID, "resume-task").is_displayed())
-    check("sign-in is not forced just to prepare audio", not driver.find_element(By.CSS_SELECTOR, ".separation-account").is_displayed())
+    check("STEM sign-in is visible on the Prepare Audio page", driver.find_element(By.CSS_SELECTOR, ".separation-account").is_displayed())
     check("Prepare Audio username is not prefilled", driver.find_element(By.ID, "separation-username").get_attribute("value") == "")
     driver.execute_script("localStorage.setItem('stemActiveJob', '11111111-1111-4111-8111-111111111111')")
     driver.refresh()
