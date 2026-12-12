@@ -160,6 +160,9 @@ try:
           summary)
     check("One Engineering Room session contains exactly nine tracks",
           len(summary) == 9, summary)
+    check("Engineering Room advances directly to the mixing step",
+          driver.execute_script("return document.querySelector('[data-workflow-step=\\\"mix\\\"]').classList.contains('is-current')"),
+          driver.find_element(By.ID, "studio-guide").text)
     check("All nine source tracks have playable audio metadata",
           all(row["readyState"] >= 1 and row["duration"] > 0 for row in summary), summary)
     check("All nine source tracks begin aligned at zero",
