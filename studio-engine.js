@@ -134,15 +134,13 @@
       event.preventDefault();
       stopVocalRecording();
     });
-    // Delegate composite actions from the stable studio host. The vocal panels
-    // can be refreshed while autosave/restore updates track markup, so a listener
-    // on the original button node is not sufficient for the production lifecycle.
-    host.addEventListener('click',event=>{
-      const button=event.target instanceof Element?event.target.closest('#studio-build-choir, #studio-build-chorus'):null;
-      if(!button||!host.contains(button))return;
-      event.preventDefault();
+    // Bind the composite action directly to both controls after the studio
+    // markup is mounted. Also keep a document-capture fallback so the action
+    // survives panel re-parenting and any future studio-shell refresh.
+    const runCompositeFromControl=(button,event)=>{
+      if(!button||button.disabled||button.dataset.stemCompositeRunning==='true')return;
+      event?.preventDefault();
       const kind=button.id==='studio-build-choir'?'choir':'chorus';
-      if(button.disabled||button.dataset.stemCompositeRunning==='true')return;
       button.dataset.stemCompositeRunning='true';
       button.setAttribute('aria-busy','true');
       window.__STEM_COMPOSITE_CLICKED=kind;
@@ -154,6 +152,15 @@
         button.dataset.stemCompositeRunning='false';
         button.removeAttribute('aria-busy');
       });
+    };
+    window.__STEM_COMPOSITE_HANDLER_READY=true;
+    ['choir','chorus'].forEach(kind=>{
+      const button=$('#studio-build-'+kind,host);
+      if(button)button.addEventListener('click',event=>runCompositeFromControl(button,event));
+    });
+    document.addEventListener('click',event=>{
+      const button=event.target instanceof Element?event.target.closest('#studio-build-choir, #studio-build-chorus'):null;
+      if(button&&host.contains(button)&&button.dataset.stemCompositeRunning!=='true')runCompositeFromControl(button,event);
     },true);
     host.addEventListener('click',event=>{
       const control=event.target instanceof Element?event.target.closest('.studio-console-tab, .studio-workflow-step'):null;
