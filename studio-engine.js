@@ -1695,6 +1695,9 @@
         if(completedProductionHandoff && tracks.length===9){
           const host=$('#pro-studio');
           if(host)host.dataset.productionHandoff='complete';
+          completedStages.instruments=true;completedStages.vocals=true;sessionName='Festival production';
+          const projectName=$('#studio-name');if(projectName)projectName.value='Festival production';
+          updateWorkflowProgress();
           const title=$('.pro-studio-head h2');if(title)title.textContent='Your festival production';
           const intro=$('.pro-studio-head p');if(intro)intro.textContent='Your six original instrumental stems and three vocal recordings are together in one session. You do not need to upload them again.';
           const banner=$('.studio-beginner-banner');if(banner){const strong=$('strong',banner),copy=$('p',banner);if(strong)strong.textContent='All 9 source tracks are ready.';if(copy)copy.textContent='Your six instrumentals and three vocals have been carried into this Engineering Room. Continue with arrangement, mixing and mastering—no re-upload is needed.';}
