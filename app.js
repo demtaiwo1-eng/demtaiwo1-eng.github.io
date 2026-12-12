@@ -1471,6 +1471,13 @@ async function loadResults(id) {
   if(vocalInput){
     vocalInput.dataset.stemsReady='true';
     document.dispatchEvent(new Event('stem:instrumentals-ready'));
+    const vocalFiles=Array.from(vocalInput.files||[]);
+    const vocalPanel=$('#festival-vocal-results'),vocalList=$('#festival-vocal-results-list');
+    if(vocalPanel&&vocalList){
+      vocalList.replaceChildren();
+      vocalFiles.forEach((file,index)=>{const item=document.createElement('li');item.textContent=(index===0?'Lead Vocal':index===1?'Backup Vocal 1':'Backup Vocal 2')+' · '+file.name+' · '+(file.size/1048576).toFixed(1)+' MB';vocalList.append(item);});
+      vocalPanel.hidden=vocalFiles.length!==3;
+    }
   }
   if (!mixer.hidden) {
     const label = activeSessions.length === 1 ? '1 session loaded' : activeSessions.length + ' sessions loaded';
