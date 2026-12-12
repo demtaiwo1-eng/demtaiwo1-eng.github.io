@@ -109,7 +109,14 @@ try:
         type:'STEM_SEPARATION_RESULTS',
         jobId:'selenium-vocal-handoff-check',
         createdAt:Date.now(),
-        files:[{stem:'drums',track:'Handoff test instrumental',streamUrl:'https://example.com/handoff-test.wav',fileName:'drums.wav'}]
+        files:[
+          {stem:'vocals',track:'Original',streamUrl:'https://example.com/vocals.wav',fileName:'vocals.wav'},
+          {stem:'drums',track:'Original',streamUrl:'https://example.com/drums.wav',fileName:'drums.wav'},
+          {stem:'bass',track:'Original',streamUrl:'https://example.com/bass.wav',fileName:'bass.wav'},
+          {stem:'guitar',track:'Original',streamUrl:'https://example.com/guitar.wav',fileName:'guitar.wav'},
+          {stem:'piano',track:'Original',streamUrl:'https://example.com/piano.wav',fileName:'piano.wav'},
+          {stem:'other',track:'Original',streamUrl:'https://example.com/other.wav',fileName:'other.wav'}
+        ]
       }));
       document.getElementById('results-panel').hidden=false;
       document.getElementById('festival-vocal-upload').hidden=false;
@@ -129,7 +136,7 @@ try:
     wait.until(lambda d: "engineering-room.html" in d.current_url)
     wait.until(lambda d: all(label in d.find_element(By.ID,"studio-vocal-list").text for label in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]))
     check("all three vocal files transfer into Engineering Room", all(label in driver.find_element(By.ID,"studio-vocal-list").text for label in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]), driver.find_element(By.ID,"studio-vocal-list").text)
-    check("instrumental handoff remains in the same Engineering Room session", driver.execute_script("return window.STEMStudio && window.STEMStudio.trackCount()") == 4)
+    check("six original instrumental stems plus three vocal files arrive as nine source tracks", driver.execute_script("return window.STEMStudio && window.STEMStudio.trackCount()") == 9, str(driver.execute_script("return window.STEMStudio && window.STEMStudio.trackCount()")) )
     driver.get(BASE + "separation.html")
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     driver.save_screenshot(str(OUT / "stem-separation-desktop.png"))
