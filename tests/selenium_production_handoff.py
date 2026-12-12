@@ -122,7 +122,11 @@ try:
     wait.until(lambda d: d.execute_script(
         "return !!window.STEMStudio && window.STEMStudio.trackCount() === 9"
     ))
+    wait.until(lambda d: d.execute_script(
+        "const rows=window.STEMStudio.trackSummary(); return rows.length===9 && rows.every(row=>row.readyState>=1 && row.duration>0)"
+    ))
     inventory = track_inventory(driver)
+    summary = driver.execute_script("return window.STEMStudio.trackSummary()")
     expected = [
         "Original — vocals", "Original — drums", "Original — bass",
         "Original — guitar", "Original — piano", "Original — other",
@@ -137,8 +141,10 @@ try:
     check("Exactly nine editable tracks share one session",
           len(inventory) == 9 and driver.execute_script("return window.STEMStudio.trackCount()") == 9,
           inventory)
+    check("All nine audio files have loaded playable metadata",
+          all(row["readyState"] >= 1 and row["duration"] > 0 for row in summary), summary)
     check("All nine source tracks start aligned at timeline zero",
-          all(item["offset"] in ("0", "0.0", 0, None) for item in inventory), inventory)
+          all(row["offset"] == 0 for row in summary), summary)
     check("Engineering Room suppresses duplicate upload controls",
           driver.execute_script("""
             const input = document.getElementById('studio-vocal-files');
@@ -169,12 +175,21 @@ try:
     wait.until(lambda d: d.execute_script(
         "return !!window.STEMStudio && window.STEMStudio.trackCount() === 9"
     ))
+    wait.until(lambda d: d.execute_script(
+        "const rows=window.STEMStudio.trackSummary(); return rows.length===9 && rows.every(row=>row.readyState>=1 && row.duration>0)"
+    ))
     restored = track_inventory(driver)
+    restored_summary = driver.execute_script("return window.STEMStudio.trackSummary()")
     check("Hard refresh restores all nine source tracks",
           len(restored) == 9 and driver.execute_script("return window.STEMStudio.trackCount()") == 9,
           restored)
     check("Hard refresh restores all three vocal names",
           all(name in [item["name"] for item in restored] for name in expected[6:]), restored)
+    check("Hard refresh restores playable audio metadata for all nine tracks",
+          all(row["readyState"] >= 1 and row["duration"] > 0 for row in restored_summary),
+          restored_summary)
+    check("Hard refresh preserves alignment for all nine tracks",
+          all(row["offset"] == 0 for row in restored_summary), restored_summary)
     check("Hard refresh does not duplicate any of the nine tracks",
           len([item["name"] for item in restored]) == len(set(item["name"] for item in restored)),
           restored)
