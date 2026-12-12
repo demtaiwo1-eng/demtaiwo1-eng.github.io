@@ -315,6 +315,10 @@ try:
                 lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == target_count
             )
         report.setdefault("vocal_placement_activation", []).append({"name":name,"method":activation,"playhead":driver.find_element(By.ID,"studio-clock").text})
+    WebDriverWait(driver, 60).until(lambda d: (
+        'Uploading private project audio' in d.find_element(By.ID, 'studio-status').text
+        or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
+    ))
     WebDriverWait(driver, 300).until(lambda d: (
         ('Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
          and '9 audio file(s)' in d.find_element(By.ID, 'studio-status').text)
