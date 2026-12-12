@@ -675,6 +675,22 @@
     });
     return assignments.filter(item=>item.slotIndex>=0).map(item=>({...item,slot:slots[item.slotIndex]})).sort((a,b)=>a.slotIndex-b.slotIndex);
   }
+  function addVocalPlacementControl(track){
+    const actions=$('.studio-track-actions',track.element);
+    if(!actions||actions.querySelector('.studio-place-vocal'))return;
+    const button=document.createElement('button');
+    button.type='button';button.className='mixer-transport-button studio-place-vocal';
+    button.textContent='Place at timeline playhead';
+    button.setAttribute('aria-label','Place '+track.name+' at the current timeline playhead');
+    button.addEventListener('click',()=>{
+      track.offset=Math.max(0,Number(timelinePlayhead)||0);
+      track.placementPending=false;track.mute=false;
+      const mute=$('.studio-mute',track.element);if(mute){mute.classList.remove('is-active');mute.setAttribute('aria-pressed','false');}
+      button.remove();invalidateMasterQC();drawTimeline();updateGraph();scheduleCloudAutosave();
+      setStatus(track.name+' placed at '+track.offset.toFixed(2)+' seconds. You can now drag, trim, split and fade this vocal on the timeline.');
+    });
+    actions.append(button);
+  }
   function addVocalFiles(){
     const input=$('#studio-vocal-files'),files=Array.from(input.files||[]);
     if(!files.length){setStatus('Choose your vocal recordings first. Select Lead Vocal, Backup Vocal 1 and Backup Vocal 2 together when available.',true);return false;}
@@ -697,6 +713,8 @@
         track.role=slot.role;
         track.section=inferVocalSection(file.name);
         track.offset=0;
+        track.placementPending=true;
+        track.mute=true;
         track.trimStart=0;
         track.trimEnd=null;
         $('.studio-track-top strong',track.element).textContent=track.name;
@@ -705,6 +723,7 @@
         $('.studio-section',track.element).value=track.section;
         $('.studio-vocal-fx',track.element).hidden=false;
         $('.studio-export-dry',track.element).hidden=false;
+        addVocalPlacementControl(track);
         $('#studio-vocal-list').append(track.element);
         if(slot.role==='lead'){
           applyPluginPreset(track,'lead');
@@ -727,7 +746,7 @@
     filterTrackLists();
     updateGraph();
     drawTimeline();
-    setStatus(added.length+' vocal track(s) added to the existing instrumental session: '+added.map(track=>track.name).join(', ')+'. Source timing is preserved from 0:00; move clips or adjust Timeline Position to match the instrumental. Sign in and save to store all tracks in your private cloud project.');
+    setStatus(added.length+' vocal track(s) added to the vocal review list. They are not placed at 0:00 or mixed automatically. Preview each take, move the timeline playhead to its intended entry point, then choose Place at timeline playhead. Trim and align each vocal after placement.');
     scheduleCloudAutosave();
     return true;
   }
@@ -820,7 +839,8 @@
   function drawTimeline(){
     const lanes=$('#studio-timeline-lanes'),grid=$('#studio-timeline-grid'),ruler=$('#studio-timeline-ruler');
     if(!lanes||!grid||!ruler)return;
-    const longest=Math.max(60,...tracks.map(t=>effectiveTrackDuration(t)+Math.max(0,t.offset||0)));
+    const arrangedTracks=tracks.filter(t=>!t.placementPending);
+    const longest=Math.max(60,...arrangedTracks.map(t=>effectiveTrackDuration(t)+Math.max(0,t.offset||0)));
     const width=Math.max(1200,Math.ceil(Math.min(3600,longest+10)*timelineScale()));
     grid.style.width=(timelineLabelWidth()+width)+'px';
     ruler.style.width=width+'px';ruler.replaceChildren();
@@ -829,8 +849,8 @@
       const tick=document.createElement('span');tick.className='studio-timeline-tick';tick.style.left=(sec*timelineScale())+'px';tick.textContent=fmt(sec);ruler.append(tick);
     }
     lanes.replaceChildren();
-    if(!tracks.length){const empty=document.createElement('div');empty.className='studio-timeline-empty';empty.textContent='Add audio tracks to create your arrangement.';lanes.append(empty);}
-    tracks.forEach(t=>{
+    if(!arrangedTracks.length){const empty=document.createElement('div');empty.className='studio-timeline-empty';empty.textContent=tracks.some(t=>t.placementPending)?'Your three vocal takes are in the review list above. Move the playhead and place each vocal when you are ready.':'Add audio tracks to create your arrangement.';lanes.append(empty);}
+    arrangedTracks.forEach(t=>{
       const lane=document.createElement('div');lane.className='studio-timeline-lane';lane.dataset.track=t.id;
       const label=document.createElement('div');label.className='studio-timeline-track-label';
       const name=document.createElement('strong');name.textContent=t.name;
@@ -1013,14 +1033,14 @@
   }
   function updateGraph(){
     const solo=tracks.some(t=>t.solo);
-    tracks.forEach(t=>{if(!t.nodes)return;const isBacking=t.category!=='vocals',audible=!t.mute&&(!solo||t.solo)&&(!backingMuted||!isBacking)&&(!backingSolo||isBacking)&&(!previewTrackId||t.id===previewTrackId);const group=isBacking?backingLevel:1;const duck=isBacking&&duckEnabled?liveDuckGain:1;t.nodes.gain.gain.setTargetAtTime(audible?t.level*group*duck*(t.invert?-1:1):0,ctx.currentTime,.015);t.nodes.pan.pan.setTargetAtTime(t.pan,ctx.currentTime,.015);t.nodes.hp.frequency.setTargetAtTime(t.hpf,ctx.currentTime,.015);t.nodes.low.frequency.setTargetAtTime(t.lowFreq,ctx.currentTime,.015);t.nodes.low.gain.setTargetAtTime(t.low,ctx.currentTime,.015);t.nodes.mid.frequency.setTargetAtTime(t.midFreq,ctx.currentTime,.015);t.nodes.mid.Q.setTargetAtTime(t.midQ,ctx.currentTime,.015);t.nodes.mid.gain.setTargetAtTime(t.mid,ctx.currentTime,.015);t.nodes.high.frequency.setTargetAtTime(t.highFreq,ctx.currentTime,.015);t.nodes.high.gain.setTargetAtTime(t.high,ctx.currentTime,.015);t.nodes.comp.threshold.setTargetAtTime(t.threshold,ctx.currentTime,.015);t.nodes.comp.ratio.setTargetAtTime(t.ratio,ctx.currentTime,.015);t.nodes.comp.attack.setTargetAtTime(t.attack/1000,ctx.currentTime,.015);t.nodes.comp.release.setTargetAtTime(t.release/1000,ctx.currentTime,.015);if(t.nodes.send)t.nodes.send.gain.setTargetAtTime(t.reverb,ctx.currentTime,.015);if(t.nodes.fx?.update)t.nodes.fx.update(t);});
+    tracks.forEach(t=>{if(!t.nodes)return;const isBacking=t.category!=='vocals',audible=(!t.mute||previewTrackId===t.id)&&(!t.placementPending||previewTrackId===t.id)&&(!solo||t.solo)&&(!backingMuted||!isBacking)&&(!backingSolo||isBacking)&&(!previewTrackId||t.id===previewTrackId);const group=isBacking?backingLevel:1;const duck=isBacking&&duckEnabled?liveDuckGain:1;t.nodes.gain.gain.setTargetAtTime(audible?t.level*group*duck*(t.invert?-1:1):0,ctx.currentTime,.015);t.nodes.pan.pan.setTargetAtTime(t.pan,ctx.currentTime,.015);t.nodes.hp.frequency.setTargetAtTime(t.hpf,ctx.currentTime,.015);t.nodes.low.frequency.setTargetAtTime(t.lowFreq,ctx.currentTime,.015);t.nodes.low.gain.setTargetAtTime(t.low,ctx.currentTime,.015);t.nodes.mid.frequency.setTargetAtTime(t.midFreq,ctx.currentTime,.015);t.nodes.mid.Q.setTargetAtTime(t.midQ,ctx.currentTime,.015);t.nodes.mid.gain.setTargetAtTime(t.mid,ctx.currentTime,.015);t.nodes.high.frequency.setTargetAtTime(t.highFreq,ctx.currentTime,.015);t.nodes.high.gain.setTargetAtTime(t.high,ctx.currentTime,.015);t.nodes.comp.threshold.setTargetAtTime(t.threshold,ctx.currentTime,.015);t.nodes.comp.ratio.setTargetAtTime(t.ratio,ctx.currentTime,.015);t.nodes.comp.attack.setTargetAtTime(t.attack/1000,ctx.currentTime,.015);t.nodes.comp.release.setTargetAtTime(t.release/1000,ctx.currentTime,.015);if(t.nodes.send)t.nodes.send.gain.setTargetAtTime(t.reverb,ctx.currentTime,.015);if(t.nodes.fx?.update)t.nodes.fx.update(t);});
     if(master)master.gain.setTargetAtTime(Number($('#studio-master-level').value),ctx.currentTime,.015);
   }
   function updateLimiter(){if(!masterLimiter)return;const on=$('#studio-limiter').checked;masterLimiter.threshold.setTargetAtTime(on?-1:0,ctx.currentTime,.015);masterLimiter.knee.setTargetAtTime(on?0:20,ctx.currentTime,.015);masterLimiter.ratio.setTargetAtTime(on?20:1,ctx.currentTime,.015);}
   function updateMaster(){if(!master)return;master.gain.setTargetAtTime(Number($('#studio-master-level').value),ctx.currentTime,.015);if(masterEqNodes){masterEqNodes.low.gain.setTargetAtTime(Number($('#master-eq-low').value),ctx.currentTime,.015);masterEqNodes.mid.gain.setTargetAtTime(Number($('#master-eq-mid').value),ctx.currentTime,.015);masterEqNodes.high.gain.setTargetAtTime(Number($('#master-eq-high').value),ctx.currentTime,.015);}if(masterGlue){masterGlue.threshold.setTargetAtTime(Number($('#master-comp-threshold').value),ctx.currentTime,.015);masterGlue.ratio.setTargetAtTime(Number($('#master-comp-ratio').value),ctx.currentTime,.015);}}
   async function waitForTrackReady(t){if(t.audio.readyState>=2)return;await new Promise((resolve,reject)=>{let settled=false;const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);t.audio.removeEventListener('canplay',ready);t.audio.removeEventListener('error',failed);error?reject(error):resolve();};const ready=()=>finish();const failed=()=>finish(new Error('Audio could not be decoded for '+t.name+'. Try WAV or MP3.'));const timer=setTimeout(()=>finish(new Error('Timed out loading '+t.name+'. Check the file or cloud connection.')),15000);t.audio.addEventListener('canplay',ready,{once:true});t.audio.addEventListener('error',failed,{once:true});t.audio.load();});}
-  function sessionDuration(){return Math.max(0,...tracks.map(t=>effectiveTrackDuration(t)+Math.max(0,Number(t.offset)||0)));}
-  function activePlaybackTracks(){const solo=tracks.some(t=>t.solo);return tracks.filter(t=>!t.mute&&(!solo||t.solo)&&(!previewTrackId||t.id===previewTrackId));}
+  function sessionDuration(){return Math.max(0,...tracks.filter(t=>!t.placementPending).map(t=>effectiveTrackDuration(t)+Math.max(0,Number(t.offset)||0)));}
+  function activePlaybackTracks(){const solo=tracks.some(t=>t.solo);return tracks.filter(t=>(!t.mute||previewTrackId===t.id)&&(!t.placementPending||previewTrackId===t.id)&&(!solo||t.solo)&&(!previewTrackId||t.id===previewTrackId));}
   function positionTrackAtTimeline(t,seconds){const local=(Number(t.trimStart)||0)+Math.max(0,seconds-(Number(t.offset)||0)),end=effectiveTrimEnd(t);if(seconds<(Number(t.offset)||0)-.015){if(!t.audio.paused)t.audio.pause();return;}if(local>=end-.005){if(!t.audio.paused)t.audio.pause();return;}if(Math.abs((t.audio.currentTime||0)-local)>.18){try{t.audio.currentTime=Math.min(local,end);}catch(_){}}if(t.audio.paused){const c=ctx;if(c?.state==='running')t.audio.play().catch(error=>setStatus('Could not start '+t.name+': '+error.message,true));}}
   function syncTimelineAudio(){const active=activePlaybackTracks();tracks.forEach(t=>{if(!active.includes(t)){if(!t.audio.paused)t.audio.pause();return;}positionTrackAtTimeline(t,timelinePlayhead);});}
   async function previewTrack(t){try{stopAll(false);const c=graph();if(c.state==='suspended')await c.resume();await waitForTrackReady(t);previewTrackId=t.id;timelinePlayhead=Math.max(0,Number(t.offset)||0);playbackMode='preview';playbackStartTimeline=timelinePlayhead;playbackStartCtxTime=c.currentTime;updateGraph();tracks.forEach(applyLiveClipFade);syncTimelineAudio();$('#studio-play').textContent='Ⅱ Preview playing';setStatus('Previewing only '+t.name+'. The other tracks are excluded from the master output until session playback resumes.');if(raf)cancelAnimationFrame(raf);meterLoop();}catch(e){previewTrackId=null;playbackMode='stopped';updateGraph();setStatus('Track preview could not start: '+e.message,true);}}
@@ -1311,7 +1331,7 @@
           ? 'REVIEW WAV READY · Confirm your independent loudness, true-peak, reference and listening checks above.'
           : 'ENGINEER ATTESTATION RECORDED · Final render will be rechecked for clipping and sample peak.';
   }
-  function settings(){return {version:6,timelineBpm,timelineSnap,loopRegion:{...loopRegion},name:$('#studio-name').value,workflowStep,completedStages:{...completedStages},masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,backingLevel,backingMuted,backingSolo,duckEnabled,duckAmount,duckThreshold,duckAttack,duckRelease,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,preMixMute:t.preMixMute,preMixSolo:t.preMixSolo,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0,trimStart:Number(t.trimStart)||0,trimEnd:t.trimEnd!==null&&t.trimEnd!==undefined&&Number.isFinite(Number(t.trimEnd))?Number(t.trimEnd):null,fadeIn:Number(t.fadeIn)||0,fadeOut:Number(t.fadeOut)||0,plugins:(t.plugins||[]).map(p=>({...p}))}))};}
+  function settings(){return {version:6,timelineBpm,timelineSnap,loopRegion:{...loopRegion},name:$('#studio-name').value,workflowStep,completedStages:{...completedStages},masterLevel:Number($('#studio-master-level').value),masterEqLow:Number($('#master-eq-low').value),masterEqMid:Number($('#master-eq-mid').value),masterEqHigh:Number($('#master-eq-high').value),masterCompThreshold:Number($('#master-comp-threshold').value),masterCompRatio:Number($('#master-comp-ratio').value),limiter:$('#studio-limiter').checked,backingLevel,backingMuted,backingSolo,duckEnabled,duckAmount,duckThreshold,duckAttack,duckRelease,tracks:tracks.map(t=>({id:t.id,name:t.name,source:t.source,category:t.category,role:t.role,section:t.section,placementPending:!!t.placementPending,preMixMute:t.preMixMute,preMixSolo:t.preMixSolo,vocalPreset:t.vocalPreset||'custom',level:t.level,pan:t.pan,offset:t.offset,invert:t.invert,mute:t.mute,solo:t.solo,hpf:t.hpf,low:t.low,mid:t.mid,high:t.high,lowFreq:t.lowFreq,midFreq:t.midFreq,midQ:t.midQ,highFreq:t.highFreq,threshold:t.threshold,ratio:t.ratio,attack:t.attack,release:t.release,reverb:t.reverb,fxChoir:t.fxChoir||0,fxDouble:t.fxDouble||0,fxWidth:t.fxWidth||0,fxDelay:t.fxDelay||0,fxDeEss:t.fxDeEss||0,fxWarmth:t.fxWarmth||0,trimStart:Number(t.trimStart)||0,trimEnd:t.trimEnd!==null&&t.trimEnd!==undefined&&Number.isFinite(Number(t.trimEnd))?Number(t.trimEnd):null,fadeIn:Number(t.fadeIn)||0,fadeOut:Number(t.fadeOut)||0,plugins:(t.plugins||[]).map(p=>({...p}))}))};}
   function audioExtensionForMime(blobType,fileName){
     const raw=String(blobType||'').split(';')[0].trim().toLowerCase();
     const known={'audio/webm':'.webm','audio/ogg':'.ogg','application/ogg':'.ogg','audio/mp4':'.m4a','audio/x-m4a':'.m4a','audio/mpeg':'.mp3','audio/mp3':'.mp3','audio/wav':'.wav','audio/x-wav':'.wav','audio/wave':'.wav','audio/flac':'.flac','audio/aac':'.aac','audio/x-aac':'.aac','audio/vnd.dlna.adts':'.aac'};
@@ -1550,7 +1570,8 @@
         $('.studio-section',track.element).value=track.section;
         $('.studio-vocal-fx',track.element).hidden=track.category!=='vocals';
         $('.studio-export-dry',track.element).hidden=track.category!=='vocals';
-        $$('[data-p]',track.element).forEach(input=>{
+        if(track.category==='vocals'&&track.placementPending)addVocalPlacementControl(track);
+        $('[data-p]',track.element).forEach(input=>{
           if(Number.isFinite(Number(track[input.dataset.p]))){
             input.value=track[input.dataset.p];
             input.dispatchEvent(new Event('input'));
