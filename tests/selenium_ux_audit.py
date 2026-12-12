@@ -114,6 +114,7 @@ try:
       document.getElementById('results-panel').hidden=false;
       document.getElementById('festival-vocal-upload').hidden=false;
       const input=document.getElementById('festival-vocal-files');
+      input.dataset.stemsReady='true';
       const transfer=new DataTransfer();
       ['Lead.wav','Backup1.wav','Backup2.wav'].forEach(name =>
         transfer.items.add(new File([new Uint8Array([0,0,0,0])],name,{type:'audio/wav'}))
