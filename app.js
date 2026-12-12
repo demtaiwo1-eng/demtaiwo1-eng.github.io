@@ -76,10 +76,22 @@ let pollHandle = null;
 let activeJob = null;
 let isUploading = false;
 let audioSelectionValid = false;
+// Derive readiness from the actual assigned FileLists and role selectors as well
+// as the selection events. This avoids a stale event-state flag leaving a valid
+// four-file selection disabled after the service health check completes.
+function hasValidAudioSelection() {
+  const vocalPicker = $('#festival-vocal-files');
+  const roleIds = ['stem-map-song', 'stem-map-lead', 'stem-map-backup-one', 'stem-map-backup-two'];
+  const roles = roleIds.map(id => document.getElementById(id));
+  if (!fileInput || fileInput.files.length !== 1 || !vocalPicker || vocalPicker.files.length !== 3 || roles.some(role => !role)) return false;
+  const assignments = roles.map(role => role.value);
+  return assignments.every(value => value !== '') && new Set(assignments).size === 4;
+}
 function refreshUploadButtonState() {
   if (!button) return;
   const pending = !!readPendingUpload();
-  button.disabled = !jobServiceOnline || isUploading || !audioSelectionValid || pending;
+  const selectionReady = audioSelectionValid || hasValidAudioSelection();
+  button.disabled = !jobServiceOnline || isUploading || !selectionReady || pending;
   button.classList.toggle('is-processing', isUploading);
   if (!isUploading) button.removeAttribute('aria-disabled');
 }
@@ -422,7 +434,7 @@ form.addEventListener('submit', event => {
   if (!['mp3','wav','flac','m4a','aac','ogg','opus','zip'].includes(extension)) return showMessage('Choose an MP3, WAV, FLAC, M4A, AAC, OGG, OPUS or ZIP file.');
   if (file.size > 50 * 1024 * 1024) return showMessage('Choose a file 50 MB or smaller.');
   if (!apiBase) return showMessage('The STEM separation API is not connected.');
-  if (!audioSelectionValid) return showMessage('Select and assign the song plus all three vocals before uploading.');
+  if (!(audioSelectionValid || hasValidAudioSelection())) return showMessage('Select and assign the song plus all three vocals before uploading.');
   isUploading = true;
   refreshUploadButtonState();
   try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
