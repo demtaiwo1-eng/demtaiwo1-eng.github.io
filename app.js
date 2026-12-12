@@ -239,6 +239,9 @@ async function checkService() {
   }
 }
 
+// Initialise the upload gate on every Prepare Audio visit, not only studio handoffs.
+checkService();
+
 fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
 restoreStudioUpload();
 
