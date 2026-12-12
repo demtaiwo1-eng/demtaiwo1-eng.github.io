@@ -18,6 +18,7 @@
   let vocalRecorder=null, vocalRecordStream=null, vocalRecordChunks=[], vocalRecordStartedAt=0, vocalRecordClock=null;
   let workflowStep='instruments',completedStages={instruments:false,vocals:false,mix:false};
   let pendingEngineerZipFile=null, seniorEngineerReport=null;
+  let completedProductionHandoff=false;
   let savedMixSourceIds=[];
   let undoStack=[],redoStack=[],loopRegion={start:0,end:8,enabled:false},timelineBpm=120;
   let backingLevel=1,backingMuted=false,backingSolo=false,duckEnabled=true,duckAmount=4,duckThreshold=-32,duckAttack=25,duckRelease=260,liveDuckGain=1;
@@ -1652,6 +1653,7 @@
     const usable=wavFiles.length?wavFiles:allFiles;
     if(!usable.length){setStatus('The separation machine returned no importable stem files.',true);return;}
     addStemTracks(usable,payload.apiBase||apiBaseForStudio());
+    completedProductionHandoff=true;
     renderSeparationQc(payload.studioReport||null,jobId);
     if(jobId)importedSeparationJobs.add(jobId);
     pendingHandoffJobId=jobId||null;
@@ -1690,7 +1692,19 @@
             tx.onerror=()=>{const error=tx.error;db.close();reject(error);};
           };
         });
-        setStatus('Your three vocal recordings have been added to the same Engineering Room session as the separated instrumentals. Save the project to keep all source tracks.');
+        if(completedProductionHandoff && tracks.length===9){
+          const host=$('#pro-studio');
+          if(host)host.dataset.productionHandoff='complete';
+          const title=$('.pro-studio-head h2');if(title)title.textContent='Your festival production';
+          const intro=$('.pro-studio-head p');if(intro)intro.textContent='Your six original instrumental stems and three vocal recordings are together in one session. You do not need to upload them again.';
+          const banner=$('.studio-beginner-banner');if(banner){const strong=$('strong',banner),copy=$('p',banner);if(strong)strong.textContent='All 9 source tracks are ready.';if(copy)copy.textContent='Your six instrumentals and three vocals have been carried into this Engineering Room. Continue with arrangement, mixing and mastering—no re-upload is needed.';}
+          ['label[for="studio-zip"]','#studio-zip','#studio-engineer-production-type','#studio-engineer-submit','label[for="studio-files"]','#studio-files','#studio-add','label[for="studio-vocal-files"]','#studio-vocal-files','#studio-vocal-add'].forEach(selector=>{const node=$(selector);if(node)node.hidden=true;});
+          const timeline=$('.studio-timeline-fold');if(timeline)timeline.open=true;
+          showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();drawTimeline();
+          setStatus('All 9 source tracks are loaded in this session: 6 original instrumentals + Lead Vocal + Backup Vocal 1 + Backup Vocal 2. No further uploads are required.');
+        }else{
+          setStatus('Your three vocal recordings have been added to the same Engineering Room session as the separated instrumentals. The current session contains '+tracks.length+' tracks.');
+        }
       }
     }catch(error){setStatus('Your three vocals are waiting to be imported. Use the vocal upload control in Engineering Room to retry: '+error.message,true);}
   }
