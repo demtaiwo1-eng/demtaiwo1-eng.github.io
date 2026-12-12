@@ -272,10 +272,28 @@ try:
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
     # reports a renderer error. The following wait verifies that observable result.
-    WebDriverWait(driver, 120).until(lambda d:
-        d.execute_script("return window.STEMStudio.trackCount()") == 10
-        or bool(d.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null"))
-    )
+    try:
+        WebDriverWait(driver, 120).until(lambda d:
+            d.execute_script("return window.STEMStudio.trackCount()") == 10
+            or bool(d.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null"))
+        )
+    except Exception as wait_error:
+        report["composite_diagnostics"] = driver.execute_script("""
+          const button=document.getElementById('studio-build-choir');
+          return {
+            clicked:window.__STEM_COMPOSITE_CLICKED||null,
+            startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
+            lastError:window.__STEM_LAST_COMPOSITE_ERROR||null,
+            buttonText:button?.textContent||null,
+            buttonDisabled:button?.disabled??null,
+            buttonBusy:button?.getAttribute('aria-busy')||null,
+            buttonRunning:button?.dataset.stemCompositeRunning||null,
+            trackCount:window.STEMStudio?.trackCount?.()??null,
+            status:document.getElementById('studio-status')?.textContent||null,
+            visibleVocalTracks:Array.from(document.querySelectorAll('#studio-vocal-list .studio-track')).map(el=>el.querySelector('.studio-track-top strong')?.textContent||'')
+          };
+        """)
+        raise AssertionError("Vocal composite did not finish within 120 seconds: " + json.dumps(report["composite_diagnostics"])) from wait_error
     composite_error = driver.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null")
     if composite_error:
         report["composite_error"] = composite_error
