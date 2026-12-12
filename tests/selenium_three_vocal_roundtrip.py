@@ -460,7 +460,33 @@ try:
     """, project_name)
     check("Private cloud project is selected for explicit restoration",bool(selected_project),selected_project)
     driver.execute_script("document.getElementById('studio-master-restore').click()")
-    WebDriverWait(driver, 180).until(lambda d:d.execute_script("return window.STEMStudio.trackCount()")==9)
+    # Wait for either a complete restore or an explicit application error. A bare
+    # track-count timeout hides whether signed downloads, metadata parsing, or UI
+    # restoration failed, so preserve the actual status and browser diagnostics.
+    try:
+        WebDriverWait(driver, 180).until(lambda d:
+            d.execute_script("return window.STEMStudio.trackCount()")==9
+            or "could not load project" in d.find_element(By.ID,"studio-status").text.lower()
+            or "restore stage:" in d.find_element(By.ID,"studio-status").text.lower()
+        )
+    except Exception:
+        pass
+    restore_diagnostics = driver.execute_script("""
+      return {
+        trackCount:window.STEMStudio?.trackCount?.()??null,
+        tracks:window.STEMStudio?.trackSummary?.()||[],
+        status:document.getElementById('studio-status')?.textContent||'',
+        selectedProject:document.getElementById('studio-master-session')?.selectedOptions?.[0]?.textContent||'',
+        timelineLanes:document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane').length
+      };
+    """)
+    report["restore_diagnostics"] = restore_diagnostics
+    report["restore_browser_errors"] = [
+        {"level":entry.get("level"),"message":entry.get("message","")[-1200:]}
+        for entry in driver.get_log("browser") if entry.get("level")=="SEVERE"
+    ]
+    check("Cloud restore completes all nine tracks after hard refresh",
+          restore_diagnostics["trackCount"]==9,restore_diagnostics)
     restored = driver.execute_script("""
       return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane')).map(lane=>({
         name:lane.querySelector('.studio-timeline-track-label strong')?.textContent.trim(),
