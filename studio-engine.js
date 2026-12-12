@@ -1735,7 +1735,7 @@
         const banner=$('.studio-beginner-banner');if(banner){const strong=$('strong',banner),copy=$('p',banner);if(strong)strong.textContent='All 9 source tracks are ready.';if(copy)copy.textContent='Your six instrumentals and three vocals have been carried into this Engineering Room. Continue with arrangement, mixing and mastering—no re-upload is needed.';}
         ['label[for="studio-zip"]','#studio-zip','#studio-engineer-production-type','#studio-engineer-submit','label[for="studio-files"]','#studio-files','#studio-add','label[for="studio-vocal-files"]','#studio-vocal-files','#studio-vocal-add'].forEach(selector=>{const node=$(selector);if(node)node.hidden=true;});
         const timeline=$('.studio-timeline-fold');if(timeline)timeline.open=true;
-        showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();drawTimeline();
+        $('#vocal-track-filter').value='all';showConsole('mix');filterTrackLists();drawTimeline();
         const hostDone=$('#pro-studio');if(hostDone)hostDone.dataset.productionHandoff='complete';
         const guide=$('#studio-guide-title');if(guide)guide.textContent='Your festival production is ready';
         const guideCopy=$('#studio-guide-copy');if(guideCopy)guideCopy.textContent='All six instrumental stems and all three vocal recordings are loaded. Continue straight to arrangement, mixing and mastering.';
