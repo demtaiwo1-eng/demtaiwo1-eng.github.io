@@ -353,3 +353,13 @@ try:
         )
     )
     WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
+
+except Exception as exc:
+    report["errors"].append({"error": str(exc), "type": type(exc).__name__})
+    raise
+finally:
+    try:
+        driver.quit()
+    except Exception:
+        pass
+    (OUT / "three-vocal-roundtrip.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
