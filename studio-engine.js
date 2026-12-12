@@ -1186,12 +1186,14 @@
   function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
   async function exportReviewMix(){
     const btn=$('#studio-export-review');btn.disabled=true;btn.textContent='Rendering review…';
+    setEnhancementProgress(55,'Rendering a review WAV from the current arrangement and track effects…');
     try{
       const buffer=await render();
       download(encodeWav(buffer,24),(sessionName||'STEM-mix').replace(/[^a-z0-9_-]+/gi,'_')+'_REVIEW_ONLY_24bit.wav');
       reviewRendered=true;updateFinalGateStatus();
+      setEnhancementProgress(72,'Review WAV rendered. Listen carefully, adjust any track that needs work, then approve the mix.');
       setStatus('Review-only WAV exported at '+buffer.sampleRate+' Hz, 24-bit PCM. Measure this exact file and complete listening / reference checks before running final QC and signing off. It is not an approved master.');
-    }catch(error){setStatus('Review render failed: '+error.message,true);}
+    }catch(error){setEnhancementProgress(55,'Review render failed. Correct the issue and retry.');setStatus('Review render failed: '+error.message,true);}
     finally{btn.disabled=false;btn.textContent='Render review WAV · not final';}
   }
   function updateSavedMasterButton(){
@@ -1230,7 +1232,7 @@
   async function exportMix(){
     const btn=$('#studio-export');
     if(!lastQcPassed||!reviewRendered||!$('#studio-final-approval').checked){updateFinalGateStatus();setStatus('Final export is locked. Pass mix QC and complete the required engineering sign-off first.',true);return;}
-    btn.disabled=true;btn.textContent='Rendering master…';setStatus('Rendering the approved master and preparing cloud-safe WAV parts.');
+    btn.disabled=true;btn.textContent='Rendering master…';setEnhancementProgress(84,'Rendering the approved festival master and checking output peaks…');setStatus('Rendering the approved master and preparing cloud-safe WAV parts.');
     try{
       const b=await render();let peak=0,clips=0;
       for(let channel=0;channel<b.numberOfChannels;channel++){const samples=b.getChannelData(channel);for(let i=0;i<samples.length;i++){const value=Math.abs(samples[i]);peak=Math.max(peak,value);if(value>=.999)clips++;}}
@@ -1263,9 +1265,10 @@
       catch(mp3Error){console.warn('MP3 export unavailable:',mp3Error);setStatus('The lossless WAV master was downloaded. MP3 encoding was unavailable in this browser; refresh and retry after the encoder loads.',true);}
       setStatus((mp3Ready?'The 24-bit WAV master and 320 kbps MP3 were downloaded. ':'The lossless WAV master was downloaded; MP3 export is unavailable. ')+'Saving '+partCount+' cloud-safe WAV part(s) and the complete project to your private STEM library…');
       const saved=await saveSettings({currentTarget:btn});
-      if(!saved){setStatus('The full master was downloaded. Its '+partCount+' parts remain in this session, but cloud save failed; the project has not been confirmed in cloud storage.',true);return;}
+      if(!saved){setEnhancementProgress(96,'Master rendered, but private cloud saving did not complete.');setStatus('The full master was downloaded. Its '+partCount+' parts remain in this session, but cloud save failed; the project has not been confirmed in cloud storage.',true);return;}
+      setEnhancementProgress(100,'Complete · final WAV/MP3 rendered and the project saved to your private cloud library.');
       setStatus('Final master saved in your private cloud project as '+partCount+' aligned WAV part(s). Use “Download saved master” after restoring the project to rebuild one continuous WAV. The complete master was also downloaded locally.');
-    }catch(error){setStatus('Final mastering save failed: '+error.message,true);}
+    }catch(error){setEnhancementProgress(84,'Mastering stopped before completion. Resolve the issue and retry.');setStatus('Final mastering save failed: '+error.message,true);}
     finally{btn.disabled=false;btn.textContent='Render final stereo master';updateFinalGateStatus();updateSavedMasterButton();}
   }
   async function analyzeSources(){
@@ -1296,7 +1299,7 @@
       setStatus('Source analysis complete for '+tracks.length+' tracks. '+issues.length+' track(s) need review.');
     }catch(error){setStatus('Source analysis failed: '+error.message,true);}finally{btn.disabled=false;btn.textContent='Analyze source tracks';}
   }
-  async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-1.0)issues.push('BLOCKING: sample peak exceeds the −1.0 dBFS safety ceiling; reduce master or track levels.');if(clips)issues.push('BLOCKING: '+clips+' samples reached the digital ceiling.');if(crest<6)issues.push('REVIEW: low crest factor; the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('REVIEW: large peak headroom; check whether this is intentional before mastering.');lastQcPassed=clips===0&&peakDb<=-1.0;updateWorkflowProgress();$('#studio-final-approval').checked=false;updateFinalGateStatus();const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){invalidateMasterQC();setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
+  async function runQC(){const btn=$('#studio-report');btn.disabled=true;btn.textContent='Analysing…';setEnhancementProgress(20,'Checking track levels, clipping and mix headroom…');try{const b=await render();let peak=0,sum=0,count=0,clips=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);peak=Math.max(peak,a);if(a>=.999)clips++;sum+=d[i]*d[i];count++;}}const peakDb=20*Math.log10(Math.max(peak,1e-9)),rmsDb=20*Math.log10(Math.max(Math.sqrt(sum/count),1e-9)),crest=peakDb-rmsDb;const issues=[];if(peakDb>-1.0)issues.push('BLOCKING: sample peak exceeds the −1.0 dBFS safety ceiling; reduce master or track levels.');if(clips)issues.push('BLOCKING: '+clips+' samples reached the digital ceiling.');if(crest<6)issues.push('REVIEW: low crest factor; the mix may be heavily compressed or dense.');if(peakDb<-12)issues.push('REVIEW: large peak headroom; check whether this is intentional before mastering.');lastQcPassed=clips===0&&peakDb<=-1.0;setEnhancementProgress(lastQcPassed?45:25,lastQcPassed?'Mix QC passed. Make and listen to a review WAV next.':'QC found a blocking issue. Adjust the mix and run QC again.');updateWorkflowProgress();$('#studio-final-approval').checked=false;updateFinalGateStatus();const panel=$('#studio-report-panel');panel.hidden=false;panel.innerHTML='<h3>Mix quality report</h3><div class="studio-report-grid"><div><strong>'+peakDb.toFixed(2)+' dBFS</strong><span>Sample peak</span></div><div><strong>'+rmsDb.toFixed(2)+' dBFS</strong><span>RMS level</span></div><div><strong>'+crest.toFixed(2)+' dB</strong><span>Crest factor</span></div><div><strong>'+b.sampleRate+' Hz</strong><span>Render sample rate</span></div></div><p>'+(issues.length?issues.join(' '):'No sample-peak or basic dynamics warnings detected.')+'</p><p class="studio-report-note">This is a technical screening, not an EBU R128/ITU-R BS.1770 LUFS or oversampled true-peak measurement. Listen on calibrated monitors and verify delivery loudness with a dedicated meter before release.</p>';setStatus('QC render complete. '+issues.length+' item(s) require review.');}catch(e){invalidateMasterQC();setEnhancementProgress(20,'QC could not finish. Correct the issue and retry.');setStatus('QC failed: '+e.message,true);}finally{btn.disabled=false;btn.textContent='Run mix QC';}}
   function setEngineeringGate(report, reviewedCount=0){
     engineeringGateRequired=Boolean(report);
     const issues=Array.isArray(report?.rework_queue)?report.rework_queue.length:0;
@@ -1796,7 +1799,20 @@
       return !!importSeparationResults(payload);
     }catch(error){setStatus('Separated stems are waiting to be imported: '+error.message,true);return false;}
   }
+  function ensureEnhancementProgressUI(){
+    const panel=$('[data-console-panel="master"]');
+    if(!panel||$('#studio-enhancement-progress'))return;
+    const section=document.createElement('section');section.className='studio-enhancement-progress';section.setAttribute('aria-live','polite');
+    section.innerHTML='<div class="studio-enhancement-progress-head"><strong>Festival song enhancement</strong><output id="studio-enhancement-percent">0%</output></div><progress id="studio-enhancement-progress" max="100" value="0" aria-label="Festival song mastering progress"></progress><p id="studio-enhancement-stage">Ready · arrange and balance your nine tracks before mastering.</p>';
+    const note=panel.querySelector('.studio-console-note');if(note)note.after(section);else panel.prepend(section);
+  }
+  function setEnhancementProgress(value,message){
+    const bar=$('#studio-enhancement-progress'),percent=$('#studio-enhancement-percent'),stage=$('#studio-enhancement-stage');
+    if(!bar||!percent||!stage)return;
+    const next=clamp(Number(value)||0,0,100);bar.value=next;percent.textContent=Math.round(next)+'%';stage.textContent=message||'Processing…';
+  }
   buildShell();
+  ensureEnhancementProgressUI();
   document.querySelectorAll('.stem-flow-nav a[href="#studio-final-approval"]').forEach(link=>link.addEventListener('click',event=>{
     event.preventDefault();
     const masterStep=$('[data-workflow-step="master"]');
