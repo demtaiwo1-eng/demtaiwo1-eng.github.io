@@ -715,6 +715,7 @@
         track.offset=0;
         track.placementPending=true;
         track.mute=true;
+        const muteButton=$('.studio-mute',track.element);if(muteButton){muteButton.classList.add('is-active');muteButton.setAttribute('aria-pressed','true');}
         track.trimStart=0;
         track.trimEnd=null;
         $('.studio-track-top strong',track.element).textContent=track.name;
@@ -1563,6 +1564,7 @@
         track.plugins=Array.isArray(meta.plugins)?meta.plugins:[];
         renderPluginRack(track,track.element);
         track.category=meta.category||inferCategory(name);
+        if(track.category==='vocals'){$('#studio-vocal-list').append(track.element);if(track.placementPending)addVocalPlacementControl(track);}
         track.role=meta.role||inferVocalRole(name);
         track.section=meta.section||inferVocalSection(name);
         $('.studio-category',track.element).value=track.category;
