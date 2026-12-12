@@ -195,6 +195,11 @@ jobs:
           STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/
         run: python tests/selenium_ux_audit.py
 
+      - name: Verify Prepare Audio to nine-track Engineering Room handoff in production Chromium
+        env:
+          STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/
+        run: python tests/selenium_production_handoff.py
+
       - name: Verify read-only recovery credentials are configured
         shell: bash
         env:
