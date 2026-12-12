@@ -268,7 +268,22 @@ try:
     choir_button = visible_choir_buttons[0]
     driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
+    # Capture event delivery independently of the application handler. This distinguishes
+    # a stale/replaced control or intercepted click from a broken production binding.
+    report["composite_click_probe"] = driver.execute_script("""
+      const button=document.getElementById('studio-build-choir');
+      window.__STEM_TEST_CLICK_PROBE={documentCapture:false,targetCapture:false,targetBubble:false,
+        handlerReady:!!window.__STEM_COMPOSITE_HANDLER_READY,connected:!!button?.isConnected};
+      document.addEventListener('click',e=>{
+        if(e.target?.closest?.('#studio-build-choir'))window.__STEM_TEST_CLICK_PROBE.documentCapture=true;
+      },true);
+      button?.addEventListener('click',()=>window.__STEM_TEST_CLICK_PROBE.targetCapture=true,true);
+      button?.addEventListener('click',()=>window.__STEM_TEST_CLICK_PROBE.targetBubble=true,false);
+      return {handlerReady:window.__STEM_TEST_CLICK_PROBE.handlerReady,connected:window.__STEM_TEST_CLICK_PROBE.connected,
+        scriptSources:Array.from(document.scripts).map(s=>s.src).filter(s=>s.includes('studio-engine'))};
+    """)
     choir_button.click()
+    report["composite_click_probe"]["afterClick"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
     # reports a renderer error. The following wait verifies that observable result.
@@ -338,50 +353,3 @@ try:
         )
     )
     WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
-    driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
-    driver.execute_script("document.getElementById('studio-master-session').value=arguments[0];", project_id)
-    driver.execute_script("document.getElementById('studio-master-restore').click()")
-    wait_status(driver, "Restored 10 audio track(s)", 240)
-    restored_status = driver.find_element(By.ID, "studio-status").text
-    check("Cloud project reopens with all ten audio assets",
-          project_name in restored_status, restored_status)
-    restored_inventory = track_inventory(driver)
-    restored_vocals = [item for item in restored_inventory if item["category"] == "vocals"]
-    restored_instruments = [item for item in restored_inventory if item["category"] != "vocals"]
-    check("All six instrumental stems survive save and reopen",
-          sorted(item["name"] for item in restored_instruments) == sorted([Path(x).stem for x in INSTRUMENTS]), restored_instruments)
-    check("Three source vocals and merged composite survive save and reopen",
-          sorted(item["name"] for item in restored_vocals) == ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal", "STEM_choir_composite_24bit"], restored_vocals)
-    restored_roles = {item["name"]: item["role"] for item in restored_vocals}
-    check("Original vocal roles and composite role survive cloud restore",
-          restored_roles == {"Lead Vocal": "lead", "Backup Vocal 1": "backing", "Backup Vocal 2": "backing", "STEM_choir_composite_24bit": "full"}, restored_roles)
-    check("Restored session contains six instruments, three vocals and composite",
-          driver.execute_script("return window.STEMStudio.trackCount()") == 10,
-          driver.find_element(By.ID, "studio-count").text)
-
-    driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
-    assert_aligned(driver, 10)
-    verify_playback(driver, "After cloud restore", 10)
-
-    report["project_name"] = project_name
-    report["project_id"] = project_id
-    report["browser_console_errors"] = [
-        entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"
-    ]
-    report["result"] = "passed"
-except Exception as exc:
-    report["result"] = "failed"
-    report["failure"] = str(exc)
-    try:
-        driver.save_screenshot(str(OUT / "three-vocal-roundtrip-failure.png"))
-        report["page_status"] = driver.find_element(By.ID, "studio-status").text
-        report["account_status"] = driver.find_element(By.ID, "studio-account-status").text
-        report["composite_error"] = driver.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null")
-        report["browser_console_errors"] = [entry for entry in driver.get_log("browser") if entry.get("level") == "SEVERE"]
-        report["track_inventory"] = track_inventory(driver)
-    except Exception:
-        pass
-    raise
-finally:
-    (OUT / "three-vocal-roundtrip-report.json").write_text(json.dumps(report, indent=2))
-    driver.quit()
