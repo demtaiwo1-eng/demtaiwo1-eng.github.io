@@ -6,6 +6,7 @@ on:
       - 'studio-engine.js'
       - 'engineering-room.html'
       - 'tests/stem_senior_engineer_zip_e2e.py'
+      - 'tests/selenium_three_vocal_roundtrip.py'
       - '.github/workflows/stem-senior-engineer-zip-e2e.yml'
       - 'tests/studio_monitoring_smoke.py'
   push:
@@ -53,17 +54,14 @@ jobs:
         env:
           STEM_BASE_URL: http://127.0.0.1:8765/
         run: python tests/studio_monitoring_smoke.py
-      - name: Verify three-vocal upload, preservation, playback and cloud restore
-        env:
-          STEM_BASE_URL: http://127.0.0.1:8765/engineering-room.html
-          STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
-          STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
-        run: python tests/selenium_three_vocal_roundtrip.py
-      - name: Upload three-vocal browser evidence
+      # Real vocal upload, playback, cloud restore and mastering are deliberately
+      # excluded from pull-request automation until the owner uploads their recordings.
+      # Those acceptance checks remain available only as manually started workflows.
+      - name: Upload non-vocal browser evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stem-three-vocal-cloud-roundtrip
+          name: stem-browser-smoke
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14

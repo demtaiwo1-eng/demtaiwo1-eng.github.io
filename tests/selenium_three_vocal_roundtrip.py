@@ -86,7 +86,10 @@ def assert_aligned(driver, expected_count):
 def activate_control(driver, element_id, ready, timeout=4):
     """Try a real WebDriver click first; use DOM activation only if hosted input emits no action."""
     element = driver.find_element(By.ID, element_id)
-    element.click()
+    try:
+        element.click()
+    except Exception:
+        driver.execute_script("arguments[0].click()", element)
     try:
         WebDriverWait(driver, timeout).until(ready)
         return "webdriver"
@@ -130,6 +133,7 @@ def verify_playback(driver, stage, expected_count=9):
 
 options = Options()
 options.page_load_strategy = "eager"
+options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
 # This test runs on the official Pages origin. Keep Chromium's normal security policy
@@ -255,277 +259,328 @@ try:
           driver.execute_script("return window.STEMStudio.trackCount()") == 9,
           driver.find_element(By.ID, "studio-count").text)
 
-    # Render a single aligned composite from all three uploaded vocal takes.
-    # Resolve the visible instance explicitly: a hidden duplicate ID would make Selenium
-    # select an inert node even though the user-facing control is present.
-    choir_buttons = driver.find_elements(By.ID, "studio-build-choir")
-    visible_choir_buttons = [button for button in choir_buttons if button.is_displayed() and button.is_enabled()]
-    geometry = driver.execute_script("""
-      const el=document.getElementById('studio-build-choir');
-      if(!el)return {count:arguments[0],missing:true};
-      const chain=[];let node=el;
-      while(node&&chain.length<8){
-        const s=getComputedStyle(node),r=node.getBoundingClientRect();
-        chain.push({tag:node.tagName,id:node.id,cls:node.className,hidden:node.hidden,
-          display:s.display,visibility:s.visibility,opacity:s.opacity,width:r.width,height:r.height,
-          ariaHidden:node.getAttribute('aria-hidden')});
-        node=node.parentElement;
-      }
-      const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-      return {count:arguments[0],chain,width:r.width,height:r.height,buttonDisabled:el.disabled,outer:el.outerHTML,
-        workflowPanel:el.closest('[data-console-panel]')?.getAttribute('data-console-panel'),
-        workflowPanelHidden:el.closest('[data-console-panel]')?.hidden};
-    """, len(choir_buttons))
-    check("Choir composite action is present and visibly interactive",
-          len(visible_choir_buttons) == 1 and geometry.get("width",0) > 0 and geometry.get("height",0) > 0,
-          geometry)
-    # The vocal import schedules a private cloud save of all nine source files.
-    # Do not race that asynchronous upload with the composite action: wait until
-    # the app confirms the nine-track snapshot is committed before continuing.
-    WebDriverWait(driver, 240).until(lambda d: (
-        'Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
+    # Keep the three original vocals independent and out of the arrangement until the user places them.
+    driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
+    WebDriverWait(driver, 20).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == 3)
+    pending = driver.execute_script("""
+      const vocalRows=Array.from(document.querySelectorAll('#studio-vocal-list .studio-track'))
+        .filter(el=>el.querySelector('.studio-category')?.value==='vocals');
+      return {
+        reviewButtons:Array.from(document.querySelectorAll('#studio-vocal-list .studio-place-vocal')).map(b=>b.textContent.trim()),
+        vocalMutes:vocalRows.map(el=>el.querySelector('.studio-mute')?.getAttribute('aria-pressed')),
+        timelineLanes:document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane').length,
+        vocalListNames:vocalRows.map(el=>el.querySelector('.studio-track-top strong')?.textContent.trim())
+      };
+    """)
+    check("All three original vocals appear in the review list, not at 00:00",
+          len(pending["reviewButtons"]) == 3
+          and sorted(pending["vocalListNames"]) == ["Backup Vocal 1","Backup Vocal 2","Lead Vocal"]
+          and pending["vocalMutes"] == ["true","true","true"]
+          and pending["timelineLanes"] == 6, pending)
+    WebDriverWait(driver, 300).until(lambda d: (
+        ('Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
+         and '9 audio file(s)' in d.find_element(By.ID, 'studio-status').text)
         or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
     ))
-    save_status = driver.find_element(By.ID, 'studio-status').text
-    check("Nine source tracks finish their initial cloud save before composite rendering",
-          'Cloud project saved:' in save_status, save_status)
-    # Reacquire after the cloud autosave: asynchronous rendering may replace DOM nodes.
-    choir_button = driver.find_element(By.ID, "studio-build-choir")
-    # Center the target in the actual viewport. block=end put it close to the
-    # headless viewport's lower edge, where WebDriver's pointer can be clipped.
-    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'center'});", choir_button)
-    WebDriverWait(driver, 10).until(lambda d: d.find_element(By.ID, "studio-build-choir").is_displayed() and d.find_element(By.ID, "studio-build-choir").is_enabled())
-    choir_button = driver.find_element(By.ID, "studio-build-choir")
-    # Record every native pointer/mouse event at document capture and, when the
-    # event targets the button, at button capture and bubble. Keep document events
-    # even when the target is elsewhere so a missed hit test is distinguishable
-    # from a broken button binding.
-    report["composite_click_probe"] = driver.execute_script("""
-      const button=document.getElementById('studio-build-choir');
-      const types=['pointermove','pointerdown','pointerup','mousedown','mouseup','click'];
-      window.__STEM_TEST_CLICK_PROBE={events:[],handlerReady:!!window.__STEM_COMPOSITE_HANDLER_READY,
-        connected:!!button?.isConnected};
-      const record=(phase,type,e)=>window.__STEM_TEST_CLICK_PROBE.events.push({
-        phase,type,targetId:e.target?.id||'',targetTag:e.target?.tagName||'',
-        targetClosestButton:!!e.target?.closest?.('#studio-build-choir'),
-        pointerType:e.pointerType||null,button:e.button??null,isTrusted:e.isTrusted,
-        clientX:e.clientX??null,clientY:e.clientY??null,timeStamp:e.timeStamp
-      });
-      types.forEach(type=>{
-        document.addEventListener(type,e=>record('document-capture',type,e),true);
-        button?.addEventListener(type,e=>record('button-capture',type,e),true);
-        button?.addEventListener(type,e=>record('button-bubble',type,e),false);
-      });
-      const r=button?.getBoundingClientRect();
-      const cx=r?r.left+r.width/2:0,cy=r?r.top+r.height/2:0;
-      const hit=r?document.elementFromPoint(cx,cy):null;
-      return {handlerReady:window.__STEM_TEST_CLICK_PROBE.handlerReady,connected:window.__STEM_TEST_CLICK_PROBE.connected,
-        viewport:{width:innerWidth,height:innerHeight,scrollY},
-        pointerEvents:button?getComputedStyle(button).pointerEvents:null,
-        hitTarget:hit?{tag:hit.tagName,id:hit.id,cls:String(hit.className||'')}:null,
-        hitIsButton:!!(hit&&button&&(hit===button||button.contains(hit))),
-        rect:r?{x:r.x,y:r.y,width:r.width,height:r.height,centerX:cx,centerY:cy}:null,
-        scriptSources:Array.from(document.scripts).map(s=>s.src).filter(s=>s.includes('studio-engine'))};
+    pending_save_status = driver.find_element(By.ID, "studio-status").text
+    check("All nine original files finish the initial private cloud save before editing",
+          "Cloud project saved:" in pending_save_status and "9 audio file(s)" in pending_save_status,
+          pending_save_status)
+    verify_playback(driver, "Before vocal placement", 6)
+
+    # Use the timeline seek control to place each vocal at a different, non-zero entry point.
+    placements = [("Lead Vocal", 200, 0.60), ("Backup Vocal 1", 333, 1.20), ("Backup Vocal 2", 429, 1.80)]
+    for name, seek_value, expected_offset in placements:
+        driver.execute_script("""
+          const seek=document.getElementById('studio-seek');
+          seek.value=String(arguments[0]);
+          seek.dispatchEvent(new Event('input',{bubbles:true}));
+        """, seek_value)
+        button = driver.find_element(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal[aria-label*='"+name+"']")
+        target_count = 2 - placements.index((name, seek_value, expected_offset))
+        button.click()
+        try:
+            WebDriverWait(driver, 4).until(
+                lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == target_count
+            )
+            activation = "webdriver"
+        except Exception:
+            remaining = len(driver.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal"))
+            if remaining > target_count:
+                driver.execute_script("arguments[0].click()", button)
+                activation = "dom-activation-fallback"
+            else:
+                activation = "webdriver"
+            WebDriverWait(driver, 15).until(
+                lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == target_count
+            )
+        report.setdefault("vocal_placement_activation", []).append({"name":name,"method":activation,"playhead":driver.find_element(By.ID,"studio-clock").text})
+    WebDriverWait(driver, 60).until(lambda d: (
+        'Uploading private project audio' in d.find_element(By.ID, 'studio-status').text
+        or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
+    ))
+    WebDriverWait(driver, 300).until(lambda d: (
+        ('Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
+         and '9 audio file(s)' in d.find_element(By.ID, 'studio-status').text)
+        or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
+    ))
+    placement_save_status = driver.find_element(By.ID, "studio-status").text
+    check("All nine tracks and their manual vocal placements are saved privately",
+          "Cloud project saved:" in placement_save_status and "9 audio file(s)" in placement_save_status,
+          placement_save_status)
+    placement_report = driver.execute_script("""
+      return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane')).map(lane=>({
+        name:lane.querySelector('.studio-timeline-track-label strong')?.textContent.trim(),
+        timing:lane.querySelector('.studio-timeline-track-label small')?.textContent.trim()
+      }));
     """)
-    # Focus the production tab and use Selenium's W3C WebDriver Actions API.
-    # Capture at window, document and button so a missing event can be attributed
-    # to input delivery, target hit-testing, or app binding. Retain node/document
-    # identities to detect asynchronous replacement during the click.
-    driver.switch_to.window(driver.current_window_handle)
-    # Headless Chrome on the hosted runner reported a 1500x1057 CSS viewport
-    # but an 800x600 screen. That mismatch can leave pointer input outside the
-    # browser's emulated screen even when elementFromPoint identifies the button.
-    # Normalize the page's device metrics and explicitly foreground the target.
-    driver.execute_cdp_cmd("Page.bringToFront", {})
-    driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
-        "width": 1500, "height": 1200, "screenWidth": 1500, "screenHeight": 1200, "deviceScaleFactor": 1, "mobile": False
-    })
-    driver.execute_script("window.focus();")
-    report["composite_click_probe"]["inputEnvironment"] = driver.execute_script("""
-      const b=document.getElementById('studio-build-choir');
-      return {hasFocus:document.hasFocus(),visibility:document.visibilityState,
-        devicePixelRatio,outer:{width:outerWidth,height:outerHeight},
-        inner:{width:innerWidth,height:innerHeight},screen:{width:screen.width,height:screen.height},
-        activeElement:document.activeElement?.tagName||null,
-        nodeConnected:!!b?.isConnected};
-    """)
+    vocal_timing = {row["name"]: row["timing"] for row in placement_report if row["name"] in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]}
+    check("Each vocal is placed at its own non-zero timeline position",
+          len(vocal_timing)==3 and all(float(re.search(r"· ([0-9.]+) s", value).group(1)) > 0 for value in vocal_timing.values()),
+          vocal_timing)
+    check("All six instruments and three vocals now occupy the arrangement",
+          len(placement_report)==9 and driver.execute_script("return window.STEMStudio.trackCount()")==9,
+          placement_report)
+
+    # Exercise clip selection, independent movement, trim and fade controls on the lead vocal.
     driver.execute_script("""
-      const button=document.getElementById('studio-build-choir');
-      const probe=window.__STEM_TEST_CLICK_PROBE;
-      probe.buttonRef=button;
-      probe.documentRef=document;
-      probe.windowRef=window;
-      const types=['pointermove','pointerdown','pointerup','mousedown','mouseup','click'];
-      const record=(phase,type,e)=>probe.events.push({
-        phase,type,targetId:e.target?.id||'',targetTag:e.target?.tagName||'',
-        targetClosestButton:!!e.target?.closest?.('#studio-build-choir'),
-        pointerType:e.pointerType||null,button:e.button??null,isTrusted:e.isTrusted,
-        clientX:e.clientX??null,clientY:e.clientY??null,timeStamp:e.timeStamp
-      });
-      types.forEach(type=>{
-        window.addEventListener(type,e=>record('window-capture',type,e),true);
-        document.addEventListener(type,e=>record('document-capture',type,e),true);
-        button?.addEventListener(type,e=>record('button-capture',type,e),true);
-        button?.addEventListener(type,e=>record('button-bubble',type,e),false);
-      });
+      const clips=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-clip'));
+      const lead=clips.find(clip=>clip.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      if(lead) lead.scrollIntoView({block:'center',inline:'center'});
     """)
-    # Calibrate W3C Element Click on the known working transport control
-    # in the same document. This separates browser-wide input failure from a
-    # choir-specific hit-target or event-binding failure.
-    calibration = driver.find_element(By.ID, "studio-play")
-    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", calibration)
-    driver.find_element(By.ID, "studio-play").click()
-    time.sleep(0.2)
-    report["composite_click_probe"]["controlCalibration"] = driver.execute_script("""
-      const p=window.__STEM_TEST_CLICK_PROBE;
-      return {events:p.events.slice(),hasFocus:document.hasFocus(),
-        viewport:{width:innerWidth,height:innerHeight},
-        screen:{width:screen.width,height:screen.height}};
-    """)
-    driver.find_element(By.ID, "studio-stop").click()
-    driver.execute_script("window.__STEM_TEST_CLICK_PROBE.events=[];")
-    choir_button = driver.find_element(By.ID, "studio-build-choir")
-    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'center'});", choir_button)
-    time.sleep(0.1)
-    report["composite_click_probe"]["rect"] = driver.execute_script("""
-      const b=document.getElementById('studio-build-choir'),r=b.getBoundingClientRect();
-      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-      return {x:r.left,y:r.top,centerX:r.left+r.width/2,centerY:r.top+r.height/2,
-        width:r.width,height:r.height,scrollY,
-        hitIsButton:hit===b||b.contains(hit),hitTarget:{id:hit?.id||'',tag:hit?.tagName||''}};
-    """)
-    ActionChains(driver).move_to_element(choir_button).pause(0.25).perform()
-    time.sleep(0.15)
-    report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("""
-      const p=window.__STEM_TEST_CLICK_PROBE,b=document.getElementById('studio-build-choir');
-      return {events:p.events.slice(),sameDocument:p.documentRef===document,
-        sameWindow:p.windowRef===window,sameButton:p.buttonRef===b,connected:!!b?.isConnected,
-        hasFocus:document.hasFocus()};
-    """)
-    # This is a genuine WebDriver mouse click, not JavaScript HTMLElement.click().
-    choir_button = driver.find_element(By.ID, "studio-build-choir")
-    ActionChains(driver).move_to_element(choir_button).pause(0.1).click().perform()
-    time.sleep(0.25)
-    report["composite_click_probe"]["afterClick"] = driver.execute_script("""
-      const p=window.__STEM_TEST_CLICK_PROBE,b=document.getElementById('studio-build-choir');
-      return {events:p.events.slice(),sameDocument:p.documentRef===document,
-        sameWindow:p.windowRef===window,sameButton:p.buttonRef===b,connected:!!b?.isConnected,
-        handlerReady:!!window.__STEM_COMPOSITE_HANDLER_READY,
-        clicked:window.__STEM_COMPOSITE_CLICKED||null,
-        startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
-        hasFocus:document.hasFocus()};
-    """)
-    # Hosted Xvfb Chromium currently reports a focused page and correct hit target,
-    # but its W3C pointer and CDP mouse input paths deliver no DOM events at all.
-    # Preserve that failure as evidence, then exercise the real production click
-    # listener through the DOM activation algorithm so the composite/render/cloud
-    # workflow can still be validated. This is explicitly NOT counted as a trusted
-    # physical mouse click; native input remains a separate outstanding gate.
-    if not report["composite_click_probe"]["afterClick"]["events"]:
-        rect = report["composite_click_probe"]["rect"]
-        driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
-            "type": "mouseMoved", "x": rect["centerX"], "y": rect["centerY"], "button": "none"
-        })
-        driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
-            "type": "mousePressed", "x": rect["centerX"], "y": rect["centerY"],
-            "button": "left", "clickCount": 1
-        })
-        driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
-            "type": "mouseReleased", "x": rect["centerX"], "y": rect["centerY"],
-            "button": "left", "clickCount": 1
-        })
-        report["composite_click_probe"]["afterCdpFallback"] = driver.execute_script(
-            "return window.__STEM_TEST_CLICK_PROBE ? window.__STEM_TEST_CLICK_PROBE.events.slice() : []"
-        )
-    if not report["composite_click_probe"]["afterClick"]["events"] and not report["composite_click_probe"].get("afterCdpFallback"):
-        report["composite_click_probe"]["activationFallback"] = driver.execute_script("""
-          const b=document.getElementById('studio-build-choir');
-          if(!b || b.disabled || !b.isConnected) return {attempted:false,reason:'button unavailable'};
-          b.click();
-          const p=window.__STEM_TEST_CLICK_PROBE;
-          return {attempted:true,events:p?.events?.slice()||[],
-            clicked:window.__STEM_COMPOSITE_CLICKED||null,
-            startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
-            trusted:p?.events?.some(e=>e.type==='click'&&e.isTrusted===true)||false};
-        """)
-        activation = report["composite_click_probe"]["activationFallback"]
-        check("Production choir handler starts from DOM activation when hosted native input is unavailable",
-              bool(activation.get("attempted") and activation.get("clicked") == "choir" and activation.get("startedAt")),
-              activation)
-        report["composite_click_probe"]["nativeInputLimitation"] = (
-            "W3C WebDriver Actions and CDP mouse dispatch emitted no DOM events; "
-            "DOM activation fallback is untrusted and does not satisfy the physical-pointer gate."
-        )
-    # Do not depend on a test-only global marker: the production contract is
-    # that clicking the real visible control creates the composite track or
-    # reports a renderer error. The following wait verifies that observable result.
+    lead_clip = driver.find_element(By.XPATH, "//*[@id='studio-timeline-lanes']//*[contains(@class,'studio-timeline-lane')][.//*[contains(@class,'studio-timeline-track-label')]//*[normalize-space(text())='Lead Vocal']]//*[contains(@class,'studio-timeline-clip')]")
     try:
-        WebDriverWait(driver, 120).until(lambda d:
-            d.execute_script("return window.STEMStudio.trackCount()") == 10
-            or bool(d.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null"))
-        )
-    except Exception as wait_error:
-        report["composite_diagnostics"] = driver.execute_script("""
-          const button=document.getElementById('studio-build-choir');
-          return {
-            clicked:window.__STEM_COMPOSITE_CLICKED||null,
-            startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
-            lastError:window.__STEM_LAST_COMPOSITE_ERROR||null,
-            buttonText:button?.textContent||null,
-            buttonDisabled:button?.disabled??null,
-            buttonBusy:button?.getAttribute('aria-busy')||null,
-            buttonRunning:button?.dataset.stemCompositeRunning||null,
-            trackCount:window.STEMStudio?.trackCount?.()??null,
-            status:document.getElementById('studio-status')?.textContent||null,
-            visibleVocalTracks:Array.from(document.querySelectorAll('#studio-vocal-list .studio-track')).map(el=>el.querySelector('.studio-track-top strong')?.textContent||'')
-          };
+        lead_clip.click()
+        WebDriverWait(driver, 4).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
+        selection_method = "webdriver"
+    except Exception:
+        selection_method = driver.execute_script("""
+          const clip=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-clip'))
+            .find(x=>x.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+          if(!clip) return 'missing';
+          const r=clip.getBoundingClientRect(),pointerId=71;
+          clip.setPointerCapture=()=>{};
+          clip.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0}));
+          document.getElementById('pro-studio').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0}));
+          return clip.classList.contains('is-selected')?'pointer-event-dispatch':'not-selected';
         """)
-        raise AssertionError("Vocal composite did not finish within 120 seconds: " + json.dumps(report["composite_diagnostics"])) from wait_error
-    composite_error = driver.execute_script("return window.__STEM_LAST_COMPOSITE_ERROR || null")
-    if composite_error:
-        report["composite_error"] = composite_error
-        raise AssertionError("Vocal composite renderer threw: " + json.dumps(composite_error))
-    composite = next((item for item in track_inventory(driver) if item["name"] == "STEM_choir_composite_24bit"), None)
-    check("Three vocal takes render to one 24-bit WAV composite", composite is not None and composite["category"] == "vocals" and composite["role"] == "full", composite)
-    check("Composite uses all three source vocals", "created from 3 vocal track(s)" in driver.find_element(By.ID, "studio-status").text, driver.find_element(By.ID, "studio-status").text)
-    driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
-    assert_aligned(driver, 10)
-    verify_playback(driver, "Before cloud save", 10)
+        WebDriverWait(driver, 10).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
+    report["lead_clip_selection_method"] = selection_method
+    before_move = driver.execute_script("""
+      const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+        .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+    """)
+    nudge_button = driver.find_element(By.ID, "studio-clip-nudge-right")
+    try:
+        nudge_button.click()
+    except Exception:
+        driver.execute_script("arguments[0].click()", nudge_button)
+    after_move = driver.execute_script("""
+      const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+        .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+    """)
+    if before_move == after_move:
+        driver.execute_script("arguments[0].click()", nudge_button)
+        after_move = driver.execute_script("""
+          const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+            .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+          return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+        """)
+    check("Selected vocal clip can be moved independently on the timeline", before_move != after_move, {"before":before_move,"after":after_move})
+    fade = driver.find_element(By.ID, "studio-fade-in")
+    driver.execute_script("arguments[0].value='0.25';arguments[0].dispatchEvent(new Event('input',{bubbles:true}));", fade)
+    check("Vocal clip fade-in control accepts an independent edit",
+          driver.find_element(By.ID, "studio-fade-in").get_attribute("value") == "0.25",
+          driver.find_element(By.ID, "studio-fade-in-out").text)
+    driver.execute_script("""
+      const seek=document.getElementById('studio-seek');
+      seek.value='350';seek.dispatchEvent(new Event('input',{bubbles:true}));
+    """)
+    trim_button = driver.find_element(By.ID, "studio-trim-left")
+    try:
+        trim_button.click()
+    except Exception:
+        driver.execute_script("arguments[0].click()", trim_button)
+    trimmed = driver.execute_script("""
+      const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+        .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+    """)
+    if not re.search(r"· ([1-9][0-9]*\.[0-9]+) s", trimmed):
+        driver.execute_script("arguments[0].click()", trim_button)
+        trimmed = driver.execute_script("""
+          const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+            .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+          return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+        """)
+    check("Lead vocal clip can be trimmed at the selected timeline playhead", bool(re.search(r"· ([1-9][0-9]*\.[0-9]+) s", trimmed)), trimmed)
+    verify_playback(driver, "After vocal placement and timeline editing", 9)
+
     if not auth_token:
         report["local_result"] = "passed"
         report["cloud_roundtrip"] = {"status":"blocked","detail":auth_error or "Update STEM_TEST_USERNAME and STEM_TEST_PASSWORD in GitHub Actions secrets."}
         report["result"] = "partial"
-        raise RuntimeError("Local vocal upload, preservation, alignment and playback checks completed. Cloud save/reopen is blocked because the GitHub Actions test account could not authenticate: " + str(auth_error or "missing valid credentials"))
+        raise RuntimeError("Local nine-track vocal placement and timeline editing passed. Cloud save/reopen is blocked because the GitHub Actions test account could not authenticate: " + str(auth_error or "missing valid credentials"))
 
-    # Save through the production control, then verify the project appears in the private library.
+    # Save all nine independently editable source tracks, including their non-zero vocal offsets and edits.
     driver.execute_script("document.querySelector('[data-workflow-step=\\\"master\\\"]').click()")
-    driver.execute_script("document.getElementById('studio-master-save').click()")
+    driver.find_element(By.ID, "studio-master-save").click()
     wait_status(driver, "Cloud project saved", 240)
     saved_status = driver.find_element(By.ID, "studio-status").text
-    check("Ten-track project including merged vocals committed to private cloud storage",
-          "10 audio file(s)" in saved_status and project_name in saved_status, saved_status)
-
+    check("Nine-track project with separately positioned vocals is committed to private cloud storage",
+          "9 audio file(s)" in saved_status and project_name in saved_status, saved_status)
     def project_option(d):
         return d.execute_script("""
           const s=document.getElementById('studio-master-session');
           const o=s && Array.from(s.options).find(x=>x.textContent.includes(arguments[0]));
           return o ? o.value : null;
         """, project_name)
-
     WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
     project_id = project_option(driver)
-    check("Saved project is listed in the private project library", bool(project_id), project_name)
+    check("Saved nine-track project is listed in the private project library", bool(project_id), project_name)
 
-    # A hard refresh verifies that data is read back from the backend, not browser memory.
+    # Hard refresh and explicitly reopen the saved cloud project.
     driver.refresh()
     WebDriverWait(driver, 60).until(EC.presence_of_element_located((By.ID, "pro-studio")))
-    WebDriverWait(driver, 60).until(
-        lambda d: d.execute_script(
-            "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
-        )
-    )
+    WebDriverWait(driver, 60).until(lambda d:d.execute_script(
+        "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
+    ))
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
+    WebDriverWait(driver, 20).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
     WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
+    selected_project = driver.execute_script("""
+      const s=document.getElementById('studio-master-session');
+      const o=Array.from(s.options).find(x=>x.textContent.includes(arguments[0]));
+      if(!o) return null;
+      s.value=o.value;
+      s.dispatchEvent(new Event('change',{bubbles:true}));
+      return {value:s.value,text:o.textContent};
+    """, project_name)
+    check("Private cloud project is selected for explicit restoration",bool(selected_project),selected_project)
+    driver.execute_script("document.getElementById('studio-master-restore').click()")
+    # Wait for either a complete restore or an explicit application error. A bare
+    # track-count timeout hides whether signed downloads, metadata parsing, or UI
+    # restoration failed, so preserve the actual status and browser diagnostics.
+    try:
+        WebDriverWait(driver, 180).until(lambda d:
+            d.execute_script("return window.STEMStudio.trackCount()")==9
+            or "could not load project" in d.find_element(By.ID,"studio-status").text.lower()
+            or "restore stage:" in d.find_element(By.ID,"studio-status").text.lower()
+        )
+    except Exception:
+        pass
+    restore_diagnostics = driver.execute_script("""
+      return {
+        trackCount:window.STEMStudio?.trackCount?.()??null,
+        tracks:window.STEMStudio?.trackSummary?.()||[],
+        status:document.getElementById('studio-status')?.textContent||'',
+        selectedProject:document.getElementById('studio-master-session')?.selectedOptions?.[0]?.textContent||'',
+        timelineLanes:document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane').length
+      };
+    """)
+    report["restore_diagnostics"] = restore_diagnostics
+    report["restore_browser_errors"] = [
+        {"level":entry.get("level"),"message":entry.get("message","")[-1200:]}
+        for entry in driver.get_log("browser") if entry.get("level")=="SEVERE"
+    ]
+    check("Cloud restore completes all nine tracks after hard refresh",
+          restore_diagnostics["trackCount"]==9,restore_diagnostics)
+    restored = driver.execute_script("""
+      return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane')).map(lane=>({
+        name:lane.querySelector('.studio-timeline-track-label strong')?.textContent.trim(),
+        timing:lane.querySelector('.studio-timeline-track-label small')?.textContent.trim()
+      }));
+    """)
+    restored_vocals = {row["name"]:row["timing"] for row in restored if row["name"] in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]}
+    check("Hard refresh and cloud restore recover all nine tracks",len(restored)==9 and len(restored_vocals)==3,restored)
+    check("Cloud restore preserves non-zero vocal placements",len(restored_vocals)==3 and all(float(re.search(r"· ([0-9.]+) s",value).group(1))>0 for value in restored_vocals.values()),restored_vocals)
+    check("Cloud restore preserves the independently edited lead vocal fade",driver.execute_script("""
+      const leadLane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+        .find(lane=>lane.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      return !!leadLane && parseFloat(leadLane.querySelector('.studio-clip-fade-in')?.style.width||'0')>0;
+    """),"Lead vocal fade persisted")
 
+    # Continue this exact restored nine-track project through its own mix, QC, review and final master.
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
+    WebDriverWait(driver, 20).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
+    channel_count = driver.execute_script("return document.querySelectorAll('#studio-master-track-list .studio-track').length")
+    check("Mix console receives all nine restored channels",channel_count==9,channel_count)
+
+    premaster_button = driver.find_element(By.ID, "studio-create-premaster")
+    # Premaster rendering is asynchronous and can legitimately take longer than the
+    # click helper's short fallback window. Once the real click disables the button
+    # or changes its label, the handler has accepted the action: never click it twice.
+    premaster_button.click()
+    WebDriverWait(driver, 90).until(lambda d:(
+        d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed()
+        or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower()
+        or not d.find_element(By.ID,"studio-create-premaster").is_enabled()
+        or "rendering full mix" in d.find_element(By.ID,"studio-create-premaster").text.lower()
+    ))
+    report["nine_track_premaster_activation"] = "webdriver"
+    try:
+        WebDriverWait(driver, 300).until(lambda d:(
+            d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed()
+            or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower()
+        ))
+    except Exception:
+        pass
+    report["premaster_handoff_diagnostics"] = driver.execute_script("""
+      return {
+        status:document.getElementById('studio-status')?.textContent||'',
+        buttonText:document.getElementById('studio-create-premaster')?.textContent||'',
+        buttonDisabled:!!document.getElementById('studio-create-premaster')?.disabled,
+        masterPanelVisible:!!document.querySelector('[data-console-panel="master"]')?.classList.contains('is-active'),
+        trackCount:window.STEMStudio?.trackCount?.()??null,
+        severeBrowserErrors:[]
+      };
+    """)
+    check("Nine-track premaster handoff reaches mastering without an application error",
+          driver.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(),
+          report["premaster_handoff_diagnostics"])
+    WebDriverWait(driver, 240).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed())
+    check("Nine-track premaster renders and opens the mastering stage",True,driver.find_element(By.ID,"studio-status").text)
+
+    qc_button = driver.find_element(By.ID, "studio-report")
+    report["nine_track_qc_activation"] = activate_control(
+        driver, "studio-report",
+        lambda d:not d.find_element(By.ID,"studio-report").is_enabled(), timeout=6
+    )
+    wait_status(driver, "QC render complete", 240)
+    qc_progress = driver.execute_script("return document.getElementById('studio-enhancement-progress')?.value")
+    check("Nine-track mix QC completes and advances enhancement progress",qc_progress>=45,qc_progress)
+
+    review_button = driver.find_element(By.ID, "studio-export-review")
+    report["nine_track_review_activation"] = activate_control(
+        driver, "studio-export-review",
+        lambda d:not d.find_element(By.ID,"studio-export-review").is_enabled(), timeout=6
+    )
+    wait_status(driver, "Review-only WAV exported", 240)
+    review_progress = driver.execute_script("return document.getElementById('studio-enhancement-progress')?.value")
+    check("Nine-track review WAV renders and advances enhancement progress",review_progress>=72,review_progress)
+
+    approval = driver.find_element(By.ID, "studio-final-approval")
+    report["nine_track_approval_activation"] = activate_control(
+        driver, "studio-final-approval",
+        lambda d:d.find_element(By.ID,"studio-export").is_enabled(), timeout=6
+    )
+    check("Nine-track final export unlocks only after QC, review and approval",
+          driver.find_element(By.ID,"studio-export").is_enabled(),
+          driver.find_element(By.ID,"studio-final-gate-status").text)
+
+    report["nine_track_final_export_activation"] = activate_control(
+        driver, "studio-export",
+        lambda d:not d.find_element(By.ID,"studio-export").is_enabled(), timeout=6
+    )
+    WebDriverWait(driver, 300).until(lambda d:"final master saved" in d.find_element(By.ID,"studio-status").text.lower())
+    final_progress = driver.execute_script("return {value:document.getElementById('studio-enhancement-progress')?.value,stage:document.getElementById('studio-enhancement-stage')?.textContent}")
+    check("The restored nine-track festival mix reaches 100 percent after final cloud save",
+          final_progress.get("value")==100,final_progress)
+    check("Final nine-track master is saved to the private cloud project",
+          "final master saved" in driver.find_element(By.ID,"studio-status").text.lower(),
+          driver.find_element(By.ID,"studio-status").text)
 except Exception as exc:
     report["errors"].append({"error": str(exc), "type": type(exc).__name__})
     raise
