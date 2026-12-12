@@ -1,23 +1,23 @@
 /* STEM Engineering Room — quiet, focused beginner presentation.
    Visual-only overrides: all workflow, recording and production controls remain functional. */
 :root{
-  --stem-quiet-bg:#111a25;
-  --stem-quiet-panel:#172331;
-  --stem-quiet-panel-soft:#1b2938;
+  --stem-quiet-bg:#0b1422;
+  --stem-quiet-panel:#142238;
+  --stem-quiet-panel-soft:#172940;
   --stem-quiet-border:rgba(177,195,211,.14);
   --stem-quiet-text:#e3eaf0;
   --stem-quiet-muted:#9aaaba;
-  --stem-quiet-accent:#9bbcaf;
+  --stem-quiet-accent:#9bf2d0;
 }
-.engineering-room-page{background:#101923;color:var(--stem-quiet-text)}
-.engineering-room-page .topbar{background:rgba(16,25,35,.94);border-bottom:1px solid var(--stem-quiet-border);box-shadow:none}
+.engineering-room-page{background:#0b1422;color:var(--stem-quiet-text)}
+.engineering-room-page .topbar{background:rgba(11,20,34,.96);border-bottom:1px solid var(--stem-quiet-border);box-shadow:none}
 .engineering-room-page .engineering-room-intro{max-width:1120px;margin:34px auto 22px;padding:0 22px}
-.engineering-room-page .engineering-room-intro .eyebrow{color:#9bbcaf;letter-spacing:.12em;font-size:10px;font-weight:700}
+.engineering-room-page .engineering-room-intro .eyebrow{color:#9bf2d0;letter-spacing:.12em;font-size:10px;font-weight:700}
 .engineering-room-page .engineering-room-intro h1{font-size:clamp(27px,4vw,38px);font-weight:650;letter-spacing:-.035em;margin:9px 0}
 .engineering-room-page .engineering-room-intro p{max-width:650px;color:var(--stem-quiet-muted);line-height:1.7;font-size:14px}
 .engineering-room-page .stem-flow-nav{gap:9px}
 .engineering-room-page .flow-step{border:1px solid transparent;background:transparent;box-shadow:none}
-.engineering-room-page .flow-step.is-active{background:rgba(155,188,175,.09);border-color:rgba(155,188,175,.2)}
+.engineering-room-page .flow-step.is-active{background:rgba(155,242,208,.09);border-color:rgba(155,242,208,.22)}
 .pro-studio{color:var(--stem-quiet-text)}
 .pro-studio .studio-beginner-banner{display:flex;align-items:flex-start;gap:12px;margin:16px 0;padding:14px 16px;border:1px solid var(--stem-quiet-border);border-radius:12px;background:rgba(155,188,175,.055)}
 .pro-studio .studio-beginner-banner strong{display:block;color:#dce8e2;font-size:14px;font-weight:650;margin-bottom:4px}
@@ -93,3 +93,8 @@
    must remain visible when the user deliberately opens Menu > Account. */
 .pro-studio:not(.show-advanced) .studio-account-panel>label{display:grid!important;gap:6px}
 .pro-studio .studio-account-panel>label input{display:block;width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--stem-quiet-border);border-radius:8px;background:#0b1422;color:var(--stem-quiet-text)}
+
+/* A completed preparation handoff becomes the same continuous STEM workspace. */
+.engineering-room-page .studio-handoff-banner{display:flex;gap:12px;align-items:flex-start;margin:16px 0;padding:16px 18px;border:1px solid rgba(155,242,208,.25);border-radius:14px;background:rgba(155,242,208,.07);color:#e6f8f1}
+.engineering-room-page .studio-handoff-banner strong{display:block;margin-bottom:4px;color:#9bf2d0}
+.engineering-room-page .studio-handoff-banner p{margin:0;color:#b9cbd0;font-size:13px;line-height:1.6}
