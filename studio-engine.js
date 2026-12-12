@@ -15,6 +15,7 @@
   function audioContext(){ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('Web Audio is not supported in this browser.'); return ctx || (ctx=new C()); }
   let studioToken = null;
   let autosaveTimer=null, autosaveBusy=false, autosavePending=false, restoringProject=false, pendingHandoffJobId=null, pendingHandoffCreatedAt=null;
+  const restoredVocalHandoffJobs=new Set();
   let vocalRecorder=null, vocalRecordStream=null, vocalRecordChunks=[], vocalRecordStartedAt=0, vocalRecordClock=null;
   let workflowStep='instruments',completedStages={instruments:false,vocals:false,mix:false};
   let pendingEngineerZipFile=null, seniorEngineerReport=null;
@@ -1425,8 +1426,11 @@
           const pending=JSON.parse(localStorage.getItem('stemPendingSeparationHandoff')||'null');
           const sameJob=pending&&pending.jobId&&pendingHandoffJobId&&String(pending.jobId)===String(pendingHandoffJobId);
           const sameCreated=pending&&pending.createdAt&&pendingHandoffCreatedAt&&Number(pending.createdAt)===Number(pendingHandoffCreatedAt);
-          if(sameJob||sameCreated)localStorage.removeItem('stemPendingSeparationHandoff');
-          if(sameJob||sameCreated){pendingHandoffJobId=null;pendingHandoffCreatedAt=null;}
+          if(sameJob||sameCreated){
+            localStorage.removeItem('stemPendingSeparationHandoff');
+            await clearPendingVocalHandoff();
+            pendingHandoffJobId=null;pendingHandoffCreatedAt=null;
+          }
         }catch(_){}
       }
       try{await refreshProjectPickers();}
@@ -1568,7 +1572,8 @@
       vocals_reverb:{label:'Vocal Reverb Residual',role:'full'}
     };
     items.forEach(item=>{
-      const url=String(item.streamUrl||'').startsWith('http')?item.streamUrl:base+item.streamUrl;
+      const sourceUrl=String(item.streamUrl||'');
+      const url=/^(https?:|data:|blob:)/i.test(sourceUrl)?sourceUrl:base+sourceUrl;
       const stem=String(item.stem||'other').toLowerCase();
       const names={vocals:'vocals',drums:'drums',bass:'bass',guitar:'guitar',piano:'keys',other:'other'};
       const layer=vocalLayers[stem];
@@ -1671,58 +1676,72 @@
     const copy=$('#studio-guide-copy',host);if(copy)copy.textContent='Your preparation uploads are being brought into this session automatically. You do not need to upload your music or vocals again.';
     const title=$('#studio-guide-title',host);if(title)title.textContent='Restoring your completed production';
   }
+  async function clearPendingVocalHandoff(){
+    try{
+      await new Promise((resolve,reject)=>{
+        const request=indexedDB.open('stem-audio-handoff',2);
+        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
+        request.onerror=()=>reject(request.error);
+        request.onsuccess=()=>{
+          const db=request.result,tx=db.transaction('uploads','readwrite');
+          tx.objectStore('uploads').delete('pending-vocals');
+          tx.oncomplete=()=>{db.close();resolve();};
+          tx.onerror=()=>{const error=tx.error;db.close();reject(error);};
+        };
+      });
+    }catch(_){}
+  }
   async function restorePendingVocalUploads(attempt=0){
     const input=$('#studio-vocal-files');
     if(!input||!importedSeparationJobs.size)return;
+    const jobKey=String(pendingHandoffJobId||'');
+    if(jobKey&&restoredVocalHandoffJobs.has(jobKey))return;
     lockOutSecondUpload();
     try{
-      const files=await new Promise((resolve,reject)=>{
+      const stored=await new Promise((resolve,reject)=>{
         const request=indexedDB.open('stem-audio-handoff',2);
-    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
+        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onerror=()=>reject(request.error);
         request.onsuccess=()=>{
           const db=request.result,get=db.transaction('uploads','readonly').objectStore('uploads').get('pending-vocals');
-          get.onsuccess=()=>{const value=get.result||[];db.close();resolve(value);};
+          get.onsuccess=()=>{const value=get.result||null;db.close();resolve(value);};
           get.onerror=()=>{const error=get.error;db.close();reject(error);};
         };
       });
+      const record=Array.isArray(stored)?{files:stored}:stored;
+      if(record?.jobId&&jobKey&&String(record.jobId)!==jobKey){
+        setStatus('The saved vocal files belong to a different separation job. They have been kept safely and were not added to this session.',true);
+        return;
+      }
+      const files=Array.isArray(record?.files)?record.files:[];
       if(!files.length){
         if(attempt<24){setTimeout(()=>restorePendingVocalUploads(attempt+1),250);return;}
-        setStatus('The preparation handoff arrived, but the saved vocal files could not be recovered automatically. Your Engineering Room session remains open; do not start a second production. Return to Prepare Audio and use Continue again.',true);
+        setStatus('The preparation handoff arrived, but the saved vocal files could not be recovered automatically. Your Engineering Room session remains open; your preparation files have not been deleted. Return to Prepare Audio and press Continue again.',true);
         return;
       }
       const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));input.files=transfer.files;
-      if(addVocalFiles()){
-        await new Promise((resolve,reject)=>{
-          const request=indexedDB.open('stem-audio-handoff',2);
-    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
-          request.onerror=()=>reject(request.error);
-          request.onsuccess=()=>{
-            const db=request.result,tx=db.transaction('uploads','readwrite');
-            tx.objectStore('uploads').delete('pending-vocals');
-            tx.oncomplete=()=>{db.close();resolve();};
-            tx.onerror=()=>{const error=tx.error;db.close();reject(error);};
-          };
-        });
-        if(completedProductionHandoff && tracks.length===9){
-          const host=$('#pro-studio');
-          if(host)host.dataset.productionHandoff='complete';
-          completedStages.instruments=true;completedStages.vocals=true;sessionName='Festival production';
-          const projectName=$('#studio-name');if(projectName)projectName.value='Festival production';
-          updateWorkflowProgress();
-          const title=$('.pro-studio-head h2');if(title)title.textContent='Your festival production';
-          const intro=$('.pro-studio-head p');if(intro)intro.textContent='Your six original instrumental stems and three vocal recordings are together in one session. You do not need to upload them again.';
-          const banner=$('.studio-beginner-banner');if(banner){const strong=$('strong',banner),copy=$('p',banner);if(strong)strong.textContent='All 9 source tracks are ready.';if(copy)copy.textContent='Your six instrumentals and three vocals have been carried into this Engineering Room. Continue with arrangement, mixing and mastering—no re-upload is needed.';}
-          ['label[for="studio-zip"]','#studio-zip','#studio-engineer-production-type','#studio-engineer-submit','label[for="studio-files"]','#studio-files','#studio-add','label[for="studio-vocal-files"]','#studio-vocal-files','#studio-vocal-add'].forEach(selector=>{const node=$(selector);if(node)node.hidden=true;});
-          const timeline=$('.studio-timeline-fold');if(timeline)timeline.open=true;
-          showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();drawTimeline();
-          const hostDone=$('#pro-studio');if(hostDone)hostDone.dataset.productionHandoff='complete';
-          const guide=$('#studio-guide-title');if(guide)guide.textContent='Your festival production is ready';
-          const guideCopy=$('#studio-guide-copy');if(guideCopy)guideCopy.textContent='All six instrumental stems and all three vocal recordings are loaded. Continue straight to arrangement, mixing and mastering.';
-          setStatus('All 9 source tracks are loaded: 6 original instrumentals + Lead Vocal + Backup Vocal 1 + Backup Vocal 2. No further uploads are required.');
-        }else{
-          setStatus('Your three vocal recordings have been added to the same Engineering Room session as the separated instrumentals. The current session contains '+tracks.length+' tracks.');
-        }
+      if(!addVocalFiles())return;
+      if(jobKey)restoredVocalHandoffJobs.add(jobKey);
+      // Keep the original vocal Blobs in IndexedDB until a private cloud save
+      // succeeds. This is what makes a hard refresh recover all nine tracks.
+      if(completedProductionHandoff&&tracks.length===9){
+        const host=$('#pro-studio');
+        if(host)host.dataset.productionHandoff='complete';
+        completedStages.instruments=true;completedStages.vocals=true;sessionName='Festival production';
+        const projectName=$('#studio-name');if(projectName)projectName.value='Festival production';
+        updateWorkflowProgress();
+        const title=$('.pro-studio-head h2');if(title)title.textContent='Your festival production';
+        const intro=$('.pro-studio-head p');if(intro)intro.textContent='Your six original instrumental stems and three vocal recordings are together in one session. You do not need to upload them again.';
+        const banner=$('.studio-beginner-banner');if(banner){const strong=$('strong',banner),copy=$('p',banner);if(strong)strong.textContent='All 9 source tracks are ready.';if(copy)copy.textContent='Your six instrumentals and three vocals have been carried into this Engineering Room. Continue with arrangement, mixing and mastering—no re-upload is needed.';}
+        ['label[for="studio-zip"]','#studio-zip','#studio-engineer-production-type','#studio-engineer-submit','label[for="studio-files"]','#studio-files','#studio-add','label[for="studio-vocal-files"]','#studio-vocal-files','#studio-vocal-add'].forEach(selector=>{const node=$(selector);if(node)node.hidden=true;});
+        const timeline=$('.studio-timeline-fold');if(timeline)timeline.open=true;
+        showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();drawTimeline();
+        const hostDone=$('#pro-studio');if(hostDone)hostDone.dataset.productionHandoff='complete';
+        const guide=$('#studio-guide-title');if(guide)guide.textContent='Your festival production is ready';
+        const guideCopy=$('#studio-guide-copy');if(guideCopy)guideCopy.textContent='All six instrumental stems and all three vocal recordings are loaded. Continue straight to arrangement, mixing and mastering.';
+        setStatus('All 9 source tracks are loaded: 6 original instrumentals + Lead Vocal + Backup Vocal 1 + Backup Vocal 2. No further uploads are required.');
+      }else{
+        setStatus('Your three vocal recordings have been added to the same Engineering Room session as the separated instrumentals. The current session contains '+tracks.length+' tracks.');
       }
     }catch(error){
       if(attempt<24){setTimeout(()=>restorePendingVocalUploads(attempt+1),250);return;}
