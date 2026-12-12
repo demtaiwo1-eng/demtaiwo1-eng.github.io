@@ -274,7 +274,6 @@
       await new Promise((resolve,reject)=>{
         const request=indexedDB.open('stem-audio-handoff',2);
     request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
-        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onerror=()=>reject(request.error);
         request.onsuccess=()=>{const db=request.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').put(files,'pending-separation');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};
       });
@@ -1670,7 +1669,6 @@
       const files=await new Promise((resolve,reject)=>{
         const request=indexedDB.open('stem-audio-handoff',2);
     request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
-        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onerror=()=>reject(request.error);
         request.onsuccess=()=>{
           const db=request.result,get=db.transaction('uploads','readonly').objectStore('uploads').get('pending-vocals');
