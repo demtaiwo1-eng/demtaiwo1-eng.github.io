@@ -129,7 +129,10 @@ try:
           """), "Expected upload and Continue buttons together immediately after the combined upload area")
     check("upload button and Continue button are visible in the shared action row",
           upload_action.is_displayed() and continue_action.is_displayed() and actions.is_displayed())
-    driver.find_element(By.ID, "stem-session-files").send_keys("\n".join(str(path) for path in fixture_paths))
+    session_picker = driver.find_element(By.ID, "stem-session-files")
+    for fixture_path in fixture_paths:
+        session_picker.send_keys(str(fixture_path))
+    wait.until(lambda d: d.execute_script("return document.getElementById('stem-session-files').files.length") == 4)
     wait.until(lambda d: d.execute_script("return document.getElementById('stem-map-song').options.length === 5"))
     mapped = driver.execute_script("""
       return {
