@@ -134,6 +134,27 @@
       event.preventDefault();
       stopVocalRecording();
     });
+    // Delegate composite actions from the stable studio host. The vocal panels
+    // can be refreshed while autosave/restore updates track markup, so a listener
+    // on the original button node is not sufficient for the production lifecycle.
+    host.addEventListener('click',event=>{
+      const button=event.target instanceof Element?event.target.closest('#studio-build-choir, #studio-build-chorus'):null;
+      if(!button||!host.contains(button))return;
+      event.preventDefault();
+      const kind=button.id==='studio-build-choir'?'choir':'chorus';
+      if(button.disabled||button.dataset.stemCompositeRunning==='true')return;
+      button.dataset.stemCompositeRunning='true';
+      button.setAttribute('aria-busy','true');
+      window.__STEM_COMPOSITE_CLICKED=kind;
+      window.__STEM_COMPOSITE_STARTED_AT=Date.now();
+      Promise.resolve(buildVocalComposite(kind)).catch(error=>{
+        window.__STEM_LAST_COMPOSITE_ERROR={kind,message:error?.message||String(error),stack:error?.stack||''};
+        setStatus('Could not create '+kind+' composite: '+(error?.message||String(error)),true);
+      }).finally(()=>{
+        button.dataset.stemCompositeRunning='false';
+        button.removeAttribute('aria-busy');
+      });
+    },true);
     host.addEventListener('click',event=>{
       const control=event.target instanceof Element?event.target.closest('.studio-console-tab, .studio-workflow-step'):null;
       if(!control||!host.contains(control))return;
@@ -1746,34 +1767,6 @@
     }catch(error){setStatus('Separated stems are waiting to be imported: '+error.message,true);return false;}
   }
   buildShell();
-  // Bind directly to the two stable buttons created by buildShell().
-  // A document capture listener was swallowing the click before the target
-  // phase in some production Chromium sessions. Direct listeners avoid that
-  // propagation dependency and surface all renderer failures to the user.
-  [
-    {id:'studio-build-choir',kind:'choir'},
-    {id:'studio-build-chorus',kind:'chorus'}
-  ].forEach(({id,kind})=>{
-    const button=document.getElementById(id);
-    if(!button)return;
-    button.addEventListener('click',async event=>{
-      event.preventDefault();
-      if(button.disabled||button.dataset.stemCompositeRunning==='true')return;
-      button.dataset.stemCompositeRunning='true';
-      button.setAttribute('aria-busy','true');
-      window.__STEM_COMPOSITE_CLICKED=kind;
-      window.__STEM_COMPOSITE_STARTED_AT=Date.now();
-      try{
-        await buildVocalComposite(kind);
-      }catch(error){
-        window.__STEM_LAST_COMPOSITE_ERROR={kind,message:error?.message||String(error),stack:error?.stack||''};
-        setStatus('Could not create '+kind+' composite: '+(error?.message||String(error)),true);
-      }finally{
-        button.dataset.stemCompositeRunning='false';
-        button.removeAttribute('aria-busy');
-      }
-    });
-  });
   document.querySelectorAll('.stem-flow-nav a[href="#studio-final-approval"]').forEach(link=>link.addEventListener('click',event=>{
     event.preventDefault();
     const masterStep=$('[data-workflow-step="master"]');
