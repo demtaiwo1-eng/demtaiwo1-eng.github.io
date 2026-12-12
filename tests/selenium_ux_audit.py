@@ -143,6 +143,12 @@ try:
     check("four selected files map to one song and three separate vocals",
           mapped["sourceCount"] == 1 and mapped["sourceName"] == "Song.wav" and mapped["vocalCount"] == 3 and mapped["vocalNames"] == ["Lead.wav","Backup1.wav","Backup2.wav"] and len(set(mapped["assignments"])) == 4,
           mapped)
+    # Wait for the real production health request to resolve; do not mistake
+    # an in-flight cold-start request for a definitive readiness failure.
+    try:
+        wait.until(lambda d: "Checking the secure processing service" not in d.find_element(By.ID, "server-status").text)
+    except Exception:
+        pass
     readiness = driver.execute_script("""
       return {
         disabled:document.getElementById('submit-btn').disabled,
