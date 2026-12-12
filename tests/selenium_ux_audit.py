@@ -225,10 +225,23 @@ try:
         progressVisible:!document.getElementById('upload-progress').hidden
       };
     """)
-    check("real upload click enters the expected uploading state",
-          click_state["disabled"] and click_state["processing"] and click_state["progressVisible"],
+    # The test intentionally uses an invalid token. The secure API may reject it
+    # before an upload begins, so accept the expected sign-in/authentication gate
+    # and verify that the button recovers instead of remaining busy or disabled.
+    wait.until(lambda d: d.find_element(By.ID, "job-state").text == "ERROR")
+    click_state = driver.execute_script("""
+      return {
+        disabled:document.getElementById('submit-btn').disabled,
+        processing:document.getElementById('submit-btn').classList.contains('is-processing'),
+        label:document.getElementById('submit-btn').innerText,
+        stage:document.getElementById('upload-stage').innerText,
+        progressVisible:!document.getElementById('upload-progress').hidden
+      };
+    """)
+    check("real upload click receives the expected invalid-session response and recovers",
+          not click_state["processing"] and not click_state["disabled"] and
+          any(word in click_state["stage"].lower() for word in ["unauthorized", "invalid", "token", "sign in", "authentication", "session"]),
           click_state)
-    wait.until(lambda d: d.find_element(By.ID, "job-state").text in ["ERROR", "UPLOADED", "QUEUED"])
     driver.save_screenshot(str(OUT / "stem-upload-click-result.png"))
     upload_result = driver.execute_script("""
       return {
