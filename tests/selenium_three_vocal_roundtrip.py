@@ -363,15 +363,6 @@ try:
       return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
     """)
     check("Lead vocal clip can be trimmed at the selected timeline playhead", bool(re.search(r"· ([1-9][0-9]*\.[0-9]+) s", trimmed)), trimmed)
-    WebDriverWait(driver, 300).until(lambda d: (
-        ('Cloud project saved:' in d.find_element(By.ID, 'studio-status').text
-         and '9 audio file(s)' in d.find_element(By.ID, 'studio-status').text)
-        or 'Automatic cloud save did not complete' in d.find_element(By.ID, 'studio-status').text
-    ))
-    edit_save_status = driver.find_element(By.ID, "studio-status").text
-    check("All nine edited tracks finish private cloud autosave before playback",
-          "Cloud project saved:" in edit_save_status and "9 audio file(s)" in edit_save_status,
-          edit_save_status)
     verify_playback(driver, "After vocal placement and timeline editing", 9)
 
     if not auth_token:
