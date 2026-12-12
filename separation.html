@@ -99,6 +99,16 @@ section.separation-library-panel[aria-label="Your saved separations"],
         <button class="primary" id="submit-btn" type="submit" disabled>Upload audio <span>→</span></button>
       </form>
 
+      <section id="festival-vocal-upload" class="festival-vocal-upload" aria-labelledby="festival-vocal-title">
+        <div class="eyebrow">STEP 2 OF 3 · THREE VOCALS</div>
+        <h3 id="festival-vocal-title">Upload your three vocals together</h3>
+        <p>Select all three finished vocal recordings together. They will be added to this production as three separate editable tracks.</p>
+        <label for="festival-vocal-files">Choose exactly 3 vocal files</label>
+        <input id="festival-vocal-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple>
+        <p id="festival-vocal-status" role="status" aria-live="polite">No vocal files selected · 3 required · up to 50 MiB each.</p>
+        <button class="primary" id="send-to-engineering" type="button" disabled>Continue to Engineering Room →</button>
+      </section>
+
       <section class="suno-import-card" aria-labelledby="suno-import-heading">
         <div class="suno-import-heading">
           <span class="suno-import-icon" aria-hidden="true">♫</span>
@@ -123,20 +133,11 @@ section.separation-library-panel[aria-label="Your saved separations"],
         <p id="job-message">Your audio is being prepared…</p>
         <button class="primary" id="start-separation-later" type="button" hidden>Start separation now <span>→</span></button>
         <a class="download" id="download-link" href="#" hidden>Download complete stem pack <span>↓</span></a>
-        <section id="festival-vocal-upload" class="festival-vocal-upload" hidden aria-labelledby="festival-vocal-title">
-          <div class="eyebrow">STEP 2 OF 3 · THREE VOCALS</div>
-          <h3 id="festival-vocal-title">Upload your three vocals together</h3>
-          <p>Select the three finished vocal recordings in one selection. STEM will add them to this same production as separate editable tracks.</p>
-          <label for="festival-vocal-files">Choose exactly 3 vocal files</label>
-          <input id="festival-vocal-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple>
-          <p id="festival-vocal-status" role="status" aria-live="polite">No vocal files selected · 3 required · up to 50 MiB each.</p>
-          <button class="primary" id="send-to-engineering" type="button" hidden disabled>Continue to Engineering Room →</button>
-        </section>
       </div>
 
       <div id="results-panel" class="results-panel" hidden aria-live="polite">
         <div class="eyebrow">03 / YOUR RESULTS</div>
-        <h2>Your instrumental stems are ready</h2><p class="server-help">Next, upload all three vocal recordings in Step 2 above. Then STEM will open the Engineering Room with both sets of tracks together.</p><a class="download" href="#festival-vocal-upload">Upload the three vocals <span>↓</span></a>
+        <h2>Your instrumental stems are ready</h2><p class="server-help">Your three-vocal upload is above, beside the instrumental upload. Continue becomes available when all three vocal files and the separated instrumental stems are ready.</p>
         <div id="studio-qc-report" class="studio-report studio-server-report" hidden></div>
 
         <section class="studio-mixer" id="studio-mixer" hidden aria-label="Synchronized multitrack stem mixer">
