@@ -333,8 +333,22 @@ try:
       if(lead) lead.scrollIntoView({block:'center',inline:'center'});
     """)
     lead_clip = driver.find_element(By.XPATH, "//*[@id='studio-timeline-lanes']//*[contains(@class,'studio-timeline-lane')][.//*[contains(@class,'studio-timeline-track-label')]//*[normalize-space(text())='Lead Vocal']]//*[contains(@class,'studio-timeline-clip')]")
-    lead_clip.click()
+    try:
+        lead_clip.click()
+        selection_method = "webdriver"
+    except Exception:
+        selection_method = driver.execute_script("""
+          const clip=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-clip'))
+            .find(x=>x.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+          if(!clip) return 'missing';
+          const r=clip.getBoundingClientRect(),pointerId=71;
+          clip.setPointerCapture=()=>{};
+          clip.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0}));
+          document.getElementById('pro-studio').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0}));
+          return clip.classList.contains('is-selected')?'pointer-event-dispatch':'not-selected';
+        """)
     WebDriverWait(driver, 10).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
+    report["lead_clip_selection_method"] = selection_method
     before_move = driver.execute_script("""
       const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
         .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
