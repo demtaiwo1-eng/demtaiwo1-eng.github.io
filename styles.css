@@ -944,3 +944,7 @@ footer{max-width:1440px;margin:0 auto}
  .stem-flow-nav .flow-step strong{font-size:10px;line-height:1.15}
  .stem-flow-nav .flow-step small{display:none}
 }
+/* Keep vocal composite controls above sticky workflow surfaces and reliably clickable. */
+#engineering-room-mount .studio-vocal-composite-actions{position:relative;z-index:14;isolation:isolate;pointer-events:auto;}
+#engineering-room-mount .studio-vocal-composite-actions button{position:relative;z-index:15;pointer-events:auto!important;touch-action:manipulation;cursor:pointer;scroll-margin-top:120px;}
+#engineering-room-mount .studio-vocal-composite-actions button:disabled{cursor:wait;}
