@@ -97,7 +97,7 @@ try:
     # Select the original song and all three prerecorded vocal takes together,
     # before starting separation. The role selectors default to the selected order.
     batch_picker = driver.find_element(By.ID, "stem-session-files")
-    batch_picker.send_keys("\\n".join(str(path) for path in [source] + vocals))
+    batch_picker.send_keys("\n".join(str(path) for path in [source] + vocals))
     wait.until(lambda d: d.execute_script(
         "return document.getElementById('audio-file').files.length === 1 && document.getElementById('festival-vocal-files').files.length === 3"
     ))
