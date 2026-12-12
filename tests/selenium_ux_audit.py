@@ -196,52 +196,41 @@ try:
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     driver.save_screenshot(str(OUT / "stem-separation-desktop.png"))
 
-    # Exercise the real upload click against production without creating a job:
-    # an intentionally invalid session must be rejected by the live API, and the
-    # UI must leave its uploading state recoverably. No audio is sent to storage.
+    # Exercise the real upload click while signed out. Do not inject a fake
+    # bearer token: it starts a real reservation request that can wait on the
+    # API timeout and does not represent a valid authenticated user session.
     driver.execute_script("""
-      sessionStorage.setItem('stemSeparationToken', 'selenium-invalid-auth-token');
-      sessionStorage.setItem('stemSeparationAccount', JSON.stringify({username:'selenium-invalid-user'}));
+      sessionStorage.removeItem('stemSeparationToken');
+      sessionStorage.removeItem('stemSeparationAccount');
       localStorage.removeItem('stemActiveJob');
       sessionStorage.removeItem('stemPendingUpload');
     """)
     driver.refresh()
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     wait.until(lambda d: "Checking" not in d.find_element(By.ID, "server-status").text)
-    driver.find_element(By.ID, "stem-session-files").send_keys("\n".join(str(path) for path in fixture_paths))
+    driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
     wait.until(lambda d: d.find_element(By.ID, "submit-btn").is_enabled())
     upload_button = driver.find_element(By.ID, "submit-btn")
     check("production upload button is clickable after four-file assignment",
           upload_button.is_displayed() and upload_button.is_enabled(),
           driver.find_element(By.ID, "festival-vocal-status").text)
     upload_button.click()
-    driver.save_screenshot(str(OUT / "stem-upload-click-start.png"))
+    wait.until(lambda d: "Sign in" in d.find_element(By.ID, "separation-account-status").text)
     click_state = driver.execute_script("""
       return {
         disabled:document.getElementById('submit-btn').disabled,
         processing:document.getElementById('submit-btn').classList.contains('is-processing'),
         label:document.getElementById('submit-btn').innerText,
         stage:document.getElementById('upload-stage').innerText,
-        progressVisible:!document.getElementById('upload-progress').hidden
+        progressVisible:!document.getElementById('upload-progress').hidden,
+        accountStatus:document.getElementById('separation-account-status').innerText
       };
     """)
-    # The test intentionally uses an invalid token. The secure API may reject it
-    # before an upload begins, so accept the expected sign-in/authentication gate
-    # and verify that the button recovers instead of remaining busy or disabled.
-    wait.until(lambda d: d.find_element(By.ID, "job-state").text == "ERROR")
-    click_state = driver.execute_script("""
-      return {
-        disabled:document.getElementById('submit-btn').disabled,
-        processing:document.getElementById('submit-btn').classList.contains('is-processing'),
-        label:document.getElementById('submit-btn').innerText,
-        stage:document.getElementById('upload-stage').innerText,
-        progressVisible:!document.getElementById('upload-progress').hidden
-      };
-    """)
-    check("real upload click receives the expected invalid-session response and recovers",
-          not click_state["processing"] and not click_state["disabled"] and
-          any(word in click_state["stage"].lower() for word in ["unauthorized", "invalid", "token", "sign in", "authentication", "session"]),
+    check("signed-out upload click requests sign-in without starting a stuck upload",
+          not click_state["processing"] and not click_state["progressVisible"] and
+          "sign in" in click_state["accountStatus"].lower(),
           click_state)
+    driver.save_screenshot(str(OUT / "stem-upload-click-result.png"))
     driver.save_screenshot(str(OUT / "stem-upload-click-result.png"))
     upload_result = driver.execute_script("""
       return {
