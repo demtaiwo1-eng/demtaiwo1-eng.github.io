@@ -224,18 +224,29 @@ function downloadAssetUrl(value) {
   return url.toString();
 }
 
+let serviceCheckInFlight = false;
 async function checkService() {
+  if (serviceCheckInFlight) return;
   if (!apiBase) {
     setServiceState(false, 'The secure STEM processing API is not configured.');
     servicePill.textContent = ' API not connected';
     return;
   }
+  serviceCheckInFlight = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  servicePill.textContent = ' Checking service…';
   try {
-    const response = await apiFetch('/health');
-    const data = await response.json();
-    if (!response.ok || data.ok !== true || data.objectStorage !== true) throw new Error('STEM private storage is not ready.');
-    if (!data.workerConfigured) {
-      setServiceState(false, 'STEM storage is online, but the secure CPU worker has not been configured yet.');
+    const response = await apiFetch('/health', { signal: controller.signal, cache: 'no-store' });
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); }
+    catch (_) { throw new Error('Health endpoint returned non-JSON data (HTTP ' + response.status + ').'); }
+    if (!response.ok) throw new Error('Health endpoint returned HTTP ' + response.status + (data.error ? ': ' + data.error : '.'));
+    if (data.ok !== true || data.objectStorage !== true) throw new Error('API responded, but private storage readiness is false.');
+    if (data.database !== 'connected') throw new Error('API responded, but database readiness is not confirmed.');
+    if (!data.workerConfigured || data.processing !== 'github-actions-cpu') {
+      setServiceState(false, 'STEM storage is online, but the secure CPU worker is not fully configured.');
       servicePill.textContent = ' Worker setup pending';
       return;
     }
@@ -244,13 +255,20 @@ async function checkService() {
       : 'The secure queue is ready. A free GitHub-hosted CPU runner will pick up your audio; it may take a little time to start.');
     servicePill.textContent = data.workerOnline ? ' GitHub Actions · Active' : ' GitHub Actions · Queue ready';
   } catch (error) {
-    setServiceState(false, 'STEM API or private storage is temporarily unavailable.');
-    servicePill.textContent = ' Service unavailable';
+    const detail = error && error.name === 'AbortError'
+      ? 'The STEM health check timed out after 15 seconds. The API did not answer this browser request in time.'
+      : 'STEM readiness check failed: ' + String(error && error.message || error).slice(0, 180);
+    setServiceState(false, detail + ' The upload button will remain disabled until the service is confirmed.');
+    servicePill.textContent = ' Service check failed';
+  } finally {
+    clearTimeout(timeout);
+    serviceCheckInFlight = false;
   }
 }
 
-// Initialise the upload gate on every Prepare Audio visit, not only studio handoffs.
+// Check immediately and retry after a transient cold start or network interruption.
 checkService();
+setInterval(() => { if (!jobServiceOnline) checkService(); }, 20000);
 
 fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
 restoreStudioUpload();
