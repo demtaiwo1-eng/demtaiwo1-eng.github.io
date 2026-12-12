@@ -364,6 +364,13 @@ try:
     choir_button = driver.find_element(By.ID, "studio-build-choir")
     driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'center'});", choir_button)
     time.sleep(0.1)
+    report["composite_click_probe"]["rect"] = driver.execute_script("""
+      const b=document.getElementById('studio-build-choir'),r=b.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      return {x:r.left,y:r.top,centerX:r.left+r.width/2,centerY:r.top+r.height/2,
+        width:r.width,height:r.height,scrollY,
+        hitIsButton:hit===b||b.contains(hit),hitTarget:{id:hit?.id||'',tag:hit?.tagName||''}};
+    """)
     ActionChains(driver).move_to_element(choir_button).pause(0.25).perform()
     time.sleep(0.15)
     report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("""
