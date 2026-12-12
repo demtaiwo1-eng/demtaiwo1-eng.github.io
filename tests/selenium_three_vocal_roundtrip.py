@@ -445,9 +445,21 @@ try:
     ))
     driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
     WebDriverWait(driver, 20).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
-    WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
-    driver.find_element(By.ID, "studio-master-session").send_keys(project_name)
-    driver.find_element(By.ID, "studio-master-restore").click()
+    WebDriverWait(driver, 90).until(lambda d: (
+        project_option(d) is not None
+        and d.find_element(By.ID,"studio-master-session").is_displayed()
+        and not d.find_element(By.ID,"studio-master-session").get_property("disabled")
+    ))
+    selected_project = driver.execute_script("""
+      const s=document.getElementById('studio-master-session');
+      const o=Array.from(s.options).find(x=>x.textContent.includes(arguments[0]));
+      if(!o) return null;
+      s.value=o.value;
+      s.dispatchEvent(new Event('change',{bubbles:true}));
+      return {value:s.value,text:o.textContent};
+    """, project_name)
+    check("Private cloud project is selected for explicit restoration",bool(selected_project),selected_project)
+    driver.execute_script("document.getElementById('studio-master-restore').click()")
     WebDriverWait(driver, 180).until(lambda d:d.execute_script("return window.STEMStudio.trackCount()")==9)
     restored = driver.execute_script("""
       return Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane')).map(lane=>({
