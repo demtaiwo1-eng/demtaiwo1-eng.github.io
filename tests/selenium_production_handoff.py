@@ -89,8 +89,28 @@ try:
           "separation.html" in driver.current_url, driver.current_url)
 
     source = make_file(tmp, "STEM_E2E_Instrumental.wav", 220, seconds=20)
-    file_input = driver.find_element(By.ID, "audio-file")
-    file_input.send_keys(str(source))
+    vocals = [
+        make_file(tmp, "Lead Vocal.wav", 440),
+        make_file(tmp, "Backup Vocal 1.wav", 550),
+        make_file(tmp, "Backup Vocal 2.wav", 660),
+    ]
+    # Select the original song and all three prerecorded vocal takes together,
+    # before starting separation. The role selectors default to the selected order.
+    batch_picker = driver.find_element(By.ID, "stem-session-files")
+    batch_picker.send_keys("\\n".join(str(path) for path in [source] + vocals))
+    wait.until(lambda d: d.execute_script(
+        "return document.getElementById('audio-file').files.length === 1 && document.getElementById('festival-vocal-files').files.length === 3"
+    ))
+    mapping = driver.execute_script("""
+      return {
+        song:document.getElementById('audio-file').files[0]?.name,
+        vocals:Array.from(document.getElementById('festival-vocal-files').files).map(f=>f.name),
+        roles:['stem-map-song','stem-map-lead','stem-map-backup-one','stem-map-backup-two'].map(id=>document.getElementById(id).value)
+      };
+    """)
+    check("Four-file picker assigns song, lead and both backup recordings",
+          mapping["song"] == source.name and mapping["vocals"] == [path.name for path in vocals] and len(set(mapping["roles"])) == 4,
+          mapping)
     upload_button = driver.find_element(By.ID, "submit-btn")
     wait.until(lambda d: upload_button.is_enabled())
     upload_button.click()
@@ -122,20 +142,11 @@ try:
     check("Vocal upload gate unlocks only after separation",
           driver.execute_script("return document.getElementById('festival-vocal-files').dataset.stemsReady") == "true")
 
-    vocals = [
-        make_file(tmp, "Lead Vocal.wav", 440),
-        make_file(tmp, "Backup Vocal 1.wav", 550),
-        make_file(tmp, "Backup Vocal 2.wav", 660),
-    ]
-    vocal_input = driver.find_element(By.ID, "festival-vocal-files")
-    vocal_input.send_keys("\n".join(str(path) for path in vocals))
     continue_button = driver.find_element(By.ID, "send-to-engineering")
-    wait.until(lambda d: driver.execute_script(
-        "return document.getElementById('festival-vocal-files').files.length === 3"
-    ))
     wait.until(lambda d: continue_button.is_enabled())
-    check("Three vocal uploads are selected together before Continue",
-          driver.execute_script("return document.getElementById('festival-vocal-files').files.length") == 3)
+    check("Continue unlocks after real production separation with all three prerecorded vocals assigned",
+          driver.execute_script("return document.getElementById('festival-vocal-files').files.length === 3 and document.getElementById('festival-vocal-files').dataset.stemsReady === 'true'"),
+          driver.find_element(By.ID, "festival-vocal-status").text)
 
     # Keep the authenticated in-memory session long enough for the real results
     # endpoint, but prevent a background cloud save from deleting the local test
