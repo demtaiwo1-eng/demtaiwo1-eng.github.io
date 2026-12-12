@@ -1,4 +1,5 @@
 name: STEM production deploy and Chromium recovery
+# Keep production Chromium recovery in sync with file-picker and upload-gate test fixes.
 
 on:
   push:
