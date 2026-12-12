@@ -117,6 +117,8 @@ function rememberCompletedJob(id, name) {
 }
 
 function setServiceState(online, message) {
+  // Keep the upload gate in sync with the health result before recalculating UI state.
+  jobServiceOnline = online === true;
   serverStatus.textContent = message;
   servicePill.classList.toggle('is-online', online);
   servicePill.classList.toggle('is-offline', !online);
