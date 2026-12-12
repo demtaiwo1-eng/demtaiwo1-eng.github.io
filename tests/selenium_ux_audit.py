@@ -129,7 +129,7 @@ try:
           """), "Expected upload and Continue buttons together immediately after the combined upload area")
     check("upload button and Continue button are visible in the shared action row",
           upload_action.is_displayed() and continue_action.is_displayed() and actions.is_displayed())
-    driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
+    driver.find_element(By.ID, "stem-session-files").send_keys("\n".join(str(path) for path in fixture_paths))
     wait.until(lambda d: d.execute_script("return document.getElementById('stem-map-song').options.length === 5"))
     mapped = driver.execute_script("""
       return {
@@ -191,7 +191,7 @@ try:
     driver.refresh()
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     wait.until(lambda d: "Checking" not in d.find_element(By.ID, "server-status").text)
-    driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
+    driver.find_element(By.ID, "stem-session-files").send_keys("\n".join(str(path) for path in fixture_paths))
     wait.until(lambda d: d.find_element(By.ID, "submit-btn").is_enabled())
     upload_button = driver.find_element(By.ID, "submit-btn")
     check("production upload button is clickable after four-file assignment",
