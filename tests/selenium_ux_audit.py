@@ -102,13 +102,43 @@ try:
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     check("signed-out refresh does not restore a private previous job", not driver.find_element(By.ID, "job").is_displayed())
     driver.execute_script("localStorage.removeItem('stemActiveJob')")
-    # Exercise the real three-file transfer with inert placeholder files only.
-    # No microphone, voice recording, or audio-content test is performed here.
+    # Exercise the actual four-file picker and role mapping, then the separation-ready gate.
+    import tempfile
+    fixture_dir = Path(tempfile.mkdtemp(prefix="stem-four-file-picker-"))
+    fixture_paths = []
+    for filename in ["Song.wav", "Lead.wav", "Backup1.wav", "Backup2.wav"]:
+        path = fixture_dir / filename
+        path.write_bytes(b"RIFF" + bytes(256))
+        fixture_paths.append(path)
+    form = driver.find_element(By.ID, "upload-form")
+    vocal_panel = driver.find_element(By.ID, "festival-vocal-upload")
+    upload_button = driver.find_element(By.ID, "submit-btn")
+    check("vocal upload panel is positioned after the main song upload",
+          driver.execute_script("return !!(arguments[0].compareDocumentPosition(arguments[1]) & Node.DOCUMENT_POSITION_FOLLOWING)", form, vocal_panel))
+    check("Continue is located inside the lower vocal upload panel",
+          driver.execute_script("return arguments[0].contains(arguments[1])", vocal_panel, driver.find_element(By.ID, "send-to-engineering")))
+    driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
+    wait.until(lambda d: d.execute_script("return document.getElementById('stem-map-song').options.length === 5"))
+    mapped = driver.execute_script("""
+      return {
+        sourceCount:document.getElementById('audio-file').files.length,
+        sourceName:document.getElementById('audio-file').files[0]?.name,
+        vocalCount:document.getElementById('festival-vocal-files').files.length,
+        vocalNames:Array.from(document.getElementById('festival-vocal-files').files).map(f=>f.name),
+        assignments:['stem-map-song','stem-map-lead','stem-map-backup-one','stem-map-backup-two'].map(id=>document.getElementById(id).value)
+      };
+    """)
+    check("four selected files map to one song and three separate vocals",
+          mapped["sourceCount"] == 1 and mapped["sourceName"] == "Song.wav" and mapped["vocalCount"] == 3 and mapped["vocalNames"] == ["Lead.wav","Backup1.wav","Backup2.wav"] and len(set(mapped["assignments"])) == 4,
+          mapped)
+    check("song upload control is ready after four-file assignment",
+          upload_button.is_enabled() and driver.find_element(By.ID,"audio-file").get_attribute("type") == "file")
+    continue_button = driver.find_element(By.ID, "send-to-engineering")
+    check("Continue remains locked until instrumental separation is ready",
+          not continue_button.is_enabled() and continue_button.get_attribute("disabled") is not None)
     driver.execute_script("""
       localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify({
-        type:'STEM_SEPARATION_RESULTS',
-        jobId:'selenium-vocal-handoff-check',
-        createdAt:Date.now(),
+        type:'STEM_SEPARATION_RESULTS', jobId:'selenium-vocal-handoff-check', createdAt:Date.now(),
         files:[
           {stem:'vocals',track:'Original',streamUrl:'https://example.com/vocals.wav',fileName:'vocals.wav'},
           {stem:'drums',track:'Original',streamUrl:'https://example.com/drums.wav',fileName:'drums.wav'},
@@ -119,19 +149,11 @@ try:
         ]
       }));
       document.getElementById('results-panel').hidden=false;
-      document.getElementById('festival-vocal-upload').hidden=false;
-      const input=document.getElementById('festival-vocal-files');
-      input.dataset.stemsReady='true';
-      const transfer=new DataTransfer();
-      ['Lead.wav','Backup1.wav','Backup2.wav'].forEach(name =>
-        transfer.items.add(new File([new Uint8Array([0,0,0,0])],name,{type:'audio/wav'}))
-      );
-      input.files=transfer.files;
-      input.dispatchEvent(new Event('change',{bubbles:true}));
-      document.getElementById('send-to-engineering').hidden=false;
+      document.dispatchEvent(new Event('stem:instrumentals-ready'));
     """)
-    continue_button=driver.find_element(By.ID, "send-to-engineering")
-    check("three selected vocal files enable the handoff", continue_button.is_enabled(), continue_button.get_attribute("disabled"))
+    wait.until(lambda d: d.find_element(By.ID, "send-to-engineering").is_enabled())
+    check("Continue unlocks after instrumental-ready event and all three vocals are assigned",
+          continue_button.is_enabled(), driver.find_element(By.ID,"festival-vocal-status").text)
     continue_button.click()
     wait.until(lambda d: "engineering-room.html" in d.current_url)
     wait.until(lambda d: all(label in [row["name"] for row in d.execute_script("return window.STEMStudio.trackSummary()")] for label in ["Lead Vocal","Backup Vocal 1","Backup Vocal 2"]))
