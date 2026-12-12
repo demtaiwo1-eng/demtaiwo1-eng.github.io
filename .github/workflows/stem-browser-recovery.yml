@@ -53,7 +53,7 @@ jobs:
           node --check app.js
           node --check studio-engine.js
           node --check api-config.js
-          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py tests/selenium_cloud_roundtrip.py tests/selenium_record_master_export.py tests/selenium_production_handoff.py
+          python -m py_compile tests/selenium_ux_audit.py tests/selenium_existing_project_recovery.py tests/selenium_three_vocal_roundtrip.py tests/selenium_record_master_export.py tests/selenium_production_handoff.py
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -219,12 +219,12 @@ jobs:
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
         run: python tests/selenium_existing_project_recovery.py
 
-      - name: Verify authenticated cloud save, refresh and restore
+      - name: Verify nine-track vocal composite, cloud save, refresh and restore
         env:
           STEM_BASE_URL: ${{ steps.deployment.outputs.page_url }}stem.github.io/engineering-room.html
           STEM_TEST_USERNAME: ${{ secrets.STEM_TEST_USERNAME }}
           STEM_TEST_PASSWORD: ${{ secrets.STEM_TEST_PASSWORD }}
-        run: python tests/selenium_cloud_roundtrip.py
+        run: python tests/selenium_three_vocal_roundtrip.py
 
       - name: Verify synthetic microphone recording, mixing, mastering and final WAV/MP3 export
         env:
