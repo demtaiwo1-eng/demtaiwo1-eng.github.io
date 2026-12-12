@@ -131,8 +131,8 @@ function renderPendingUpload(pending){
   selected.textContent='';
   setProgress(0);
   setMessage('Your audio is stored privately. Start separation now, or return to this tab later. The upload reservation is kept for up to six hours.');
-  if(startSeparationLater){startSeparationLater.hidden=false;startSeparationLater.disabled=false;startSeparationLater.textContent='Start separation now →';}
-  button.disabled=!jobServiceOnline;
+  if(startSeparationLater){startSeparationLater.hidden=false;startSeparationLater.disabled=false;startSeparationLater.textContent='Start separation now →';startSeparationLater.classList.remove('is-processing');startSeparationLater.removeAttribute('aria-disabled');}
+  button.disabled=!jobServiceOnline;button.classList.remove('is-processing');button.removeAttribute('aria-disabled');
   button.textContent='Upload another audio →';
   return true;
 }
