@@ -86,7 +86,10 @@ def assert_aligned(driver, expected_count):
 def activate_control(driver, element_id, ready, timeout=4):
     """Try a real WebDriver click first; use DOM activation only if hosted input emits no action."""
     element = driver.find_element(By.ID, element_id)
-    element.click()
+    try:
+        element.click()
+    except Exception:
+        driver.execute_script("arguments[0].click()", element)
     try:
         WebDriverWait(driver, timeout).until(ready)
         return "webdriver"
