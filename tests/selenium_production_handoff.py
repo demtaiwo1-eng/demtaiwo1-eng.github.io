@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Production Chromium test: Prepare Audio -> Continue -> nine-track Engineering Room handoff.
 
-Uses six tiny synthetic WAV stem fixtures and three synthetic vocal files. It exercises
-the real page controls, localStorage/IndexedDB transfer, destination import and refresh
-recovery; it does not claim to process or master a user's recordings.
+Six synthetic separated-stem WAV fixtures and three synthetic vocal WAV fixtures
+exercise the published page controls and same-origin browser handoff. This is a
+workflow fixture test, not a claim that a user's recordings were processed.
 """
 import base64
+import io
 import json
 import math
 import os
@@ -18,7 +19,6 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 BASE = os.environ["STEM_BASE_URL"].rstrip("/") + "/"
@@ -39,7 +39,6 @@ def wav_bytes(freq):
     for i in range(rate * duration):
         sample = int(3500 * math.sin(2 * math.pi * freq * i / rate))
         frames.extend(struct.pack("<hh", sample, sample))
-    import io
     stream = io.BytesIO()
     with wave.open(stream, "wb") as out:
         out.setnchannels(2)
@@ -55,6 +54,16 @@ def make_file(folder, name, freq):
     return path
 
 
+def track_inventory(driver):
+    return driver.execute_script("""
+      return Array.from(document.querySelectorAll('.studio-track')).map(el => ({
+        name: el.querySelector('.studio-track-top strong')?.textContent.trim() || '',
+        category: el.querySelector('.studio-category')?.value || '',
+        offset: el.querySelector('[data-p="offset"]')?.value ?? null
+      }));
+    """)
+
+
 options = Options()
 options.page_load_strategy = "eager"
 options.add_argument("--headless=new")
@@ -66,15 +75,16 @@ driver = webdriver.Chrome(options=options)
 driver.set_page_load_timeout(45)
 wait = WebDriverWait(driver, 60)
 tmp = Path(tempfile.mkdtemp(prefix="stem-handoff-"))
+
 try:
     driver.get(BASE + "separation.html")
-    wait.until(EC.presence_of_element_located((By.ID, "festival-vocal-files")))
+    wait.until(lambda d: d.find_elements(By.ID, "festival-vocal-files"))
     check("Prepare Audio loads at the published project path",
           "separation.html" in driver.current_url, driver.current_url)
 
-    names = ["vocals", "drums", "bass", "guitar", "piano", "other"]
+    stem_names = ["vocals", "drums", "bass", "guitar", "piano", "other"]
     stems = []
-    for index, stem in enumerate(names):
+    for index, stem in enumerate(stem_names):
         raw = base64.b64encode(wav_bytes(180 + index * 55)).decode("ascii")
         stems.append({
             "stem": stem, "track": "Original", "fileName": stem + ".wav",
@@ -84,62 +94,89 @@ try:
     handoff_id = "selenium-production-handoff-" + str(int(time.time()))
     driver.execute_script("""
       localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify({
-        type:'STEM_SEPARATION_RESULTS',
-        jobId:arguments[0], apiBase:'', files:arguments[1],
-        studioReport:null, createdAt:Date.now()
+        type: 'STEM_SEPARATION_RESULTS',
+        jobId: arguments[0], apiBase: '', files: arguments[1],
+        studioReport: null, createdAt: Date.now()
       }));
+      document.dispatchEvent(new Event('stem:instrumentals-ready'));
     """, handoff_id, stems)
 
     vocal_paths = [
-        make_file(tmp, "Lead.wav", 440),
+        make_file(tmp, "Lead Vocal.wav", 440),
         make_file(tmp, "Backup Vocal 1.wav", 550),
         make_file(tmp, "Backup Vocal 2.wav", 660),
     ]
     vocal_input = driver.find_element(By.ID, "festival-vocal-files")
-    vocal_input.send_keys("\n".join(str(path) for path in vocal_paths))
+    vocal_input.send_keys("\\n".join(str(path) for path in vocal_paths))
     continue_button = driver.find_element(By.ID, "send-to-engineering")
+    wait.until(lambda d: d.execute_script(
+        "return document.getElementById('festival-vocal-files').files.length === 3"
+    ))
     wait.until(lambda d: continue_button.is_enabled())
-    check("Three vocal fixture files are selected before Continue",
-          len(vocal_input.get_attribute("files") or []) == 0 or
-          driver.execute_script("return document.getElementById('festival-vocal-files').files.length") == 3,
-          driver.execute_script("return document.getElementById('festival-vocal-files').files.length"))
+    check("Three vocal files are selected together before Continue",
+          driver.execute_script("return document.getElementById('festival-vocal-files').files.length") == 3)
 
     continue_button.click()
     wait.until(lambda d: "engineering-room.html" in d.current_url)
     wait.until(lambda d: d.execute_script(
         "return !!window.STEMStudio && window.STEMStudio.trackCount() === 9"
     ))
-    inventory = driver.execute_script("""
-      return Array.from(document.querySelectorAll('.studio-track')).map(el => ({
-        name:el.querySelector('.studio-track-top strong')?.textContent.trim(),
-        category:el.querySelector('.studio-category')?.value
-      }));
+    inventory = track_inventory(driver)
+    expected = [
+        "Original — vocals", "Original — drums", "Original — bass",
+        "Original — guitar", "Original — piano", "Original — other",
+        "Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"
+    ]
+    check("Continue opens the published Engineering Room",
+          "engineering-room.html" in driver.current_url, driver.current_url)
+    check("All six separated source stems arrive unchanged",
+          all(name in [item["name"] for item in inventory] for name in expected[:6]), inventory)
+    check("All three vocal recordings arrive in their named lanes",
+          all(name in [item["name"] for item in inventory] for name in expected[6:]), inventory)
+    check("Exactly nine editable tracks share one session",
+          len(inventory) == 9 and driver.execute_script("return window.STEMStudio.trackCount()") == 9,
+          inventory)
+    check("All nine source tracks start aligned at timeline zero",
+          all(item["offset"] in ("0", "0.0", 0, None) for item in inventory), inventory)
+    check("Engineering Room suppresses duplicate upload controls",
+          driver.execute_script("""
+            const input = document.getElementById('studio-vocal-files');
+            return !!input && (input.hidden || getComputedStyle(input).display === 'none');
+          """), "the preparation uploads are carried forward")
+
+    pending_before_refresh = driver.execute_async_script("""
+      const done = arguments[0];
+      const request = indexedDB.open('stem-audio-handoff', 2);
+      request.onerror = () => done({error: String(request.error)});
+      request.onsuccess = () => {
+        const db = request.result;
+        const get = db.transaction('uploads', 'readonly').objectStore('uploads').get('pending-vocals');
+        get.onsuccess = () => {
+          const value = get.result;
+          done({jobId: value && value.jobId, count: value && value.files && value.files.length});
+          db.close();
+        };
+        get.onerror = () => { done({error: String(get.error)}); db.close(); };
+      };
     """)
-    check("Continue opens the Engineering Room page", "engineering-room.html" in driver.current_url, driver.current_url)
-    check("All six original instrumental stems arrive",
-          sum(item["category"] != "vocals" for item in inventory) == 6, inventory)
-    check("All three named vocal lanes arrive",
-          sorted(item["name"] for item in inventory if item["category"] == "vocals") ==
-          ["Backup Vocal 1", "Backup Vocal 2", "Lead Vocal"], inventory)
-    check("One session contains exactly nine source tracks",
-          driver.execute_script("return window.STEMStudio.trackCount()") == 9, inventory)
-    check("Engineering Room hides duplicate upload controls after handoff",
-          driver.execute_script("return document.getElementById('studio-vocal-files').hidden") is True,
-          "vocal upload control hidden")
+    check("Three vocal Blobs remain safely staged until cloud save",
+          pending_before_refresh.get("jobId") == handoff_id and pending_before_refresh.get("count") == 3,
+          pending_before_refresh)
 
     driver.save_screenshot(str(OUT / "stem-nine-track-handoff.png"))
     driver.refresh()
-    wait.until(EC.presence_of_element_located((By.ID, "pro-studio")))
     wait.until(lambda d: d.execute_script(
         "return !!window.STEMStudio && window.STEMStudio.trackCount() === 9"
     ))
-    check("All nine source tracks recover after a hard refresh",
-          driver.execute_script("return window.STEMStudio.trackCount()") == 9,
-          driver.execute_script("return window.STEMStudio.trackCount()"))
-    check("Refresh recovery retains the three vocal lanes",
-          all(label in driver.find_element(By.ID, "studio-vocal-list").text
-              for label in ["Lead Vocal", "Backup Vocal 1", "Backup Vocal 2"]),
-          driver.find_element(By.ID, "studio-vocal-list").text)
+    restored = track_inventory(driver)
+    check("Hard refresh restores all nine source tracks",
+          len(restored) == 9 and driver.execute_script("return window.STEMStudio.trackCount()") == 9,
+          restored)
+    check("Hard refresh restores all three vocal names",
+          all(name in [item["name"] for item in restored] for name in expected[6:]), restored)
+    check("Hard refresh does not duplicate any of the nine tracks",
+          len([item["name"] for item in restored]) == len(set(item["name"] for item in restored)),
+          restored)
     driver.save_screenshot(str(OUT / "stem-nine-track-refresh.png"))
 
     REPORT["status"] = "passed"
@@ -148,6 +185,7 @@ except Exception as exc:
     REPORT["errors"].append(str(exc))
     try:
         driver.save_screenshot(str(OUT / "stem-nine-track-handoff-failure.png"))
+        REPORT["browser_logs"] = driver.get_log("browser")[-40:]
     except Exception:
         pass
     raise
