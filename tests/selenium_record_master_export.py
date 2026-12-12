@@ -110,6 +110,13 @@ driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",{"source":"""
 try:
     driver.get(BASE)
     WebDriverWait(driver,45).until(EC.presence_of_element_located((By.ID,"pro-studio")))
+    progress_state=driver.execute_script("""
+      const p=document.getElementById('studio-enhancement-progress');
+      return {present:!!p,max:p?.max,value:p?.value,stage:document.getElementById('studio-enhancement-stage')?.textContent};
+    """)
+    check("Festival enhancement progress bar is present and starts at zero",
+          progress_state.get("present") and progress_state.get("max")==100 and progress_state.get("value")==0,
+          progress_state)
     skip=driver.find_elements(By.ID,"studio-skip-separation")
     if skip and skip[0].is_displayed():
         driver.execute_script("arguments[0].click();",skip[0])
@@ -275,18 +282,22 @@ try:
     WebDriverWait(driver,180).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed() or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower())
     check("Premaster mixdown renders and opens mastering stage",driver.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(),driver.find_element(By.ID,"studio-status").text)
 
-    # Review WAV first, then run technical mix QC and explicitly unlock the final test export.
-    review_button=driver.find_element(By.ID,"studio-export-review")
-    review_started=lambda d:(not d.find_element(By.ID,"studio-export-review").is_enabled())
-    report["review_export_click_method"]=activate_control(driver,review_button,review_started)
-    status_has(driver,"Review-only WAV exported",180)
-    check("Review WAV render completes",True,driver.find_element(By.ID,"studio-status").text)
+    # Technical QC comes first, then the review render, so the visible progress only moves forward.
     qc_button=driver.find_element(By.ID,"studio-report")
     qc_started=lambda d:(not d.find_element(By.ID,"studio-report").is_enabled())
     report["qc_click_method"]=activate_control(driver,qc_button,qc_started)
     status_has(driver,"QC render complete",180)
     gate=driver.find_element(By.ID,"studio-final-gate-status").text
-    check("Mix QC executes", "qc pass" in gate.lower() or "review wav ready" in gate.lower(),gate)
+    qc_progress=driver.execute_script("return {value:document.getElementById('studio-enhancement-progress')?.value,stage:document.getElementById('studio-enhancement-stage')?.textContent}")
+    check("Mix QC executes and advances enhancement progress",("qc pass" in gate.lower() or "review wav ready" in gate.lower()) and qc_progress.get("value",0)>=45,{"gate":gate,"progress":qc_progress})
+
+    review_button=driver.find_element(By.ID,"studio-export-review")
+    review_started=lambda d:(not d.find_element(By.ID,"studio-export-review").is_enabled())
+    report["review_export_click_method"]=activate_control(driver,review_button,review_started)
+    status_has(driver,"Review-only WAV exported",180)
+    review_progress=driver.execute_script("return {value:document.getElementById('studio-enhancement-progress')?.value,stage:document.getElementById('studio-enhancement-stage')?.textContent}")
+    check("Review WAV render advances enhancement progress",review_progress.get("value",0)>=72,review_progress)
+
     approval_button=driver.find_element(By.ID,"studio-final-approval")
     export_unlocked=lambda d:d.find_element(By.ID,"studio-export").is_enabled()
     report["approval_click_method"]=activate_control(driver,approval_button,export_unlocked)
@@ -300,6 +311,8 @@ try:
     WebDriverWait(driver,240).until(lambda d:"final master saved" in d.find_element(By.ID,"studio-status").text.lower() or "final mastering save failed" in d.find_element(By.ID,"studio-status").text.lower() or "final render failed" in d.find_element(By.ID,"studio-status").text.lower())
     final_status=driver.find_element(By.ID,"studio-status").text
     check("Final master cloud save completes","final master saved" in final_status.lower(),final_status)
+    completed_progress=driver.execute_script("return {value:document.getElementById('studio-enhancement-progress')?.value,stage:document.getElementById('studio-enhancement-stage')?.textContent}")
+    check("Enhancement reaches 100 percent only after final master cloud save",completed_progress.get("value")==100,completed_progress)
     files=wait_downloads(180)
     wav_files=[p for p in files if p.suffix.lower()==".wav" and "FINAL_MASTER" in p.name]
     mp3_files=[p for p in files if p.suffix.lower()==".mp3" and "FINAL_MASTER" in p.name]
