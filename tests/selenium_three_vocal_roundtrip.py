@@ -309,6 +309,14 @@ try:
     # to input delivery, target hit-testing, or app binding. Retain node/document
     # identities to detect asynchronous replacement during the click.
     driver.switch_to.window(driver.current_window_handle)
+    # Headless Chrome on the hosted runner reported a 1500x1057 CSS viewport
+    # but an 800x600 screen. That mismatch can leave pointer input outside the
+    # browser's emulated screen even when elementFromPoint identifies the button.
+    # Normalize the page's device metrics and explicitly foreground the target.
+    driver.execute_cdp_cmd("Page.bringToFront", {})
+    driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+        "width": 1500, "height": 1200, "deviceScaleFactor": 1, "mobile": False
+    })
     driver.execute_script("window.focus();")
     report["composite_click_probe"]["inputEnvironment"] = driver.execute_script("""
       const b=document.getElementById('studio-build-choir');
