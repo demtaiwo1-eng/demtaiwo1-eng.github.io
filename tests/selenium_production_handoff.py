@@ -110,9 +110,13 @@ try:
     job_state = driver.find_element(By.ID, "job-state").text.strip().upper()
     check("Real production separation job completes", job_state == "COMPLETED",
           driver.find_element(By.ID, "job-message").text)
-    check("Six original instrumental results are rendered",
-          len(driver.find_elements(By.CSS_SELECTOR, "#results-grid .result-card, #results-grid [data-stem]")) >= 6,
-          driver.find_element(By.ID, "results-panel").text[:2500])
+    result_labels = driver.execute_script(
+        "return Array.from(document.querySelectorAll('#results-grid .result-card h3')).map(node=>node.textContent.trim().toLowerCase())"
+    )
+    check("All six original instrumental result types are rendered",
+          all(any(label == stem or label.endswith(stem) for label in result_labels)
+              for stem in ["vocals", "drums", "bass", "guitar", "piano", "other"]),
+          result_labels)
     check("Vocal upload gate unlocks only after separation",
           driver.execute_script("return document.getElementById('festival-vocal-files').dataset.stemsReady") == "true")
 
@@ -122,7 +126,7 @@ try:
         make_file(tmp, "Backup Vocal 2.wav", 660),
     ]
     vocal_input = driver.find_element(By.ID, "festival-vocal-files")
-    vocal_input.send_keys("\\n".join(str(path) for path in vocals))
+    vocal_input.send_keys("\n".join(str(path) for path in vocals))
     continue_button = driver.find_element(By.ID, "send-to-engineering")
     wait.until(lambda d: driver.execute_script(
         "return document.getElementById('festival-vocal-files').files.length === 3"
