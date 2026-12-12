@@ -460,6 +460,59 @@ try:
         .find(el=>el.querySelector('.studio-track-top strong')?.textContent.trim()==='Lead Vocal');
       return !!lead && parseFloat(lead.querySelector('.studio-timeline-clip .studio-clip-fade-in')?.style.width||'0')>0;
     """),"Lead vocal fade persisted")
+
+    # Continue this exact restored nine-track project through its own mix, QC, review and final master.
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
+    WebDriverWait(driver, 20).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
+    channel_count = driver.execute_script("return document.querySelectorAll('#studio-master-track-list .studio-track').length")
+    check("Mix console receives all nine restored channels",channel_count==9,channel_count)
+
+    premaster_button = driver.find_element(By.ID, "studio-create-premaster")
+    report["nine_track_premaster_activation"] = activate_control(
+        driver, "studio-create-premaster",
+        lambda d:not d.find_element(By.ID,"studio-create-premaster").is_enabled(), timeout=6
+    )
+    WebDriverWait(driver, 240).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed())
+    check("Nine-track premaster renders and opens the mastering stage",True,driver.find_element(By.ID,"studio-status").text)
+
+    qc_button = driver.find_element(By.ID, "studio-report")
+    report["nine_track_qc_activation"] = activate_control(
+        driver, "studio-report",
+        lambda d:not d.find_element(By.ID,"studio-report").is_enabled(), timeout=6
+    )
+    wait_status(driver, "QC render complete", 240)
+    qc_progress = driver.execute_script("return document.getElementById('studio-enhancement-progress')?.value")
+    check("Nine-track mix QC completes and advances enhancement progress",qc_progress>=45,qc_progress)
+
+    review_button = driver.find_element(By.ID, "studio-export-review")
+    report["nine_track_review_activation"] = activate_control(
+        driver, "studio-export-review",
+        lambda d:not d.find_element(By.ID,"studio-export-review").is_enabled(), timeout=6
+    )
+    wait_status(driver, "Review-only WAV exported", 240)
+    review_progress = driver.execute_script("return document.getElementById('studio-enhancement-progress')?.value")
+    check("Nine-track review WAV renders and advances enhancement progress",review_progress>=72,review_progress)
+
+    approval = driver.find_element(By.ID, "studio-final-approval")
+    report["nine_track_approval_activation"] = activate_control(
+        driver, "studio-final-approval",
+        lambda d:d.find_element(By.ID,"studio-export").is_enabled(), timeout=6
+    )
+    check("Nine-track final export unlocks only after QC, review and approval",
+          driver.find_element(By.ID,"studio-export").is_enabled(),
+          driver.find_element(By.ID,"studio-final-gate-status").text)
+
+    report["nine_track_final_export_activation"] = activate_control(
+        driver, "studio-export",
+        lambda d:not d.find_element(By.ID,"studio-export").is_enabled(), timeout=6
+    )
+    WebDriverWait(driver, 300).until(lambda d:"final master saved" in d.find_element(By.ID,"studio-status").text.lower())
+    final_progress = driver.execute_script("return {value:document.getElementById('studio-enhancement-progress')?.value,stage:document.getElementById('studio-enhancement-stage')?.textContent}")
+    check("The restored nine-track festival mix reaches 100 percent after final cloud save",
+          final_progress.get("value")==100,final_progress)
+    check("Final nine-track master is saved to the private cloud project",
+          "final master saved" in driver.find_element(By.ID,"studio-status").text.lower(),
+          driver.find_element(By.ID,"studio-status").text)
 except Exception as exc:
     report["errors"].append({"error": str(exc), "type": type(exc).__name__})
     raise
