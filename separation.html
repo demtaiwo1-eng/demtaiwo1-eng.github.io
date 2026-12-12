@@ -19,7 +19,7 @@ section.separation-library-panel[aria-label="Your saved separations"],
 #upload-form{display:grid;gap:14px}
 #upload-form .primary{margin-top:0}
 #start-separation-later.is-processing,#submit-btn.is-processing{opacity:.48;filter:blur(.45px) grayscale(.65);cursor:not-allowed;pointer-events:none;box-shadow:none;}
-.festival-vocal-upload{margin:22px 0 0;padding:22px;border:1px solid #45617b;border-radius:16px;background:#0d1929}
+.festival-vocal-slots{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0}.festival-vocal-slots label{display:grid;gap:8px;padding:14px;border:1px solid var(--line,#ddd);border-radius:12px;font-weight:650}.festival-vocal-slots input{max-width:100%;font-weight:400}@media(min-width:700px){.festival-vocal-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}.festival-vocal-upload{margin:22px 0 0;padding:22px;border:1px solid #45617b;border-radius:16px;background:#0d1929}
 .festival-vocal-upload h3{margin:7px 0;font-size:22px}.festival-vocal-upload p{color:var(--muted);font-size:13px;line-height:1.6}
 .festival-vocal-upload label{display:block;margin:16px 0 7px;font-size:13px;font-weight:750}
 .festival-vocal-upload input{display:block;width:100%;min-height:50px;padding:12px;border:1px dashed #71859f;border-radius:11px;background:#101e30;color:var(--text)}
@@ -101,11 +101,15 @@ section.separation-library-panel[aria-label="Your saved separations"],
 
       <section id="festival-vocal-upload" class="festival-vocal-upload" aria-labelledby="festival-vocal-title">
         <div class="eyebrow">STEP 2 OF 3 · THREE VOCALS</div>
-        <h3 id="festival-vocal-title">Upload your three vocals together</h3>
-        <p>Select all three finished vocal recordings together. They will be added to this production as three separate editable tracks.</p>
-        <label for="festival-vocal-files">Choose exactly 3 vocal files</label>
-        <input id="festival-vocal-files" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus" multiple>
-        <p id="festival-vocal-status" role="status" aria-live="polite">No vocal files selected · 3 required · up to 50 MiB each.</p>
+        <h3 id="festival-vocal-title">Add your three prerecorded vocals one at a time</h3>
+        <p>You can upload each recording separately. Choose a file for each part; you do not need to select all three in one file-picker window. STEM will keep them as three separate editable tracks.</p>
+        <div class="festival-vocal-slots">
+          <label for="festival-lead-file">1 · Lead Vocal <input id="festival-lead-file" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus"></label>
+          <label for="festival-backup-one-file">2 · Backup Vocal 1 <input id="festival-backup-one-file" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus"></label>
+          <label for="festival-backup-two-file">3 · Backup Vocal 2 <input id="festival-backup-two-file" type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/aac,audio/ogg,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus"></label>
+        </div>
+        <input id="festival-vocal-files" type="file" accept="audio/*" multiple hidden>
+        <p id="festival-vocal-status" role="status" aria-live="polite">0 of 3 recordings added. Add each vocal in its own box. Up to 50 MiB per file.</p>
         <button class="primary" id="send-to-engineering" type="button" disabled>Continue to Engineering Room →</button>
       </section>
 
@@ -173,37 +177,41 @@ section.separation-library-panel[aria-label="Your saved separations"],
   <script src="app.js?v=edf2e6be"></script>
   <script>
   (() => {
-    const input=document.getElementById('festival-vocal-files');
+    const combined=document.getElementById('festival-vocal-files');
     const button=document.getElementById('send-to-engineering');
     const status=document.getElementById('festival-vocal-status');
-    if(!input||!button||!status)return;
+    const slots=[
+      {id:'festival-lead-file',name:'Lead Vocal'},
+      {id:'festival-backup-one-file',name:'Backup Vocal 1'},
+      {id:'festival-backup-two-file',name:'Backup Vocal 2'}
+    ];
+    if(!combined||!button||!status)return;
     const maxFile=50*1024*1024,maxBatch=500*1024*1024;
-    const validate=()=>{
-      const files=Array.from(input.files||[]);
-      const valid=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
-      let message=files.length+' of 3 vocal files selected.',ok=files.length===3;
-      if(files.length!==3)message='Select exactly 3 vocal recordings together.';
-      else if(files.some(file=>!valid.test(file.name))){ok=false;message='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';}
-      else if(files.some(file=>file.size>maxFile)){ok=false;message='Each vocal file must be 50 MiB or smaller.';}
-      else if(files.reduce((sum,file)=>sum+file.size,0)>maxBatch){ok=false;message='The selected vocal files exceed 500 MiB in total.';}
-      else if(input.dataset.stemsReady!=='true'){ok=false;message='All three vocals are selected. Continue will unlock when instrumental separation is complete.';}
-      else message='All three vocal files are ready. Continue to Engineering Room.';
+    const supported=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
+    const update=()=>{
+      const files=slots.map(slot=>document.getElementById(slot.id)?.files?.[0]||null);
+      const selected=files.filter(Boolean);
+      const names=selected.map(file=>file.name);
+      let message=selected.length+' of 3 recordings added: '+slots.map((slot,i)=>slot.name+': '+(files[i]?.name||'waiting')).join(' · ');
+      let ok=selected.length===3;
+      if(selected.some(file=>!supported.test(file.name))){ok=false;message='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';}
+      else if(selected.some(file=>file.size>maxFile)){ok=false;message='Each vocal recording must be 50 MiB or smaller.';}
+      else if(selected.reduce((sum,file)=>sum+file.size,0)>maxBatch){ok=false;message='The three recordings exceed 500 MiB in total.';}
+      else if(selected.length!==3)message=selected.length+' of 3 recordings added. Choose the remaining vocal file(s) in their own boxes.';
+      else if(combined.dataset.stemsReady!=='true'){ok=false;message='All three vocals are added. Continue will unlock when instrumental separation is complete.';}
+      else message='All three vocal recordings are ready. Continue to Engineering Room.';
+      if(selected.length===3&&selected.every(file=>supported.test(file.name)&&file.size<=maxFile)&&selected.reduce((sum,file)=>sum+file.size,0)<=maxBatch){
+        try{const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));combined.files=transfer.files;}
+        catch(_){ok=false;message='This browser could not prepare the three files. Please use an up-to-date browser.';}
+      }else{combined.value='';}
       status.textContent=message;button.disabled=!ok;return ok;
     };
-    input.addEventListener('change',validate);
-    document.addEventListener('stem:instrumentals-ready',validate);
-    document.addEventListener('stem:instrumentals-reset',validate);
-    // Let the main STEM workflow handler perform the complete transfer:
-    // persist vocals, fetch completed stems, store the separation handoff, then navigate.
-    // This capture guard only blocks invalid input; it never replaces the main handler.
-    button.addEventListener('click',event=>{
-      if(!validate()){
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    },true);
-    validate();
+    slots.forEach(slot=>document.getElementById(slot.id)?.addEventListener('change',update));
+    document.addEventListener('stem:instrumentals-ready',update);
+    document.addEventListener('stem:instrumentals-reset',update);
+    button.addEventListener('click',event=>{if(!update()){event.preventDefault();event.stopImmediatePropagation();}},true);
+    update();
   })();
-  </script>
+  </script>>
 </body>
 </html>
