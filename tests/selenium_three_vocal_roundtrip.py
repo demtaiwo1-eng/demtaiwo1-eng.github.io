@@ -497,9 +497,9 @@ try:
     check("Hard refresh and cloud restore recover all nine tracks",len(restored)==9 and len(restored_vocals)==3,restored)
     check("Cloud restore preserves non-zero vocal placements",len(restored_vocals)==3 and all(float(re.search(r"· ([0-9.]+) s",value).group(1))>0 for value in restored_vocals.values()),restored_vocals)
     check("Cloud restore preserves the independently edited lead vocal fade",driver.execute_script("""
-      const lead=Array.from(document.querySelectorAll('#studio-vocal-list .studio-track'))
-        .find(el=>el.querySelector('.studio-track-top strong')?.textContent.trim()==='Lead Vocal');
-      return !!lead && parseFloat(lead.querySelector('.studio-timeline-clip .studio-clip-fade-in')?.style.width||'0')>0;
+      const leadLane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+        .find(lane=>lane.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      return !!leadLane && parseFloat(leadLane.querySelector('.studio-clip-fade-in')?.style.width||'0')>0;
     """),"Lead vocal fade persisted")
 
     # Continue this exact restored nine-track project through its own mix, QC, review and final master.
