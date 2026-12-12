@@ -186,10 +186,13 @@ section.separation-library-panel[aria-label="Your saved separations"],
       else if(files.some(file=>!valid.test(file.name))){ok=false;message='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';}
       else if(files.some(file=>file.size>maxFile)){ok=false;message='Each vocal file must be 50 MiB or smaller.';}
       else if(files.reduce((sum,file)=>sum+file.size,0)>maxBatch){ok=false;message='The selected vocal files exceed 500 MiB in total.';}
+      else if(input.dataset.stemsReady!=='true'){ok=false;message='All three vocals are selected. Continue will unlock when instrumental separation is complete.';}
       else message='All three vocal files are ready. Continue to Engineering Room.';
       status.textContent=message;button.disabled=!ok;return ok;
     };
     input.addEventListener('change',validate);
+    document.addEventListener('stem:instrumentals-ready',validate);
+    document.addEventListener('stem:instrumentals-reset',validate);
     // Override the older instrumental-only click handler. Persist the three
     // File objects before navigating so Engineering Room can import them.
     button.addEventListener('click',async event=>{
