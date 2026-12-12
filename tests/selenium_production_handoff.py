@@ -115,8 +115,9 @@ try:
         "return Array.from(document.querySelectorAll('#results-grid .result-card h3')).map(node=>node.textContent.trim().toLowerCase())"
     )
     check("All six original instrumental result types are rendered",
-          all(any(label == stem or label.endswith(stem) for label in result_labels)
-              for stem in ["vocals", "drums", "bass", "guitar", "piano", "other"]),
+          all(label in result_labels for label in [
+              "original combined vocals", "drums", "bass", "guitar", "piano", "other instruments"
+          ]),
           result_labels)
     check("Vocal upload gate unlocks only after separation",
           driver.execute_script("return document.getElementById('festival-vocal-files').dataset.stemsReady") == "true")
