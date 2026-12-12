@@ -1664,9 +1664,17 @@
     $('#pro-studio').scrollIntoView({behavior:'smooth',block:'start'});
     return true;
   }
-  async function restorePendingVocalUploads(){
+  function lockOutSecondUpload(){
+    const host=$('#pro-studio');if(!host)return;
+    host.dataset.productionHandoff='pending';
+    ['label[for="studio-vocal-files"]','#studio-vocal-files','#studio-vocal-add','#studio-files','#studio-add','#studio-zip','#studio-engineer-submit'].forEach(selector=>{const node=$(selector,host);if(node)node.hidden=true;});
+    const copy=$('#studio-guide-copy',host);if(copy)copy.textContent='Your preparation uploads are being brought into this session automatically. You do not need to upload your music or vocals again.';
+    const title=$('#studio-guide-title',host);if(title)title.textContent='Restoring your completed production';
+  }
+  async function restorePendingVocalUploads(attempt=0){
     const input=$('#studio-vocal-files');
     if(!input||!importedSeparationJobs.size)return;
+    lockOutSecondUpload();
     try{
       const files=await new Promise((resolve,reject)=>{
         const request=indexedDB.open('stem-audio-handoff',2);
@@ -1678,7 +1686,11 @@
           get.onerror=()=>{const error=get.error;db.close();reject(error);};
         };
       });
-      if(!files.length)return;
+      if(!files.length){
+        if(attempt<24){setTimeout(()=>restorePendingVocalUploads(attempt+1),250);return;}
+        setStatus('The preparation handoff arrived, but the saved vocal files could not be recovered automatically. Your Engineering Room session remains open; do not start a second production. Return to Prepare Audio and use Continue again.',true);
+        return;
+      }
       const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));input.files=transfer.files;
       if(addVocalFiles()){
         await new Promise((resolve,reject)=>{
@@ -1704,12 +1716,18 @@
           ['label[for="studio-zip"]','#studio-zip','#studio-engineer-production-type','#studio-engineer-submit','label[for="studio-files"]','#studio-files','#studio-add','label[for="studio-vocal-files"]','#studio-vocal-files','#studio-vocal-add'].forEach(selector=>{const node=$(selector);if(node)node.hidden=true;});
           const timeline=$('.studio-timeline-fold');if(timeline)timeline.open=true;
           showConsole('vocals');$('#vocal-track-filter').value='all';filterTrackLists();drawTimeline();
-          setStatus('All 9 source tracks are loaded in this session: 6 original instrumentals + Lead Vocal + Backup Vocal 1 + Backup Vocal 2. No further uploads are required.');
+          const hostDone=$('#pro-studio');if(hostDone)hostDone.dataset.productionHandoff='complete';
+          const guide=$('#studio-guide-title');if(guide)guide.textContent='Your festival production is ready';
+          const guideCopy=$('#studio-guide-copy');if(guideCopy)guideCopy.textContent='All six instrumental stems and all three vocal recordings are loaded. Continue straight to arrangement, mixing and mastering.';
+          setStatus('All 9 source tracks are loaded: 6 original instrumentals + Lead Vocal + Backup Vocal 1 + Backup Vocal 2. No further uploads are required.');
         }else{
           setStatus('Your three vocal recordings have been added to the same Engineering Room session as the separated instrumentals. The current session contains '+tracks.length+' tracks.');
         }
       }
-    }catch(error){setStatus('Your three vocals are waiting to be imported. Use the vocal upload control in Engineering Room to retry: '+error.message,true);}
+    }catch(error){
+      if(attempt<24){setTimeout(()=>restorePendingVocalUploads(attempt+1),250);return;}
+      setStatus('Automatic vocal restoration could not finish: '+error.message+'. Your preparation files have not been deleted. Return to Prepare Audio and press Continue again; do not upload vocals inside Engineering Room.',true);
+    }
   }
   function consumePendingSeparationHandoff(raw){
     // Restoration replaces the active track list. Defer a concurrent handoff
@@ -1766,7 +1784,8 @@
   }catch(error){
     setStatus('The saved separation handoff could not be restored: '+error.message,true);
   }
-  setTimeout(()=>restorePendingVocalUploads(),0);
+  if(importedSeparationJobs.size)lockOutSecondUpload();
+  setTimeout(()=>restorePendingVocalUploads(0),0);
   window.addEventListener('storage',event=>{
     if(event.key==='stemPendingSeparationHandoff'&&event.newValue){
       consumePendingSeparationHandoff(event.newValue);
