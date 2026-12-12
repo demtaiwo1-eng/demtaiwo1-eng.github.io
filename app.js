@@ -682,14 +682,15 @@ function poll(id) {
   pollHandle = setInterval(check, 3000);
 }
 
-async function saveFestivalVocalHandoff(files){
+async function saveFestivalVocalHandoff(files,jobId){
+  const record={jobId:String(jobId||''),createdAt:Date.now(),files};
   await new Promise((resolve,reject)=>{
     const request=indexedDB.open('stem-audio-handoff',2);
     request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
     request.onerror=()=>reject(request.error);
     request.onsuccess=()=>{
       const db=request.result,tx=db.transaction('uploads','readwrite');
-      tx.objectStore('uploads').put(files,'pending-vocals');
+      tx.objectStore('uploads').put(record,'pending-vocals');
       tx.oncomplete=()=>{db.close();resolve();};
       tx.onerror=()=>{const error=tx.error;db.close();reject(error);};
     };
@@ -709,7 +710,7 @@ async function sendStemsToEngineering() {
   if(!id){if(vocalStatus)vocalStatus.textContent='No completed instrumental separation is ready. Return to your completed job; your selected vocals are still on this page.';return;}
   sendButton.disabled=true;sendButton.textContent='Preparing your production…';
   try{
-    await saveFestivalVocalHandoff(vocalFiles);
+    await saveFestivalVocalHandoff(vocalFiles,id);
     let data;
     if(activeJob){const response=await apiFetch('/api/jobs/'+encodeURIComponent(id)+'/results');data=await response.json();if(!response.ok)throw new Error(data.error||'Could not retrieve the separated stems.');}
     else data={files:cached.files,studioReport:cached.studioReport||null};
