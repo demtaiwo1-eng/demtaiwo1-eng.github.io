@@ -265,7 +265,7 @@ try:
     save_status = driver.find_element(By.ID, 'studio-status').text
     check("Nine source tracks finish their initial cloud save before composite rendering",
           'Cloud project saved:' in save_status, save_status)
-    choir_button = driver.find_element(By.ID, "studio-build-choir")
+    choir_button = visible_choir_buttons[0]
     driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
     choir_button.click()
