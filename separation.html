@@ -204,7 +204,8 @@ section.separation-library-panel[aria-label="Your saved separations"],
       let db;
       try{
         db=await new Promise((resolve,reject)=>{
-          const request=indexedDB.open('stem-audio-handoff',1);
+          const request=indexedDB.open('stem-audio-handoff',2);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
           request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
           request.onerror=()=>reject(request.error||new Error('Could not open local upload storage.'));
           request.onsuccess=()=>resolve(request.result);
