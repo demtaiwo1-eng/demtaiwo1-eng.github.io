@@ -260,11 +260,13 @@ try:
     driver.execute_script("document.querySelector('.studio-timeline-fold').open=true;")
     WebDriverWait(driver, 20).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "#studio-vocal-list .studio-place-vocal")) == 3)
     pending = driver.execute_script("""
+      const vocalRows=Array.from(document.querySelectorAll('#studio-vocal-list .studio-track'))
+        .filter(el=>el.querySelector('.studio-category')?.value==='vocals');
       return {
         reviewButtons:Array.from(document.querySelectorAll('#studio-vocal-list .studio-place-vocal')).map(b=>b.textContent.trim()),
-        vocalMutes:Array.from(document.querySelectorAll('#studio-vocal-list .studio-track')).map(el=>el.querySelector('.studio-mute')?.getAttribute('aria-pressed')),
+        vocalMutes:vocalRows.map(el=>el.querySelector('.studio-mute')?.getAttribute('aria-pressed')),
         timelineLanes:document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane').length,
-        vocalListNames:Array.from(document.querySelectorAll('#studio-vocal-list .studio-track-top strong')).map(x=>x.textContent.trim())
+        vocalListNames:vocalRows.map(el=>el.querySelector('.studio-track-top strong')?.textContent.trim())
       };
     """)
     check("All three original vocals appear in the review list, not at 00:00",
