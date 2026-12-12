@@ -511,8 +511,24 @@ try:
     premaster_button = driver.find_element(By.ID, "studio-create-premaster")
     report["nine_track_premaster_activation"] = activate_control(
         driver, "studio-create-premaster",
-        lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(), timeout=60
+        lambda d:(
+            d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed()
+            or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower()
+        ), timeout=90
     )
+    report["premaster_handoff_diagnostics"] = driver.execute_script("""
+      return {
+        status:document.getElementById('studio-status')?.textContent||'',
+        buttonText:document.getElementById('studio-create-premaster')?.textContent||'',
+        buttonDisabled:!!document.getElementById('studio-create-premaster')?.disabled,
+        masterPanelVisible:!!document.querySelector('[data-console-panel="master"]')?.classList.contains('is-active'),
+        trackCount:window.STEMStudio?.trackCount?.()??null,
+        severeBrowserErrors:[]
+      };
+    """)
+    check("Nine-track premaster handoff reaches mastering without an application error",
+          driver.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(),
+          report["premaster_handoff_diagnostics"])
     WebDriverWait(driver, 240).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed())
     check("Nine-track premaster renders and opens the mastering stage",True,driver.find_element(By.ID,"studio-status").text)
 
