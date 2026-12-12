@@ -14,6 +14,7 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -270,17 +271,26 @@ try:
     driver.execute_script("arguments[0].scrollIntoView({block:'end',inline:'nearest'});", choir_button)
     WebDriverWait(driver, 10).until(lambda d: d.find_element(By.ID, "studio-build-choir").is_displayed() and d.find_element(By.ID, "studio-build-choir").is_enabled())
     choir_button = driver.find_element(By.ID, "studio-build-choir")
-    # Capture event delivery independently of the application handler. This distinguishes
-    # a stale/replaced control or intercepted click from a broken production binding.
+    # Record the complete native pointer/mouse sequence at document capture,
+    # button capture and button bubble. Use a real WebDriver pointer interaction,
+    # not HTMLElement.click(), so browser hit testing and event delivery are exercised.
     report["composite_click_probe"] = driver.execute_script("""
       const button=document.getElementById('studio-build-choir');
-      window.__STEM_TEST_CLICK_PROBE={documentCapture:false,targetCapture:false,targetBubble:false,
-        handlerReady:!!window.__STEM_COMPOSITE_HANDLER_READY,connected:!!button?.isConnected};
-      document.addEventListener('click',e=>{
-        if(e.target?.closest?.('#studio-build-choir'))window.__STEM_TEST_CLICK_PROBE.documentCapture=true;
-      },true);
-      button?.addEventListener('click',()=>window.__STEM_TEST_CLICK_PROBE.targetCapture=true,true);
-      button?.addEventListener('click',()=>window.__STEM_TEST_CLICK_PROBE.targetBubble=true,false);
+      const types=['pointermove','pointerdown','pointerup','mousedown','mouseup','click'];
+      window.__STEM_TEST_CLICK_PROBE={events:[],handlerReady:!!window.__STEM_COMPOSITE_HANDLER_READY,
+        connected:!!button?.isConnected};
+      const record=(phase,type,e)=>window.__STEM_TEST_CLICK_PROBE.events.push({
+        phase,type,targetId:e.target?.id||'',targetTag:e.target?.tagName||'',
+        pointerType:e.pointerType||null,button:e.button??null,isTrusted:e.isTrusted,
+        timeStamp:e.timeStamp
+      });
+      types.forEach(type=>{
+        document.addEventListener(type,e=>{
+          if(e.target?.closest?.('#studio-build-choir'))record('document-capture',type,e);
+        },true);
+        button?.addEventListener(type,e=>record('button-capture',type,e),true);
+        button?.addEventListener(type,e=>record('button-bubble',type,e),false);
+      });
       const r=button?.getBoundingClientRect();
       const hit=r?document.elementFromPoint(r.left+r.width/2,r.top+r.height/2):null;
       return {handlerReady:window.__STEM_TEST_CLICK_PROBE.handlerReady,connected:window.__STEM_TEST_CLICK_PROBE.connected,
@@ -290,7 +300,9 @@ try:
         rect:r?{x:r.x,y:r.y,width:r.width,height:r.height}:null,
         scriptSources:Array.from(document.scripts).map(s=>s.src).filter(s=>s.includes('studio-engine'))};
     """)
-    choir_button.click()
+    # ActionChains moves the actual Chromium pointer onto the control and performs
+    # a native mouse click. Capture the sequence even if the app handler fails.
+    ActionChains(driver).move_to_element(choir_button).pause(0.15).click().perform()
     report["composite_click_probe"]["afterClick"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
