@@ -436,17 +436,28 @@ form.addEventListener('submit', event => {
         aac:'audio/aac', ogg:'audio/ogg', opus:'audio/opus', zip:'application/zip'
       }[extension] || 'application/octet-stream');
       $('#upload-stage').textContent = 'Creating a private upload session…';
-        const reservationResponse = await apiFetch('/api/jobs/upload-url', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: file.name,
-            sizeBytes: file.size,
-            contentType,
-            outputFormat,
-            sourceType
-          })
-        });
+        const reservationController = new AbortController();
+        const reservationTimeout = setTimeout(() => reservationController.abort(), 60000);
+        let reservationResponse;
+        try {
+          reservationResponse = await apiFetch('/api/jobs/upload-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: reservationController.signal,
+            body: JSON.stringify({
+              name: file.name,
+              sizeBytes: file.size,
+              contentType,
+              outputFormat,
+              sourceType
+            })
+          });
+        } catch (error) {
+          if (error.name === 'AbortError') throw new Error('STEM did not respond within 60 seconds while preparing the upload. Check your connection and retry.');
+          throw error;
+        } finally {
+          clearTimeout(reservationTimeout);
+        }
         const reservation = await reservationResponse.json();
         if (!reservationResponse.ok || !reservation.id || !reservation.upload?.accessToken) {
           throw new Error(reservation.error || 'STEM could not create a secure upload session.');
