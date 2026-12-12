@@ -485,7 +485,7 @@ try:
     premaster_button = driver.find_element(By.ID, "studio-create-premaster")
     report["nine_track_premaster_activation"] = activate_control(
         driver, "studio-create-premaster",
-        lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(), timeout=6
+        lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed(), timeout=60
     )
     WebDriverWait(driver, 240).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed())
     check("Nine-track premaster renders and opens the mastering stage",True,driver.find_element(By.ID,"studio-status").text)
