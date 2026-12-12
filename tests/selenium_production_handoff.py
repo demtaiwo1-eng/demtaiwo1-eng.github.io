@@ -98,6 +98,7 @@ try:
         jobId: arguments[0], apiBase: '', files: arguments[1],
         studioReport: null, createdAt: Date.now()
       }));
+      document.getElementById('festival-vocal-files').dataset.stemsReady = 'true';
       document.dispatchEvent(new Event('stem:instrumentals-ready'));
     """, handoff_id, stems)
 
