@@ -525,7 +525,9 @@ if (sunoImportForm) sunoImportForm.addEventListener('submit', async event => {
     jobPanel.hidden = false;
     $('#results-panel').hidden = true;
     $('#download-link').hidden = true;
-    $('#send-to-engineering').hidden = true;
+    const vocalPicker=$('#festival-vocal-files');
+   if(vocalPicker)vocalPicker.dataset.stemsReady='false';
+   document.dispatchEvent(new Event('stem:instrumentals-reset'));
     $('#upload-progress').hidden = true;
     $('#job-title').textContent = 'Suno audio saved and queued';
     $('#job-state').textContent = 'QUEUED';
@@ -1352,11 +1354,10 @@ async function loadResults(id) {
   }
   mixer.hidden = !activeSessions.some(session => session.channels.length);
   $('#results-panel').hidden = false;
-  const vocalStage=$('#festival-vocal-upload');
-  if(vocalStage){
-    vocalStage.hidden=false;
-    const continueButton=$('#send-to-engineering');
-    if(continueButton){continueButton.hidden=false;continueButton.disabled=!($('#festival-vocal-files')?.files?.length===3);}
+  const vocalInput=$('#festival-vocal-files');
+  if(vocalInput){
+    vocalInput.dataset.stemsReady='true';
+    document.dispatchEvent(new Event('stem:instrumentals-ready'));
   }
   if (!mixer.hidden) {
     const label = activeSessions.length === 1 ? '1 session loaded' : activeSessions.length + ' sessions loaded';
