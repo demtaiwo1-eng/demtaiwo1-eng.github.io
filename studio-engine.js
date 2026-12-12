@@ -199,20 +199,20 @@
     $('#studio-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-track-filter').addEventListener('change',filterTrackLists);
     $('#vocal-focus').addEventListener('change',filterTrackLists);
-    // Bind the composite actions directly to their stable button elements.
-    // A document-level delegate can miss clicks when the studio is embedded or
-    // the surrounding workflow is re-mounted; direct listeners cannot.
-    ['choir','chorus'].forEach(kind=>{
-      const compositeButton=$('#studio-build-'+kind,host);
-      if(!compositeButton)return;
-      compositeButton.addEventListener('click',event=>{
-        event.preventDefault();
-        if(compositeButton.disabled||compositeButton.dataset.stemCompositeRunning==='true')return;
-        compositeButton.dataset.stemCompositeRunning='true';
-        window.__STEM_COMPOSITE_CLICKED=kind;
-        window.__STEM_COMPOSITE_STARTED_AT=Date.now();
-        void buildVocalComposite(kind).finally(()=>{compositeButton.dataset.stemCompositeRunning='false';});
-      });
+    // Delegate choir/chorus actions from the studio host. The control can be
+    // re-rendered as the vocal console refreshes; host delegation keeps the
+    // action wired to the currently visible button without relying on a stale node.
+    host.addEventListener('click',event=>{
+      const compositeButton=event.target instanceof Element
+        ? event.target.closest('#studio-build-choir, #studio-build-chorus') : null;
+      if(!compositeButton||!host.contains(compositeButton))return;
+      event.preventDefault();
+      if(compositeButton.disabled||compositeButton.dataset.stemCompositeRunning==='true')return;
+      const kind=compositeButton.id==='studio-build-choir'?'choir':'chorus';
+      compositeButton.dataset.stemCompositeRunning='true';
+      window.__STEM_COMPOSITE_CLICKED=kind;
+      window.__STEM_COMPOSITE_STARTED_AT=Date.now();
+      void buildVocalComposite(kind).finally(()=>{compositeButton.dataset.stemCompositeRunning='false';});
     });
     $('#studio-vocal-load').addEventListener('click',loadVocalLibrarySelection);
     $('#studio-completed-load').addEventListener('click',loadCompletedJob);
