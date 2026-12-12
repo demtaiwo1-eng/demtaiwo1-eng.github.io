@@ -115,8 +115,20 @@ try:
     upload_button = driver.find_element(By.ID, "submit-btn")
     check("vocal upload panel is positioned after the main song upload",
           driver.execute_script("return !!(arguments[0].compareDocumentPosition(arguments[1]) & Node.DOCUMENT_POSITION_FOLLOWING)", form, vocal_panel))
-    check("Continue is located inside the lower vocal upload panel",
-          driver.execute_script("return arguments[0].contains(arguments[1])", vocal_panel, driver.find_element(By.ID, "send-to-engineering")))
+    actions = driver.find_element(By.CSS_SELECTOR, "#upload-form .stem-upload-actions")
+    upload_action = driver.find_element(By.ID, "submit-btn")
+    continue_action = driver.find_element(By.ID, "send-to-engineering")
+    check("both workflow buttons share one action row below the four-file upload area",
+          driver.execute_script("""
+            const panel=document.getElementById('festival-vocal-upload');
+            const row=document.querySelector('#upload-form .stem-upload-actions');
+            return !!panel && !!row && panel.parentElement===row.parentElement &&
+              !!(panel.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING) &&
+              row.contains(document.getElementById('submit-btn')) &&
+              row.contains(document.getElementById('send-to-engineering'));
+          """), "Expected upload and Continue buttons together immediately after the combined upload area")
+    check("upload button and Continue button are visible in the shared action row",
+          upload_action.is_displayed() and continue_action.is_displayed() and actions.is_displayed())
     driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
     wait.until(lambda d: d.execute_script("return document.getElementById('stem-map-song').options.length === 5"))
     mapped = driver.execute_script("""
@@ -166,6 +178,61 @@ try:
     driver.get(BASE + "separation.html")
     wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
     driver.save_screenshot(str(OUT / "stem-separation-desktop.png"))
+
+    # Exercise the real upload click against production without creating a job:
+    # an intentionally invalid session must be rejected by the live API, and the
+    # UI must leave its uploading state recoverably. No audio is sent to storage.
+    driver.execute_script("""
+      sessionStorage.setItem('stemSeparationToken', 'selenium-invalid-auth-token');
+      sessionStorage.setItem('stemSeparationAccount', JSON.stringify({username:'selenium-invalid-user'}));
+      localStorage.removeItem('stemActiveJob');
+      sessionStorage.removeItem('stemPendingUpload');
+    """)
+    driver.refresh()
+    wait.until(EC.presence_of_element_located((By.ID, "upload-form")))
+    wait.until(lambda d: "Checking" not in d.find_element(By.ID, "server-status").text)
+    driver.find_element(By.ID, "stem-session-files").send_keys("\\n".join(str(path) for path in fixture_paths))
+    wait.until(lambda d: d.find_element(By.ID, "submit-btn").is_enabled())
+    upload_button = driver.find_element(By.ID, "submit-btn")
+    check("production upload button is clickable after four-file assignment",
+          upload_button.is_displayed() and upload_button.is_enabled(),
+          driver.find_element(By.ID, "festival-vocal-status").text)
+    upload_button.click()
+    driver.save_screenshot(str(OUT / "stem-upload-click-start.png"))
+    click_state = driver.execute_script("""
+      return {
+        disabled:document.getElementById('submit-btn').disabled,
+        processing:document.getElementById('submit-btn').classList.contains('is-processing'),
+        label:document.getElementById('submit-btn').innerText,
+        stage:document.getElementById('upload-stage').innerText,
+        progressVisible:!document.getElementById('upload-progress').hidden
+      };
+    """)
+    check("real upload click enters the expected uploading state",
+          click_state["disabled"] and click_state["processing"] and click_state["progressVisible"],
+          click_state)
+    wait.until(lambda d: d.find_element(By.ID, "job-state").text in ["ERROR", "UPLOADED", "QUEUED"])
+    driver.save_screenshot(str(OUT / "stem-upload-click-result.png"))
+    upload_result = driver.execute_script("""
+      return {
+        state:document.getElementById('job-state').innerText,
+        stage:document.getElementById('upload-stage').innerText,
+        disabled:document.getElementById('submit-btn').disabled,
+        processing:document.getElementById('submit-btn').classList.contains('is-processing'),
+        buttonLabel:document.getElementById('submit-btn').innerText
+      };
+    """)
+    check("invalid production session is rejected without leaving a stuck busy button",
+          upload_result["state"] == "ERROR" and not upload_result["processing"] and not upload_result["disabled"],
+          upload_result)
+    check("upload failure explains the server rejection and allows retry",
+          any(word in upload_result["stage"].lower() for word in ["unauthorized", "invalid", "token", "sign in", "authentication", "session"]),
+          upload_result)
+    driver.execute_script("""
+      sessionStorage.removeItem('stemSeparationToken');
+      sessionStorage.removeItem('stemSeparationAccount');
+      sessionStorage.removeItem('stemPendingUpload');
+    """)
 
     # Mobile checks on both main application surfaces.
     for page, label in [("engineering-room.html", "Engineering Room"), ("separation.html", "Prepare Audio")]:
