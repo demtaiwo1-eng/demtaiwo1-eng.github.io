@@ -392,36 +392,81 @@ async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, 
     xhr.send(null);
   });
 
-  const chunkSize = 6 * 1024 * 1024;
+  // Smaller chunks avoid long stalls on mobile or slower connections. If a
+  // PATCH response is lost after Storage accepted the bytes, HEAD reconciles the
+  // server offset before retrying so the same bytes are never appended twice.
+  const chunkSize = 1 * 1024 * 1024;
   let offset = 0;
+  const readServerOffset = () => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('HEAD', create);
+    xhr.timeout = 30000;
+    xhr.setRequestHeader('apikey', apiKey);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+    xhr.setRequestHeader('x-signature', signature);
+    xhr.setRequestHeader('Tus-Resumable', '1.0.0');
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) return reject(new Error('Could not verify the resumable upload position (HTTP ' + xhr.status + ').'));
+      const remoteOffset = Number(xhr.getResponseHeader('Upload-Offset'));
+      if (!Number.isFinite(remoteOffset) || remoteOffset < 0 || remoteOffset > file.size) return reject(new Error('Private storage returned an invalid resumable upload position.'));
+      resolve(remoteOffset);
+    };
+    xhr.onerror = () => reject(new Error('Network error while checking the resumable upload position.'));
+    xhr.ontimeout = () => reject(new Error('Timed out while checking the resumable upload position.'));
+    xhr.send(null);
+  });
   while (offset < file.size) {
-    const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
     const start = offset;
-    await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('PATCH', create);
-      xhr.timeout = 90000;
-      xhr.setRequestHeader('apikey', apiKey);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
-      xhr.setRequestHeader('x-signature', signature);
-      xhr.setRequestHeader('Tus-Resumable', '1.0.0');
-      xhr.setRequestHeader('Upload-Offset', String(start));
-      xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
-      xhr.upload.onprogress = event => {
-        if (event.lengthComputable) onProgress(Math.min(99, Math.round((start + event.loaded) / file.size * 100)));
-      };
-      xhr.onload = () => {
-        if (xhr.status !== 204) return reject(new Error('Private storage stopped a resumable audio chunk (HTTP ' + xhr.status + '). ' + (xhr.responseText || '').slice(0, 240)));
-        const nextOffset = Number(xhr.getResponseHeader('Upload-Offset'));
-        if (!Number.isFinite(nextOffset) || nextOffset <= start) return reject(new Error('Private storage did not confirm the uploaded audio chunk.'));
+    const chunk = file.slice(start, Math.min(start + chunkSize, file.size));
+    let attempt = 0;
+    while (true) {
+      try {
+        const nextOffset = await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('PATCH', create);
+          xhr.timeout = 120000;
+          xhr.setRequestHeader('apikey', apiKey);
+          xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
+          xhr.setRequestHeader('x-signature', signature);
+          xhr.setRequestHeader('Tus-Resumable', '1.0.0');
+          xhr.setRequestHeader('Upload-Offset', String(start));
+          xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
+          xhr.upload.onprogress = event => {
+            if (event.lengthComputable) onProgress(Math.min(99, Math.round((start + event.loaded) / file.size * 100)));
+          };
+          xhr.onload = () => {
+            if (xhr.status !== 204) return reject(new Error('Private storage stopped a resumable audio chunk (HTTP ' + xhr.status + '). ' + (xhr.responseText || '').slice(0, 240)));
+            const confirmedOffset = Number(xhr.getResponseHeader('Upload-Offset'));
+            if (!Number.isFinite(confirmedOffset) || confirmedOffset <= start) return reject(new Error('Private storage did not confirm the uploaded audio chunk.'));
+            resolve(confirmedOffset);
+          };
+          xhr.onerror = () => reject(new Error('Network error while transferring an audio chunk.'));
+          xhr.ontimeout = () => reject(new Error('Audio upload timed out while transferring a chunk.'));
+          xhr.send(chunk);
+        });
         offset = nextOffset;
         onProgress(Math.min(99, Math.round(offset / file.size * 100)));
-        resolve();
-      };
-      xhr.onerror = () => reject(new Error('Network error while transferring an audio chunk. Please retry the upload.'));
-      xhr.ontimeout = () => reject(new Error('Audio upload timed out while transferring a chunk. Please retry.'));
-      xhr.send(chunk);
-    });
+        break;
+      } catch (error) {
+        attempt += 1;
+        let remoteOffset;
+        try {
+          remoteOffset = await readServerOffset();
+        } catch (statusError) {
+          if (attempt >= 3) throw new Error(error.message + ' Upload position could not be verified: ' + statusError.message);
+        }
+        if (Number.isFinite(remoteOffset) && remoteOffset > start) {
+          offset = remoteOffset;
+          onProgress(Math.min(99, Math.round(offset / file.size * 100)));
+          break;
+        }
+        if (Number.isFinite(remoteOffset) && remoteOffset !== start) {
+          throw new Error('Private storage upload position changed unexpectedly. Please restart the upload.');
+        }
+        if (attempt >= 4) throw new Error(error.message + ' Retried 4 times without progress. Please check your connection and retry.');
+        await new Promise(resolve => setTimeout(resolve, Math.min(8000, attempt * 2000)));
+      }
+    }
   }
   if (offset !== file.size) throw new Error('Private storage received an incomplete audio file.');
   return { uploadedBytes: offset };
