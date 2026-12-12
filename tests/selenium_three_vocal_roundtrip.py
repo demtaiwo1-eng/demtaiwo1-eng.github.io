@@ -335,6 +335,7 @@ try:
     lead_clip = driver.find_element(By.XPATH, "//*[@id='studio-timeline-lanes']//*[contains(@class,'studio-timeline-lane')][.//*[contains(@class,'studio-timeline-track-label')]//*[normalize-space(text())='Lead Vocal']]//*[contains(@class,'studio-timeline-clip')]")
     try:
         lead_clip.click()
+        WebDriverWait(driver, 4).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
         selection_method = "webdriver"
     except Exception:
         selection_method = driver.execute_script("""
@@ -347,7 +348,7 @@ try:
           document.getElementById('pro-studio').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0}));
           return clip.classList.contains('is-selected')?'pointer-event-dispatch':'not-selected';
         """)
-    WebDriverWait(driver, 10).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
+        WebDriverWait(driver, 10).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
     report["lead_clip_selection_method"] = selection_method
     before_move = driver.execute_script("""
       const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
