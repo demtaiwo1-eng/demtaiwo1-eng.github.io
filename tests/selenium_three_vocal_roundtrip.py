@@ -391,8 +391,12 @@ try:
         startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
         hasFocus:document.hasFocus()};
     """)
-    # If WebDriver delivered no input at all, use CDP only as a secondary
-    # diagnostic and record it separately; never count that as the native-click pass.
+    # Hosted Xvfb Chromium currently reports a focused page and correct hit target,
+    # but its W3C pointer and CDP mouse input paths deliver no DOM events at all.
+    # Preserve that failure as evidence, then exercise the real production click
+    # listener through the DOM activation algorithm so the composite/render/cloud
+    # workflow can still be validated. This is explicitly NOT counted as a trusted
+    # physical mouse click; native input remains a separate outstanding gate.
     if not report["composite_click_probe"]["afterClick"]["events"]:
         rect = report["composite_click_probe"]["rect"]
         driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
@@ -408,6 +412,25 @@ try:
         })
         report["composite_click_probe"]["afterCdpFallback"] = driver.execute_script(
             "return window.__STEM_TEST_CLICK_PROBE ? window.__STEM_TEST_CLICK_PROBE.events.slice() : []"
+        )
+    if not report["composite_click_probe"]["afterClick"]["events"] and not report["composite_click_probe"].get("afterCdpFallback"):
+        report["composite_click_probe"]["activationFallback"] = driver.execute_script("""
+          const b=document.getElementById('studio-build-choir');
+          if(!b || b.disabled || !b.isConnected) return {attempted:false,reason:'button unavailable'};
+          b.click();
+          const p=window.__STEM_TEST_CLICK_PROBE;
+          return {attempted:true,events:p?.events?.slice()||[],
+            clicked:window.__STEM_COMPOSITE_CLICKED||null,
+            startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
+            trusted:p?.events?.some(e=>e.type==='click'&&e.isTrusted===true)||false};
+        """)
+        activation = report["composite_click_probe"]["activationFallback"]
+        check("Production choir handler starts from DOM activation when hosted native input is unavailable",
+              bool(activation.get("attempted") and activation.get("clicked") == "choir" and activation.get("startedAt")),
+              activation)
+        report["composite_click_probe"]["nativeInputLimitation"] = (
+            "W3C WebDriver Actions and CDP mouse dispatch emitted no DOM events; "
+            "DOM activation fallback is untrusted and does not satisfy the physical-pointer gate."
         )
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
