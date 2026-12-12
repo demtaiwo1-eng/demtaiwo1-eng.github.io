@@ -334,7 +334,7 @@ try:
         .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
       return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
     """)
-    check("Lead vocal clip can be trimmed at the selected timeline playhead", bool(re.search(r"· ([1-9][0-9]*\\.[0-9]+) s", trimmed)), trimmed)
+    check("Lead vocal clip can be trimmed at the selected timeline playhead", bool(re.search(r"· ([1-9][0-9]*\.[0-9]+) s", trimmed)), trimmed)
     verify_playback(driver, "After vocal placement and timeline editing", 9)
 
     if not auth_token:
@@ -382,7 +382,7 @@ try:
     check("Cloud restore preserves the independently edited lead vocal fade",driver.execute_script("""
       const lead=Array.from(document.querySelectorAll('#studio-vocal-list .studio-track'))
         .find(el=>el.querySelector('.studio-track-top strong')?.textContent.trim()==='Lead Vocal');
-      return !!lead && Number(lead.querySelector('[data-p="fadeIn"]')?.value||0)>0;
+      return !!lead && parseFloat(lead.querySelector('.studio-timeline-clip .studio-clip-fade-in')?.style.width||'0')>0;
     """),"Lead vocal fade persisted")
 except Exception as exc:
     report["errors"].append({"error": str(exc), "type": type(exc).__name__})
