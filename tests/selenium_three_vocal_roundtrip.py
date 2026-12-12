@@ -346,7 +346,24 @@ try:
         button?.addEventListener(type,e=>record('button-bubble',type,e),false);
       });
     """)
+    # Calibrate W3C Element Click on the known working transport control
+    # in the same document. This separates browser-wide input failure from a
+    # choir-specific hit-target or event-binding failure.
+    calibration = driver.find_element(By.ID, "studio-play")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", calibration)
+    driver.find_element(By.ID, "studio-play").click()
+    time.sleep(0.2)
+    report["composite_click_probe"]["controlCalibration"] = driver.execute_script("""
+      const p=window.__STEM_TEST_CLICK_PROBE;
+      return {events:p.events.slice(),hasFocus:document.hasFocus(),
+        viewport:{width:innerWidth,height:innerHeight},
+        screen:{width:screen.width,height:screen.height}};
+    """)
+    driver.find_element(By.ID, "studio-stop").click()
+    driver.execute_script("window.__STEM_TEST_CLICK_PROBE.events=[];")
     choir_button = driver.find_element(By.ID, "studio-build-choir")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'center'});", choir_button)
+    time.sleep(0.1)
     ActionChains(driver).move_to_element(choir_button).pause(0.25).perform()
     time.sleep(0.15)
     report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("""
