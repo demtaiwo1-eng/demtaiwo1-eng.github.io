@@ -306,9 +306,22 @@ try:
     """)
     # Move first, inspect that independent pointermove, then issue a separate
     # native WebDriver mouse click. Both actions use Chromium's real input path.
-    ActionChains(driver).move_to_element(choir_button).pause(0.2).perform()
+    # Use Chrome DevTools' native input dispatch at the measured viewport
+    # coordinates. This bypasses Selenium's element-offset calculation while
+    # still delivering trusted browser pointer/mouse events to the page.
+    rect = report["composite_click_probe"]["rect"]
+    x, y = rect["centerX"], rect["centerY"]
+    driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
+        "type": "mouseMoved", "x": x, "y": y, "button": "none"
+    })
+    time.sleep(0.2)
     report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
-    ActionChains(driver).click().perform()
+    driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
+        "type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1
+    })
+    driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
+        "type": "mouseReleased", "x": x, "y": y, "button": "left", "clickCount": 1
+    })
     report["composite_click_probe"]["afterClick"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
