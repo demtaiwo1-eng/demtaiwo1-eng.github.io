@@ -6,6 +6,7 @@ on:
       - 'studio-engine.js'
       - 'engineering-room.html'
       - 'tests/stem_senior_engineer_zip_e2e.py'
+      - 'tests/selenium_three_vocal_roundtrip.py'
       - '.github/workflows/stem-senior-engineer-zip-e2e.yml'
       - 'tests/studio_monitoring_smoke.py'
   push:
