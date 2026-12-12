@@ -324,6 +324,17 @@ try:
     check("Vocal clip fade-in control accepts an independent edit",
           driver.find_element(By.ID, "studio-fade-in").get_attribute("value") == "0.25",
           driver.find_element(By.ID, "studio-fade-in-out").text)
+    driver.execute_script("""
+      const seek=document.getElementById('studio-seek');
+      seek.value='350';seek.dispatchEvent(new Event('input',{bubbles:true}));
+    """)
+    driver.find_element(By.ID, "studio-trim-left").click()
+    trimmed = driver.execute_script("""
+      const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
+        .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      return lane?.querySelector('.studio-timeline-track-label small')?.textContent||'';
+    """)
+    check("Lead vocal clip can be trimmed at the selected timeline playhead", bool(re.search(r"· ([1-9][0-9]*\\.[0-9]+) s", trimmed)), trimmed)
     verify_playback(driver, "After vocal placement and timeline editing", 9)
 
     if not auth_token:
@@ -373,13 +384,6 @@ try:
         .find(el=>el.querySelector('.studio-track-top strong')?.textContent.trim()==='Lead Vocal');
       return !!lead && Number(lead.querySelector('[data-p="fadeIn"]')?.value||0)>0;
     """),"Lead vocal fade persisted")
-    if not auth_token:
-        report["local_result"] = "passed"
-        report["cloud_roundtrip"] = {"status":"blocked","detail":auth_error or "Update STEM_TEST_USERNAME and STEM_TEST_PASSWORD in GitHub Actions secrets."}
-        report["result"] = "partial"
-        raise RuntimeError("Local vocal upload, preservation, alignment and playback checks completed. Cloud save/reopen is blocked because the GitHub Actions test account could not authenticate: " + str(auth_error or "missing valid credentials"))
-
-
 except Exception as exc:
     report["errors"].append({"error": str(exc), "type": type(exc).__name__})
     raise
