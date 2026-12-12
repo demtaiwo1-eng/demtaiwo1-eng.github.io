@@ -303,10 +303,13 @@ try:
 
     # Exercise clip selection, independent movement, trim and fade controls on the lead vocal.
     driver.execute_script("""
-      const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
-        .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
-      lane?.querySelector('.studio-timeline-clip')?.click();
+      const clips=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-clip'));
+      const lead=clips.find(clip=>clip.closest('.studio-timeline-lane')?.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
+      if(lead) lead.scrollIntoView({block:'center',inline:'center'});
     """)
+    lead_clip = driver.find_element(By.XPATH, "//*[@id='studio-timeline-lanes']//*[contains(@class,'studio-timeline-lane')][.//*[contains(@class,'studio-timeline-track-label')]//*[normalize-space(text())='Lead Vocal']]//*[contains(@class,'studio-timeline-clip')]")
+    lead_clip.click()
+    WebDriverWait(driver, 10).until(lambda d:d.find_element(By.ID,"studio-clip-nudge-right").is_enabled())
     before_move = driver.execute_script("""
       const lane=Array.from(document.querySelectorAll('#studio-timeline-lanes .studio-timeline-lane'))
         .find(x=>x.querySelector('.studio-timeline-track-label strong')?.textContent.trim()==='Lead Vocal');
