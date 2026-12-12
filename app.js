@@ -696,43 +696,36 @@ async function saveFestivalVocalHandoff(files){
   });
 }
 async function sendStemsToEngineering() {
-  const id = activeJob;
-  if (!id) return showMessage('No completed separation job is selected.');
-  const vocalInput=$('#festival-vocal-files');
-  const vocalFiles=Array.from(vocalInput?.files||[]);
-  const vocalStatus=$('#festival-vocal-status');
-  const sendButton = $('#send-to-engineering');
-  if(vocalFiles.length!==3){
-    if(vocalStatus)vocalStatus.textContent='Select exactly three vocal recordings before continuing.';
-    if(vocalInput)vocalInput.focus();
-    return;
-  }
+  const vocalInput=$('#festival-vocal-files'), vocalFiles=Array.from(vocalInput?.files||[]);
+  const vocalStatus=$('#festival-vocal-status'), sendButton=$('#send-to-engineering');
+  if(vocalFiles.length!==3){if(vocalStatus)vocalStatus.textContent='Select exactly three vocal recordings before continuing.';vocalInput?.focus();return;}
   const supported=/\.(wav|mp3|flac|m4a|ogg|aac|opus)$/i;
   if(vocalFiles.some(file=>!supported.test(file.name))){if(vocalStatus)vocalStatus.textContent='Use WAV, MP3, FLAC, M4A, OGG, AAC or OPUS files.';return;}
   if(vocalFiles.some(file=>file.size>50*1024*1024)){if(vocalStatus)vocalStatus.textContent='Each vocal recording must be 50 MiB or smaller.';return;}
   if(vocalFiles.reduce((sum,file)=>sum+file.size,0)>500*1024*1024){if(vocalStatus)vocalStatus.textContent='The three recordings exceed the 500 MiB total upload limit.';return;}
-  sendButton.disabled = true;
-  sendButton.textContent = 'Preparing your production…';
-  try {
+  let cached=null;
+  try{const candidate=JSON.parse(localStorage.getItem('stemPendingSeparationHandoff')||'null');const age=Date.now()-Number(candidate?.createdAt||0);if(candidate?.type==='STEM_SEPARATION_RESULTS'&&candidate.jobId&&age>=0&&age<55*60*1000&&Array.isArray(candidate.files))cached=candidate;}catch(_){}
+  const id=activeJob||cached?.jobId;
+  if(!id){if(vocalStatus)vocalStatus.textContent='No completed instrumental separation is ready. Return to your completed job; your selected vocals are still on this page.';return;}
+  sendButton.disabled=true;sendButton.textContent='Preparing your production…';
+  try{
     await saveFestivalVocalHandoff(vocalFiles);
-    const response = await apiFetch('/api/jobs/' + encodeURIComponent(id) + '/results');
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Could not retrieve the separated stems.');
-    const allFiles = (data.files || []).filter(file => file && file.streamUrl && file.stem);
-    const wavFiles = allFiles.filter(file => /\.wav$/i.test(String(file.fileName || '')));
-    const files = wavFiles.length ? wavFiles : allFiles.filter(file => /\.mp3$/i.test(String(file.fileName || '')));
-    if (!files.length) throw new Error('No importable separated stem files were found.');
-    const handoff = {type:'STEM_SEPARATION_RESULTS',jobId:id,apiBase,files,studioReport:data.studioReport||null,createdAt:Date.now()};
-    try { localStorage.setItem('stemPendingSeparationHandoff', JSON.stringify(handoff)); }
-    catch(storageError){throw new Error('Could not keep the instrumental stems ready for Engineering Room: '+storageError.message);}
-    sendButton.textContent = 'Opening Engineering Room…';
-    $('#job-message').textContent = 'Your instrumental stems and three vocal recordings are ready. Opening one Engineering Room session now.';
+    let data;
+    if(activeJob){const response=await apiFetch('/api/jobs/'+encodeURIComponent(id)+'/results');data=await response.json();if(!response.ok)throw new Error(data.error||'Could not retrieve the separated stems.');}
+    else data={files:cached.files,studioReport:cached.studioReport||null};
+    const canonical=new Set(['vocals','drums','bass','guitar','piano','other']);
+    const allFiles=(data.files||[]).filter(file=>file&&file.streamUrl&&canonical.has(String(file.stem||'').toLowerCase()));
+    const wavFiles=allFiles.filter(file=>/\.wav$/i.test(String(file.fileName||'')));
+    const files=wavFiles.length?wavFiles:allFiles.filter(file=>/\.mp3$/i.test(String(file.fileName||'')));
+    const present=new Set(files.map(file=>String(file.stem||'').toLowerCase()));
+    const missing=[...canonical].filter(stem=>!present.has(stem));
+    if(missing.length)throw new Error('The completed job is missing original instrumental stem(s): '+missing.join(', ')+'. Your vocals are safely held for retry.');
+    const handoff={type:'STEM_SEPARATION_RESULTS',jobId:id,apiBase,files,studioReport:data.studioReport||null,createdAt:Date.now()};
+    localStorage.setItem('stemPendingSeparationHandoff',JSON.stringify(handoff));
+    sendButton.textContent='Opening Engineering Room…';
+    $('#job-message').textContent='Your six original instrumental stems and three vocal recordings are ready. Opening one nine-track Engineering Room session now.';
     window.location.assign('engineering-room.html?continue=1');
-  } catch (error) {
-    sendButton.disabled = false;
-    sendButton.textContent = 'Continue to Engineering Room →';
-    showMessage(error.message);
-  }
+  }catch(error){sendButton.disabled=false;sendButton.textContent='Continue to Engineering Room →';showMessage(error.message);}
 }
 $('#send-to-engineering')?.addEventListener('click', sendStemsToEngineering);
 
