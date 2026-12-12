@@ -304,25 +304,80 @@ try:
         rect:r?{x:r.x,y:r.y,width:r.width,height:r.height,centerX:cx,centerY:cy}:null,
         scriptSources:Array.from(document.scripts).map(s=>s.src).filter(s=>s.includes('studio-engine'))};
     """)
-    # Move first, inspect that independent pointermove, then issue a separate
-    # native WebDriver mouse click. Both actions use Chromium's real input path.
-    # Use Chrome DevTools' native input dispatch at the measured viewport
-    # coordinates. This bypasses Selenium's element-offset calculation while
-    # still delivering trusted browser pointer/mouse events to the page.
-    rect = report["composite_click_probe"]["rect"]
-    x, y = rect["centerX"], rect["centerY"]
-    driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
-        "type": "mouseMoved", "x": x, "y": y, "button": "none"
-    })
-    time.sleep(0.2)
-    report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
-    driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
-        "type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1
-    })
-    driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
-        "type": "mouseReleased", "x": x, "y": y, "button": "left", "clickCount": 1
-    })
-    report["composite_click_probe"]["afterClick"] = driver.execute_script("return window.__STEM_TEST_CLICK_PROBE || null")
+    # Focus the production tab and use Selenium's W3C WebDriver Actions API.
+    # Capture at window, document and button so a missing event can be attributed
+    # to input delivery, target hit-testing, or app binding. Retain node/document
+    # identities to detect asynchronous replacement during the click.
+    driver.switch_to.window(driver.current_window_handle)
+    driver.execute_script("window.focus();")
+    report["composite_click_probe"]["inputEnvironment"] = driver.execute_script("""
+      const b=document.getElementById('studio-build-choir');
+      return {hasFocus:document.hasFocus(),visibility:document.visibilityState,
+        devicePixelRatio,outer:{width:outerWidth,height:outerHeight},
+        inner:{width:innerWidth,height:innerHeight},screen:{width:screen.width,height:screen.height},
+        activeElement:document.activeElement?.tagName||null,
+        nodeConnected:!!b?.isConnected};
+    """)
+    driver.execute_script("""
+      const button=document.getElementById('studio-build-choir');
+      const probe=window.__STEM_TEST_CLICK_PROBE;
+      probe.buttonRef=button;
+      probe.documentRef=document;
+      probe.windowRef=window;
+      const types=['pointermove','pointerdown','pointerup','mousedown','mouseup','click'];
+      const record=(phase,type,e)=>probe.events.push({
+        phase,type,targetId:e.target?.id||'',targetTag:e.target?.tagName||'',
+        targetClosestButton:!!e.target?.closest?.('#studio-build-choir'),
+        pointerType:e.pointerType||null,button:e.button??null,isTrusted:e.isTrusted,
+        clientX:e.clientX??null,clientY:e.clientY??null,timeStamp:e.timeStamp
+      });
+      types.forEach(type=>{
+        window.addEventListener(type,e=>record('window-capture',type,e),true);
+        document.addEventListener(type,e=>record('document-capture',type,e),true);
+        button?.addEventListener(type,e=>record('button-capture',type,e),true);
+        button?.addEventListener(type,e=>record('button-bubble',type,e),false);
+      });
+    """)
+    choir_button = driver.find_element(By.ID, "studio-build-choir")
+    ActionChains(driver).move_to_element(choir_button).pause(0.25).perform()
+    time.sleep(0.15)
+    report["composite_click_probe"]["afterPointerMove"] = driver.execute_script("""
+      const p=window.__STEM_TEST_CLICK_PROBE,b=document.getElementById('studio-build-choir');
+      return {events:p.events.slice(),sameDocument:p.documentRef===document,
+        sameWindow:p.windowRef===window,sameButton:p.buttonRef===b,connected:!!b?.isConnected,
+        hasFocus:document.hasFocus()};
+    """)
+    # This is a genuine WebDriver mouse click, not JavaScript HTMLElement.click().
+    choir_button = driver.find_element(By.ID, "studio-build-choir")
+    ActionChains(driver).move_to_element(choir_button).pause(0.1).click().perform()
+    time.sleep(0.25)
+    report["composite_click_probe"]["afterClick"] = driver.execute_script("""
+      const p=window.__STEM_TEST_CLICK_PROBE,b=document.getElementById('studio-build-choir');
+      return {events:p.events.slice(),sameDocument:p.documentRef===document,
+        sameWindow:p.windowRef===window,sameButton:p.buttonRef===b,connected:!!b?.isConnected,
+        handlerReady:!!window.__STEM_COMPOSITE_HANDLER_READY,
+        clicked:window.__STEM_COMPOSITE_CLICKED||null,
+        startedAt:window.__STEM_COMPOSITE_STARTED_AT||null,
+        hasFocus:document.hasFocus()};
+    """)
+    # If WebDriver delivered no input at all, use CDP only as a secondary
+    # diagnostic and record it separately; never count that as the native-click pass.
+    if not report["composite_click_probe"]["afterClick"]["events"]:
+        rect = report["composite_click_probe"]["rect"]
+        driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
+            "type": "mouseMoved", "x": rect["centerX"], "y": rect["centerY"], "button": "none"
+        })
+        driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
+            "type": "mousePressed", "x": rect["centerX"], "y": rect["centerY"],
+            "button": "left", "clickCount": 1
+        })
+        driver.execute_cdp_cmd("Input.dispatchMouseEvent", {
+            "type": "mouseReleased", "x": rect["centerX"], "y": rect["centerY"],
+            "button": "left", "clickCount": 1
+        })
+        report["composite_click_probe"]["afterCdpFallback"] = driver.execute_script(
+            "return window.__STEM_TEST_CLICK_PROBE ? window.__STEM_TEST_CLICK_PROBE.events.slice() : []"
+        )
     # Do not depend on a test-only global marker: the production contract is
     # that clicking the real visible control creates the composite track or
     # reports a renderer error. The following wait verifies that observable result.
