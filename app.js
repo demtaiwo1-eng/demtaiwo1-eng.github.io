@@ -686,7 +686,6 @@ async function saveFestivalVocalHandoff(files){
   await new Promise((resolve,reject)=>{
     const request=indexedDB.open('stem-audio-handoff',2);
     request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
-    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
     request.onerror=()=>reject(request.error);
     request.onsuccess=()=>{
       const db=request.result,tx=db.transaction('uploads','readwrite');
