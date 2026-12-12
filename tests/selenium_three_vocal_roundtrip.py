@@ -371,6 +371,8 @@ try:
     WebDriverWait(driver, 60).until(lambda d:d.execute_script(
         "return document.getElementById('studio-login').hidden && !document.getElementById('studio-logout').hidden"
     ))
+    driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
+    WebDriverWait(driver, 20).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
     WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
     driver.find_element(By.ID, "studio-master-session").send_keys(project_name)
     driver.find_element(By.ID, "studio-master-restore").click()
