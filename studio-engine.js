@@ -272,7 +272,8 @@
     const label=button.textContent;button.disabled=true;button.textContent='Preparing your song…';
     try{
       await new Promise((resolve,reject)=>{
-        const request=indexedDB.open('stem-audio-handoff',1);
+        const request=indexedDB.open('stem-audio-handoff',2);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onerror=()=>reject(request.error);
         request.onsuccess=()=>{const db=request.result,tx=db.transaction('uploads','readwrite');tx.objectStore('uploads').put(files,'pending-separation');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};
@@ -1667,7 +1668,8 @@
     if(!input||!importedSeparationJobs.size)return;
     try{
       const files=await new Promise((resolve,reject)=>{
-        const request=indexedDB.open('stem-audio-handoff',1);
+        const request=indexedDB.open('stem-audio-handoff',2);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
         request.onerror=()=>reject(request.error);
         request.onsuccess=()=>{
@@ -1680,7 +1682,8 @@
       const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));input.files=transfer.files;
       if(addVocalFiles()){
         await new Promise((resolve,reject)=>{
-          const request=indexedDB.open('stem-audio-handoff',1);
+          const request=indexedDB.open('stem-audio-handoff',2);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('uploads'))request.result.createObjectStore('uploads');};
           request.onerror=()=>reject(request.error);
           request.onsuccess=()=>{
             const db=request.result,tx=db.transaction('uploads','readwrite');
