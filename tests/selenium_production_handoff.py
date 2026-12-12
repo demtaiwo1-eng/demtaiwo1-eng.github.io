@@ -108,7 +108,7 @@ try:
         make_file(tmp, "Backup Vocal 2.wav", 660),
     ]
     vocal_input = driver.find_element(By.ID, "festival-vocal-files")
-    vocal_input.send_keys("\\n".join(str(path) for path in vocal_paths))
+    vocal_input.send_keys("\n".join(str(path) for path in vocal_paths))
     continue_button = driver.find_element(By.ID, "send-to-engineering")
     wait.until(lambda d: d.execute_script(
         "return document.getElementById('festival-vocal-files').files.length === 3"
