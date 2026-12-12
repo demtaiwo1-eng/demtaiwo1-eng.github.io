@@ -108,9 +108,8 @@ options.page_load_strategy = "eager"
 options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
-# This PR build is served on localhost; the production Supabase function deliberately allows only the official Pages origin.
-# Disable browser CORS enforcement only in this isolated CI browser so the test can exercise the real authenticated cloud API.
-options.add_argument("--disable-web-security")
+# This test runs on the official Pages origin. Keep Chromium's normal security policy
+# enabled so the cloud API and private audio storage are tested with real production CORS.
 options.add_argument("--autoplay-policy=no-user-gesture-required")
 options.add_argument("--window-size=1500,1200")
 options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
