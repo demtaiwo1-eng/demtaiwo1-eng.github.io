@@ -265,9 +265,11 @@ try:
     save_status = driver.find_element(By.ID, 'studio-status').text
     check("Nine source tracks finish their initial cloud save before composite rendering",
           'Cloud project saved:' in save_status, save_status)
-    choir_button = visible_choir_buttons[0]
-    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", choir_button)
-    WebDriverWait(driver, 10).until(lambda d: choir_button.is_displayed() and choir_button.is_enabled())
+    # Reacquire after the cloud autosave: asynchronous rendering may replace DOM nodes.
+    choir_button = driver.find_element(By.ID, "studio-build-choir")
+    driver.execute_script("arguments[0].scrollIntoView({block:'end',inline:'nearest'});", choir_button)
+    WebDriverWait(driver, 10).until(lambda d: d.find_element(By.ID, "studio-build-choir").is_displayed() and d.find_element(By.ID, "studio-build-choir").is_enabled())
+    choir_button = driver.find_element(By.ID, "studio-build-choir")
     # Capture event delivery independently of the application handler. This distinguishes
     # a stale/replaced control or intercepted click from a broken production binding.
     report["composite_click_probe"] = driver.execute_script("""
@@ -279,7 +281,13 @@ try:
       },true);
       button?.addEventListener('click',()=>window.__STEM_TEST_CLICK_PROBE.targetCapture=true,true);
       button?.addEventListener('click',()=>window.__STEM_TEST_CLICK_PROBE.targetBubble=true,false);
+      const r=button?.getBoundingClientRect();
+      const hit=r?document.elementFromPoint(r.left+r.width/2,r.top+r.height/2):null;
       return {handlerReady:window.__STEM_TEST_CLICK_PROBE.handlerReady,connected:window.__STEM_TEST_CLICK_PROBE.connected,
+        pointerEvents:button?getComputedStyle(button).pointerEvents:null,
+        hitTarget:hit?{tag:hit.tagName,id:hit.id,cls:String(hit.className||'')}:null,
+        hitIsButton:!!(hit&&button&&(hit===button||button.contains(hit))),
+        rect:r?{x:r.x,y:r.y,width:r.width,height:r.height}:null,
         scriptSources:Array.from(document.scripts).map(s=>s.src).filter(s=>s.includes('studio-engine'))};
     """)
     choir_button.click()
