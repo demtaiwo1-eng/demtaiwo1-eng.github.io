@@ -382,13 +382,15 @@ form.addEventListener('submit', event => {
   isUploading = true;
   try { localStorage.removeItem('stemActiveJob'); } catch (_) {}
   activeJob = null;
+  const vocalPicker=$('#festival-vocal-files');
+  if(vocalPicker)vocalPicker.dataset.stemsReady='false';
+  document.dispatchEvent(new Event('stem:instrumentals-reset'));
   button.disabled = true;
   button.textContent = 'Uploading audio…';
   jobPanel.hidden = true;
   $('#results-panel').hidden = true;
   $('#download-link').hidden = true;
-  $('#send-to-engineering').hidden = true;
-  $('#upload-progress').hidden = false;
+    $('#upload-progress').hidden = false;
   $('#job-title').textContent = 'Uploading your audio';
   $('#job-state').textContent = 'UPLOADING';
   $('#upload-stage').textContent = 'Sending your audio to private STEM storage…';
@@ -657,8 +659,8 @@ function poll(id) {
         const link = $('#download-link');
         link.hidden = false;
         link.onclick = downloadZip;
-        try { await loadResults(id); $('#send-to-engineering').hidden = false; if (window.opener && !window.opener.closed) await sendStemsToEngineering(); }
-        catch (error) { setMessage('Your stems completed, but the mixer or Engineering Room handoff could not finish: ' + error.message + ' Use Send stems to Engineering Room to retry.'); $('#send-to-engineering').hidden = false; }
+        try { await loadResults(id);  if (window.opener && !window.opener.closed) await sendStemsToEngineering(); }
+        catch (error) { setMessage('Your stems completed, but the mixer or Engineering Room handoff could not finish: ' + error.message + ' Use Send stems to Engineering Room to retry.');  }
       } else if (data.status === 'failed') {
         clearInterval(pollHandle);
         isUploading = false;
