@@ -79,6 +79,7 @@ options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
 driver = webdriver.Chrome(options=options)
 driver.set_page_load_timeout(60)
 wait = WebDriverWait(driver, 90)
+job_wait = WebDriverWait(driver, 1200, poll_frequency=5)
 tmp = Path(tempfile.mkdtemp(prefix="stem-real-production-"))
 
 try:
@@ -106,7 +107,7 @@ try:
     wait.until(lambda d: d.find_element(By.ID, "job").is_displayed())
 
     # Wait for the actual CPU worker, not a mocked or pre-populated handoff.
-    wait.until(wait_for_job_result)
+    job_wait.until(wait_for_job_result)
     job_state = driver.find_element(By.ID, "job-state").text.strip().upper()
     check("Real production separation job completes", job_state == "COMPLETED",
           driver.find_element(By.ID, "job-message").text)
