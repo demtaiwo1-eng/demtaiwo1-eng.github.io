@@ -300,22 +300,29 @@ async function restoreStudioUpload(){
 }
 
 
-['dragenter', 'dragover'].forEach(eventName => drop.addEventListener(eventName, event => {
-  event.preventDefault();
-  drop.classList.add('drag');
-}));
+// The redesigned Prepare Audio page no longer renders the legacy dropzone.
+ // Keep drag-and-drop support on pages that still provide it, without aborting
+ // the entire application script when this optional element is absent.
+if (drop) {
+  ['dragenter', 'dragover'].forEach(eventName => drop.addEventListener(eventName, event => {
+    event.preventDefault();
+    drop.classList.add('drag');
+  }));
 
-['dragleave', 'drop'].forEach(eventName => drop.addEventListener(eventName, event => {
-  event.preventDefault();
-  drop.classList.remove('drag');
-}));
+  ['dragleave', 'drop'].forEach(eventName => drop.addEventListener(eventName, event => {
+    event.preventDefault();
+    drop.classList.remove('drag');
+  }));
 
-drop.addEventListener('drop', event => {
-  const file = event.dataTransfer.files[0];
-  if (!file) return;
-  fileInput.files = event.dataTransfer.files;
-  showFile(file);
-});
+  drop.addEventListener('drop', event => {
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    fileInput.files = event.dataTransfer.files;
+    showFile(file);
+    audioSelectionValid = true;
+    refreshUploadButtonState();
+  });
+}
 
 async function uploadStemFileResumable({ file, storageBase, bucket, objectPath, accessToken, signature, apiKey, onProgress }) {
   if (!signature) throw new Error('Supabase did not return the signed upload token. Please request a new upload session.');
