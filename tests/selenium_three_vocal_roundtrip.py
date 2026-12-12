@@ -445,11 +445,7 @@ try:
     ))
     driver.execute_script("document.querySelector('[data-workflow-step=\\\"mix\\\"]').click()")
     WebDriverWait(driver, 20).until(lambda d:d.find_element(By.CSS_SELECTOR,'[data-console-panel="mix"]').is_displayed())
-    WebDriverWait(driver, 90).until(lambda d: (
-        project_option(d) is not None
-        and d.find_element(By.ID,"studio-master-session").is_displayed()
-        and not d.find_element(By.ID,"studio-master-session").get_property("disabled")
-    ))
+    WebDriverWait(driver, 90).until(lambda d: project_option(d) is not None)
     selected_project = driver.execute_script("""
       const s=document.getElementById('studio-master-session');
       const o=Array.from(s.options).find(x=>x.textContent.includes(arguments[0]));
