@@ -516,7 +516,7 @@ try:
     WebDriverWait(driver, 90).until(lambda d:(
         d.find_element(By.CSS_SELECTOR,'[data-console-panel="master"]').is_displayed()
         or "mixdown handoff failed" in d.find_element(By.ID,"studio-status").text.lower()
-        or d.find_element(By.ID,"studio-create-premaster").disabled
+        or not d.find_element(By.ID,"studio-create-premaster").is_enabled()
         or "rendering full mix" in d.find_element(By.ID,"studio-create-premaster").text.lower()
     ))
     report["nine_track_premaster_activation"] = "webdriver"
