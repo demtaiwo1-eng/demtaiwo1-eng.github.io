@@ -1769,6 +1769,29 @@
     }catch(error){setStatus('Separated stems are waiting to be imported: '+error.message,true);return false;}
   }
   buildShell();
+  // Handle composite buttons at document capture phase. The studio host can be
+  // reparented while workflow panels change, so a host-level delegated listener
+  // is not a reliable boundary for these two actions.
+  document.addEventListener('click',event=>{
+    const target=event.target instanceof Element?event.target.closest('#studio-build-choir, #studio-build-chorus'):null;
+    if(!target)return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    if(target.disabled||target.dataset.compositeRunning==='true')return;
+    const kind=target.id==='studio-build-choir'?'choir':'chorus';
+    target.dataset.compositeRunning='true';
+    target.setAttribute('aria-busy','true');
+    window.__STEM_COMPOSITE_CLICKED=kind;
+    window.__STEM_COMPOSITE_STARTED_AT=Date.now();
+    Promise.resolve(buildVocalComposite(kind)).catch(error=>{
+      window.__STEM_LAST_COMPOSITE_ERROR={kind,message:error?.message||String(error),stack:error?.stack||''};
+      setStatus('Could not create '+kind+' composite: '+(error?.message||String(error)),true);
+    }).finally(()=>{
+      target.dataset.compositeRunning='false';
+      target.removeAttribute('aria-busy');
+    });
+  },true); // STEM_COMPOSITE_CAPTURE_HANDLER
   document.querySelectorAll('.stem-flow-nav a[href="#studio-final-approval"]').forEach(link=>link.addEventListener('click',event=>{
     event.preventDefault();
     const masterStep=$('[data-workflow-step="master"]');
